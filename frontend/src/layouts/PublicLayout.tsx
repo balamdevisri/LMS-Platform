@@ -9,6 +9,8 @@ import {
   Menu,
   X,
   LogOut,
+  Users,
+  Sparkles,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
@@ -26,6 +28,8 @@ const TOP_NAV: {
   { label: 'Home', href: '/', icon: Home },
   { label: 'Courses', href: '/courses', icon: BookOpen },
   { label: 'Internships', href: '/careers', icon: Briefcase, hasDot: true },
+  { label: 'Talent', href: '/talent', icon: Users },
+  { label: 'Pricing', href: '/pricing', icon: Sparkles },
 ];
 
 export const PublicLayout: React.FC = () => {
@@ -262,12 +266,18 @@ export const PublicLayout: React.FC = () => {
               Shaivika IT Technologies
             </a>
           </span>
-          <div className="flex items-center gap-5 font-medium">
+          <div className="flex flex-wrap items-center gap-5 font-medium">
             <Link to="/courses" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
               Courses
             </Link>
             <Link to="/careers" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
               Internships
+            </Link>
+            <Link to="/talent" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+              Talent
+            </Link>
+            <Link to="/pricing" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+              Pricing
             </Link>
             <Link to="/verify-certificate" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
               Verify Certificate
