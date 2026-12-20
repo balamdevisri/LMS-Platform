@@ -62,6 +62,19 @@ export const CertificatePreviewModal: React.FC<CertificatePreviewModalProps> = (
   const shareUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${verifyPath}` : verifyPath;
 
+  const parsedIssueDate = new Date(dynamicDate);
+  const issueYear = Number.isNaN(parsedIssueDate.getTime())
+    ? new Date().getFullYear()
+    : parsedIssueDate.getFullYear();
+  const issueMonth = Number.isNaN(parsedIssueDate.getTime())
+    ? new Date().getMonth() + 1
+    : parsedIssueDate.getMonth() + 1;
+  const linkedInCertUrl = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(
+    dynamicCourseTitle
+  )}&organizationName=${encodeURIComponent('KaizenQ Academy')}&issueYear=${issueYear}&issueMonth=${issueMonth}&certUrl=${encodeURIComponent(
+    shareUrl
+  )}&certId=${encodeURIComponent(safeVerificationId)}`;
+
   // Register certificate in local registry + Supabase + Java backend when opened
   useEffect(() => {
     const record = {
@@ -279,7 +292,17 @@ export const CertificatePreviewModal: React.FC<CertificatePreviewModalProps> = (
             </Link>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={linkedInCertUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-lg bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Add to LinkedIn</span>
+            </a>
+
             <button
               type="button"
               onClick={handleShare}

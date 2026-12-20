@@ -80,6 +80,7 @@ const AdminContentStudio = lazyLoad(() => import('@/pages/admin/AdminContentStud
 const AdminBulkImport = lazyLoad(() => import('@/pages/admin/AdminBulkImport'), 'AdminBulkImport');
 const VerifyCertificate = lazyLoad(() => import('@/pages/certificates/VerifyCertificate'), 'VerifyCertificate');
 const PublicPortfolio = lazyLoad(() => import('@/pages/portfolio/PublicPortfolio'), 'PublicPortfolio');
+const PublicTalentShowcase = lazyLoad(() => import('@/pages/portfolio/PublicTalentShowcase'), 'PublicTalentShowcase');
 const AdminCoupons = lazyLoad(() => import('@/pages/admin/AdminCoupons'), 'AdminCoupons');
 const AdminTransactions = lazyLoad(() => import('@/pages/admin/AdminTransactions'), 'AdminTransactions');
 const CareersPage = lazyLoad(() => import('@/pages/careers/CareersPage'), 'CareersPage');
@@ -116,6 +117,7 @@ const router = createBrowserRouter([
       { path: 'courses/:slug', element: <CourseView /> },
       { path: 'verify-certificate', element: <VerifyCertificate /> },
       { path: 'verify-certificate/:verificationId', element: <VerifyCertificate /> },
+      { path: 'talent', element: <PublicTalentShowcase /> },
       { path: 'careers', element: <CareersPage /> },
       { path: 'careers/:slug', element: <CareersPage /> },
       { path: 'career', element: <Navigate to="/careers" replace /> },
