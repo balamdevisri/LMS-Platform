@@ -1,5 +1,6 @@
 import logging
 import os
+import tempfile
 import time
 from collections import defaultdict, deque
 from typing import Deque, Dict, List, Literal, Optional
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 # Security: never import or execute student modules inside Jedi
 jedi.settings.auto_import_modules = []
 jedi.settings.fast_parser = True
+jedi.settings.cache_directory = os.path.join(tempfile.gettempdir(), "kaizenq_jedi_cache")
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),

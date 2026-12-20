@@ -6,6 +6,7 @@ import { Mail, Lock, User, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { getFriendlyAuthErrorMessage } from '@/services/authService';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserRole } from '@/types/user';
 
 interface DoubleSliderAuthProps {
@@ -66,7 +67,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     if (user && !loading) {
       const searchParams = new URLSearchParams(location.search);
       const redirectUrl = searchParams.get('redirect') || searchParams.get('from');
-      const userRole = userProfile?.role || (user.email?.toLowerCase().includes('admin') ? 'admin' : 'student');
+      const userRole = userProfile?.role || (isAdminUserEmail(user.email) ? 'admin' : 'student');
       if (redirectUrl && !redirectUrl.includes('login')) {
         navigate(redirectUrl, { replace: true });
       } else {

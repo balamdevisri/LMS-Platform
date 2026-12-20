@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 import { courseService } from '@/services/courseService';
 import { enrollmentService } from '@/services/enrollmentService';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -103,7 +104,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
   // ── Defensive Access Check ────────────────────────────────────────────────
   useEffect(() => {
-    if (isAdmin || userProfile?.role === 'instructor' || user?.email?.includes('admin') || user?.email === 'admin@gmail.com') {
+    if (isAdmin || userProfile?.role === 'instructor' || isAdminUserEmail(user?.email)) {
       return;
     }
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 import {
   LayoutDashboard,
   BookOpen,
@@ -166,7 +167,7 @@ export const DashboardLayout: React.FC = () => {
   const cachedUserRaw = typeof window !== 'undefined' ? localStorage.getItem('shaivika_user') : null;
   const cachedUser = cachedUserRaw ? (() => { try { return JSON.parse(cachedUserRaw); } catch { return null; } })() : null;
   const userEmail = (user?.email || cachedUser?.email || '').toLowerCase();
-  const isAdminEmail = userEmail.includes('admin') || userEmail === 'admin@gmail.com';
+  const isAdminEmail = isAdminUserEmail(userEmail);
   const devRole = typeof window !== 'undefined' ? localStorage.getItem('dev_role') : null;
   const isLocalHost =
     typeof window !== 'undefined' &&

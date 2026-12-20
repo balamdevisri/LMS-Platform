@@ -16,6 +16,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, firebaseAuth, githubAuthProvider, isFirebaseConfigured } from '@/lib/firebase';
 import { API_BASE_URL } from '@/config/api';
 import { saveLocalAccount, type AuthUser } from '@/services/authService';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserProfile, UserRole } from '@/types/user';
 
 export type { AuthUser };
@@ -167,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {}
 
     const immediateExtra = { ...extraFields, ...(extraProfile || {}) };
-    const role: UserRole = email.includes('admin')
+    const role: UserRole = isAdminUserEmail(email)
       ? 'admin'
       : (immediateExtra.role as UserRole) || roleHint;
     const displayName =
@@ -179,7 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       'Learner';
 
     const buildMergedProfile = (extra: Partial<UserProfile>): UserProfile => {
-      const resolvedRole: UserRole = email.includes('admin')
+      const resolvedRole: UserRole = isAdminUserEmail(email)
         ? 'admin'
         : (extra.role as UserRole) || roleHint;
       const resolvedName =
@@ -321,7 +322,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     extraProfile?: Partial<UserProfile>
   ): Promise<void> => {
     const cleanEmail = email.toLowerCase().trim();
-    const resolvedRole: UserRole = cleanEmail.includes('admin') ? 'admin' : role;
+    const resolvedRole: UserRole = isAdminUserEmail(cleanEmail) ? 'admin' : role;
 
     if (firebaseAuth) {
       const cred = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
@@ -361,7 +362,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
         return await resolveFirebaseUser(cred.user);
       } catch (err: any) {
-        if (!cleanEmail.endsWith('@kaizenq.in') && !cleanEmail.includes('admin')) {
+        if (!cleanEmail.endsWith('@kaizenq.in') && !isAdminUserEmail(cleanEmail)) {
           throw err;
         }
       }
@@ -378,7 +379,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const backendUser = json?.data?.user || json?.user;
         const token = json?.data?.accessToken || json?.token || `java_jwt_${Date.now()}`;
         if (backendUser) {
-          const role: UserRole = cleanEmail.includes('admin') ? 'admin' : ((backendUser.role || 'student').toLowerCase() as UserRole);
+          const role: UserRole = isAdminUserEmail(cleanEmail) ? 'admin' : ((backendUser.role || 'student').toLowerCase() as UserRole);
           const profile = buildProfile({
             uid: backendUser.id || backendUser.uid || `usr_${Date.now()}`,
             email: cleanEmail,
@@ -404,7 +405,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (matchedLocal || !firebaseAuth) {
-      const role: UserRole = cleanEmail.includes('admin')
+      const role: UserRole = isAdminUserEmail(cleanEmail)
         ? 'admin'
         : ((matchedLocal?.role as UserRole) || 'student');
       const uid = matchedLocal?.uid || `usr_${btoa(cleanEmail).replace(/[^a-zA-Z0-9]/g, '').slice(0, 16)}`;

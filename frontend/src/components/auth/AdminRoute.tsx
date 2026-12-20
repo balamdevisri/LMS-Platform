@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { LottieLoader } from '@/components/common/LottieLoader';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 
 export const AdminRoute: React.FC<{ children: React.ReactNode; allowInstructor?: boolean }> = ({
   children,
@@ -46,7 +47,7 @@ export const AdminRoute: React.FC<{ children: React.ReactNode; allowInstructor?:
 
   const effectiveRole = userProfile?.role || cachedUser?.role;
   const email = (user?.email || cachedUser?.email || '').toLowerCase();
-  const isAdminEmail = email.includes('admin') || email === 'admin@gmail.com';
+  const isAdminEmail = isAdminUserEmail(email);
   const devRole = typeof window !== 'undefined' ? localStorage.getItem('dev_role') : null;
   const isLocalHost =
     typeof window !== 'undefined' &&

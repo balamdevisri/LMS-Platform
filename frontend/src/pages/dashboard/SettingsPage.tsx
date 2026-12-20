@@ -20,6 +20,7 @@ import {
   BookOpen,
   Briefcase,
   LayoutGrid,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,6 +30,7 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { SEOHead } from '@/components/seo/SEOHead';
 import { webNotificationService } from '@/services/webNotificationService';
 import { notificationService } from '@/services/notificationService';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 
 const ResumeBuilder = React.lazy(() =>
   import('@/components/courses/ResumeBuilder').then((m) => ({ default: m.ResumeBuilder }))
@@ -69,8 +71,7 @@ export const SettingsPage: React.FC = () => {
   const email = userProfile?.email || user?.email || '';
   const isAdmin =
     userProfile?.role === 'admin' ||
-    email.toLowerCase().includes('admin') ||
-    email.toLowerCase() === 'admin@gmail.com';
+    isAdminUserEmail(email);
   const prefsKey = `kaizenq_settings_prefs_${userId}`;
 
   const [emailUpdates, setEmailUpdates] = useState(true);
@@ -721,7 +722,43 @@ export const SettingsPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const exportPayload = {
+                    exportedAt: new Date().toISOString(),
+                    profile: {
+                      uid: userId,
+                      email,
+                      name: userProfile?.name || user?.displayName || '',
+                      role: userProfile?.role || 'student',
+                      provider: userProfile?.provider || 'password',
+                      githubUsername: userProfile?.githubUsername || '',
+                    },
+                    preferences: {
+                      emailUpdates,
+                      courseReminders,
+                      internshipAlerts,
+                      defaultIdeLang,
+                      soundEffects,
+                    },
+                    transactions,
+                  };
+                  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `kaizenq-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast.success('Your account data export has been downloaded.');
+                }}
+                className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export My Data</span>
+              </button>
               {userProfile?.provider !== 'github.com' && userProfile?.provider !== 'google.com' && email && (
                 <button
                   type="button"

@@ -11,6 +11,7 @@ import { CourseSchema as StructuredCourseSchema } from '@/components/seo/Structu
 import { LottieLoader } from '@/components/common/LottieLoader';
 import { CourseActionConfirmModal, type CourseActionType } from '@/components/courses/CourseActionConfirmModal';
 import { getPresentationLessonTitle } from '@/services/courseNormalizer';
+import { isAdminUserEmail } from '@/utils/adminAuth';
 
 // Lazy loader helper
 const lazyComponent = <T extends Record<string, any>, K extends keyof T>(
@@ -299,7 +300,7 @@ export const CourseView: React.FC = () => {
   const isAdminOrInstructor = Boolean(
     userProfile?.role === 'admin' ||
     userProfile?.role === 'instructor' ||
-    (user?.email && (user.email.includes('admin') || user.email === 'admin@gmail.com'))
+    isAdminUserEmail(user?.email)
   );
 
   // Track loaded modules specifically tied to current targetCourseId

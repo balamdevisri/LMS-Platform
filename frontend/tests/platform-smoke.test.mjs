@@ -73,3 +73,39 @@ test('ErrorBoundary includes chunk-load recovery and apiClient includes transien
   assert.match(apiSrc, /export function isRetryableApiError/);
   assert.match(apiSrc, /_transientRetryCount/);
 });
+
+test('no unsafe email.includes("admin") substring checks remain in frontend/src', () => {
+  const adminAuthSrc = fs.readFileSync(
+    path.join(frontendRoot, 'src/utils/adminAuth.ts'),
+    'utf8'
+  );
+  assert.match(adminAuthSrc, /DEFAULT_ADMIN_EMAILS\.includes\(normalized\)/);
+
+  const walk = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walk(full));
+      else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+
+  for (const file of walk(path.join(frontendRoot, 'src'))) {
+    const content = fs.readFileSync(file, 'utf8');
+    assert.doesNotMatch(
+      content,
+      /\.includes\(\s*['"]admin['"]\s*\)/,
+      `Unsafe .includes('admin') found in ${path.relative(frontendRoot, file)}`
+    );
+  }
+});
+
+test('SettingsPage includes Export My Data privacy download', () => {
+  const settingsSrc = fs.readFileSync(
+    path.join(frontendRoot, 'src/pages/dashboard/SettingsPage.tsx'),
+    'utf8'
+  );
+  assert.match(settingsSrc, /Export My Data/);
+  assert.match(settingsSrc, /kaizenq-my-data-/);
+});
