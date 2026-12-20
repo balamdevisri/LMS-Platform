@@ -6,6 +6,8 @@ and practice/quiz explanation support.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -30,9 +32,13 @@ load_dotenv()
 
 COURSES_DIR = Path(os.getenv("COURSES_DIR", "../data/courses")).resolve()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
 ALLOWED_ORIGINS = [
     o.strip()
-    for o in os.getenv("ALLOWED_ORIGINS", "https://www.kaizenq.in,http://localhost:5173").split(",")
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "https://kaizenq.in,https://www.kaizenq.in,https://kaizenq-lms.vercel.app,http://localhost:5173",
+    ).split(",")
     if o.strip()
 ]
 
@@ -73,6 +79,7 @@ def health() -> dict[str, Any]:
         "service": "kaizenq-ai-python",
         "courses_loaded": len(load_course_index()),
         "gemini_configured": bool(GEMINI_API_KEY),
+        "razorpay_configured": bool(RAZORPAY_KEY_SECRET),
     }
 
 
@@ -197,3 +204,32 @@ def ai_course_clean(
     cleaned = clean_markdown_text(req.raw_text)
     errors = validate_course_titles(cleaned)
     return {"success": True, "cleanedText": cleaned, "errors": errors}
+
+
+class RazorpayVerifyRequest(BaseModel):
+    razorpay_order_id: str = Field(..., min_length=4)
+    razorpay_payment_id: str = Field(..., min_length=4)
+    razorpay_signature: str = Field(..., min_length=8)
+
+
+@app.post("/payments/verify-signature")
+def verify_razorpay_signature(req: RazorpayVerifyRequest) -> dict[str, Any]:
+    secret = os.getenv("RAZORPAY_KEY_SECRET", RAZORPAY_KEY_SECRET).strip()
+    if not secret:
+        return {
+            "success": False,
+            "configured": False,
+            "verified": False,
+            "error": "RAZORPAY_KEY_SECRET is not configured on server.",
+        }
+
+    payload = f"{req.razorpay_order_id.strip()}|{req.razorpay_payment_id.strip()}".encode("utf-8")
+    expected_sig = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+    is_valid = hmac.compare_digest(expected_sig, req.razorpay_signature.strip())
+    return {
+        "success": is_valid,
+        "configured": True,
+        "verified": is_valid,
+        "orderId": req.razorpay_order_id,
+        "paymentId": req.razorpay_payment_id,
+    }

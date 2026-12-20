@@ -153,7 +153,34 @@ export class PaymentService {
         body: JSON.stringify(verificationData),
       });
 
-      const data = await res.json();
+      if (res.ok) {
+        return await res.json();
+      }
+
+      // Fallback to Python AI/Render backend HMAC-SHA256 verification when Java API is offline
+      const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
+      if (aiBaseUrl && verificationData.signature && verificationData.paymentId) {
+        const sigRes = await fetch(`${aiBaseUrl}/payments/verify-signature`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: verificationData.orderId,
+            razorpay_payment_id: verificationData.paymentId,
+            razorpay_signature: verificationData.signature,
+          }),
+        });
+        if (sigRes.ok) {
+          const sigData = await sigRes.json();
+          if (sigData.configured && !sigData.verified) {
+            return { success: false, error: 'Invalid Razorpay payment signature.' };
+          }
+          if (sigData.verified) {
+            return { success: true };
+          }
+        }
+      }
+
+      const data = await res.json().catch(() => ({ success: false, error: 'Payment verification failed' }));
       return data;
     } catch (err: any) {
       console.error('[PaymentService] verifyPayment error:', err);
