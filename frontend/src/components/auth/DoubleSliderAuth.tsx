@@ -136,6 +136,10 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
 
     setIsSubmitting(true);
     try {
+      const refFromUrl = new URLSearchParams(location.search).get('ref')?.trim().toUpperCase();
+      const storedRef = localStorage.getItem('kq_referral_code')?.trim().toUpperCase();
+      const activeReferral = refFromUrl || storedRef || '';
+
       await signup(fullName.trim(), signupEmail.trim(), signupPassword, role, {
         phone: phone.trim() || undefined,
         headline: headline.trim() || undefined,
@@ -148,7 +152,11 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
         linkedin: linkedinUrl.trim() || undefined,
         portfolio: portfolioUrl.trim() || undefined,
         bio: bio.trim() || undefined,
-      });
+        ...(activeReferral ? { referredBy: activeReferral } : {}),
+      } as any);
+      if (activeReferral) {
+        localStorage.removeItem('kq_referral_code');
+      }
       toast.success('Account created successfully!');
       navigate('/dashboard', { replace: true });
     } catch (err: any) {

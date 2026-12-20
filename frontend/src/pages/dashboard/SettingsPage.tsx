@@ -22,6 +22,8 @@ import {
   LayoutGrid,
   Download,
   Building2,
+  Share2,
+  Copy,
 } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
@@ -865,6 +867,54 @@ export const SettingsPage: React.FC = () => {
               </button>
             </form>
           </div>
+
+          {!isAdmin && (
+            <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                  <Share2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Refer Friends &amp; Grow Together</span>
+                </p>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Your Referral Code:{' '}
+                  <span className="font-mono font-bold text-indigo-600 dark:text-cyan-400">
+                    KQ-{userId.slice(0, 6).toUpperCase()}
+                  </span>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const code = `KQ-${userId.slice(0, 6).toUpperCase()}`;
+                    const url = `${window.location.origin}/auth/signup?ref=${encodeURIComponent(code)}`;
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      toast.success('Referral link copied!');
+                    } catch {
+                      toast.error('Failed to copy referral link.');
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy Link</span>
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Join me on KaizenQ Academy to learn Kubernetes, Python, React & build your developer portfolio! Sign up here: ${typeof window !== 'undefined' ? window.location.origin : 'https://kaizenq.in'}/auth/signup?ref=KQ-${userId.slice(0, 6).toUpperCase()}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 4. Payment History */}
