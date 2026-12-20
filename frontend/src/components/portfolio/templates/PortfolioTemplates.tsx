@@ -175,7 +175,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       </nav>
 
       {/* Hero Section */}
-      <section className="max-w-5xl mx-auto px-6 pt-16 pb-12">
+      <section className="w-full px-6 sm:px-10 lg:px-14 pt-16 pb-12">
         <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
           {avatarUrl ? (
             <img
@@ -265,7 +265,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       </section>
 
       {/* Featured Projects Section */}
-      <section id="projects" className="max-w-5xl mx-auto px-6 py-12 border-t border-slate-800/60">
+      <section id="projects" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60">
         <div className="flex items-center justify-between mb-8">
           <div>
             <h2 className="text-2xl font-black text-white tracking-tight">Featured Projects</h2>
@@ -339,7 +339,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       </section>
 
       {/* Skills Section */}
-      <section id="skills" className="max-w-5xl mx-auto px-6 py-12 border-t border-slate-800/60">
+      <section id="skills" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60">
         <h2 className="text-2xl font-black text-white tracking-tight mb-2">Technical Skills</h2>
         <p className="text-xs text-slate-400 mb-6">Core competencies, languages, frameworks, and developer tools.</p>
 
@@ -358,7 +358,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
 
       {/* Experience & Education */}
       {(experiences.length > 0 || educations.length > 0) && (
-        <section id="experience" className="max-w-5xl mx-auto px-6 py-12 border-t border-slate-800/60 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <section id="experience" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60 grid grid-cols-1 md:grid-cols-2 gap-8">
           {experiences.length > 0 && (
             <div className="space-y-4">
               <h3 className="text-xl font-black text-white flex items-center gap-2">
@@ -398,7 +398,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       )}
 
       {/* Contact CTA */}
-      <section id="contact" className="max-w-5xl mx-auto px-6 pt-12">
+      <section id="contact" className="w-full px-6 sm:px-10 lg:px-14 pt-12">
         <div className="p-8 rounded-3xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/80 border border-indigo-700/40 text-center space-y-4 shadow-2xl">
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
             Let's Build Something Great Together
@@ -447,7 +447,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-pink-600/15 blur-[120px] rounded-full pointer-events-none" />
 
       {/* Header */}
-      <header className="max-w-5xl mx-auto px-6 pt-12 pb-8 flex flex-col items-center text-center relative z-10 space-y-5">
+      <header className="w-full px-6 sm:px-10 lg:px-14 pt-12 pb-8 flex flex-col items-center text-center relative z-10 space-y-5">
         {/* Spotlight Avatar with Glowing Ring */}
         <div className="relative">
           <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-purple-500 to-amber-400 shadow-2xl shadow-pink-500/20">
@@ -499,7 +499,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       </header>
 
       {/* About & Skill Progress Showcase */}
-      <section className="max-w-5xl mx-auto px-6 py-8">
+      <section className="w-full px-6 sm:px-10 lg:px-14 py-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-xl">
           <div className="md:col-span-5 space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-pink-400">About Me</span>
@@ -538,7 +538,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       </section>
 
       {/* Projects Showcase with Zoom Card Effect */}
-      <section className="max-w-5xl mx-auto px-6 py-12">
+      <section className="w-full px-6 sm:px-10 lg:px-14 py-12">
         <h2 className="text-3xl font-black text-white tracking-tight mb-2 text-center">Featured Projects</h2>
         <p className="text-xs text-slate-400 text-center mb-10">Hand-crafted digital creations with verified source code.</p>
 
@@ -593,7 +593,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
 
       {/* Experience & Education Showcase */}
       {experiences.length > 0 && (
-        <section className="max-w-5xl mx-auto px-6 py-4">
+        <section className="w-full px-6 sm:px-10 lg:px-14 py-4">
           <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-pink-400">Career Experience</span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -610,7 +610,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       )}
 
       {educations.length > 0 && (
-        <section className="max-w-5xl mx-auto px-6 py-4">
+        <section className="w-full px-6 sm:px-10 lg:px-14 py-4">
           <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-purple-400">Education & Credentials</span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -647,7 +647,7 @@ export const ExecutiveMinimalPortfolio: React.FC<{ data: PortfolioData }> = ({ d
 
   return (
     <div className="min-h-screen bg-[#fafaf9] dark:bg-[#0c0d0e] text-slate-900 dark:text-slate-100 font-serif selection:bg-slate-900 selection:text-white dark:selection:bg-white dark:selection:text-black pb-24 transition-colors">
-      <div className="max-w-4xl mx-auto px-6 pt-16">
+      <div className="w-full px-6 sm:px-10 lg:px-14 pt-16">
         {/* Editorial Masthead */}
         <header className="border-b-2 border-slate-900 dark:border-slate-100 pb-8 space-y-4">
           <div className="text-xs font-mono font-bold uppercase tracking-widest text-slate-500">
@@ -785,7 +785,7 @@ export const CyberpunkTerminalPortfolio: React.FC<{ data: PortfolioData }> = ({ 
 
   return (
     <div className="min-h-screen bg-[#06090e] text-slate-200 font-mono selection:bg-cyan-500 selection:text-black pb-24">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 space-y-8">
+      <div className="w-full px-4 sm:px-8 lg:px-12 pt-10 space-y-8">
         {/* Terminal Header Bar */}
         <div className="rounded-2xl bg-slate-950/90 border border-cyan-500/30 shadow-2xl shadow-cyan-500/10 overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">

@@ -553,68 +553,66 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
   };
 
   return (
-    <div className="space-y-6 font-sans max-w-7xl mx-auto pb-16">
-      {/* ── Top Header Banner & Publishing Status Bar ── */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl relative overflow-hidden flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-cyan-500/10 blur-3xl rounded-full pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-indigo-500/10 blur-3xl rounded-full pointer-events-none" />
+    <div className="space-y-6 font-sans w-full pb-16">
+      {/* ── Top Header & Publishing Status Bar (no outer container) ── */}
+      <div className="pb-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
 
         <div className="relative z-10 space-y-2 max-w-2xl">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 text-xs font-extrabold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 dark:bg-cyan-500/20 text-[#0284c7] dark:text-cyan-400 border border-sky-200 dark:border-cyan-500/30 text-xs font-extrabold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
               Developer Showcase Builder
             </span>
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
                 isPublished
-                  ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30'
               }`}
             >
-              <Radio className="w-3 h-3 animate-pulse" />
+              <Radio className="w-3 h-3" />
               {isPublished ? 'Live & Published' : 'Draft Mode (Unpublished)'}
             </span>
             <span
               onClick={() => { if (!isProUnlocked) setShowVipModal(true); }}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition-all hover:scale-105 ${
                 isProUnlocked
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-xs'
-                  : 'bg-gradient-to-r from-amber-500/30 via-indigo-500/20 to-amber-500/30 text-amber-200 border-amber-500/50 shadow-md animate-pulse'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40 shadow-xs'
+                  : 'bg-amber-50 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-500/50 shadow-xs'
               }`}
               title="Manage VIP All-Access Pro Pass"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               {isProUnlocked ? 'VIP Unlocked 👑' : 'Upgrade to VIP Pass 👑'}
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-heading font-black text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-heading font-black text-slate-900 dark:text-white tracking-tight">
             Interactive Developer Portfolio
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed">
-            Build, customize, and publish your official developer portfolio on <strong className="text-cyan-300">kaizenq.in/portfolio/{handle}</strong>.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+            Build, customize, and publish your official developer portfolio on <strong className="text-[#0284c7] dark:text-cyan-300">kaizenq.in/portfolio/{handle}</strong>.
             Showcase your verified LMS certificates, projects, and skills to recruiters worldwide.
           </p>
 
           {/* Vanity URL Bar */}
           <div className="flex items-center gap-2 pt-2">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono text-cyan-300 truncate max-w-md">
-              <Globe className="w-4 h-4 text-cyan-400 shrink-0" />
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs font-mono text-[#0284c7] dark:text-cyan-300 truncate max-w-md">
+              <Globe className="w-4 h-4 text-[#0284c7] dark:text-cyan-400 shrink-0" />
               <span className="truncate">{publicPortfolioUrl}</span>
             </div>
             <button
               onClick={handleCopyUrl}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer shadow-sm"
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer shadow-2xs"
               title="Copy URL"
             >
-              {copiedUrl ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+              {copiedUrl ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
             </button>
             <a
               href={`/portfolio/${handle || userId}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 transition-all shadow-sm"
+              className="p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-[#0284c7] dark:text-cyan-400 transition-all shadow-2xs"
               title="Open Public Showcase"
             >
               <ExternalLink className="w-4 h-4" />
@@ -627,34 +625,34 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           {mode === 'edit' ? (
             <button
               onClick={handleAutoImportLMS}
-              className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all active:scale-98"
+              className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-2xs transition-all active:scale-98"
             >
-              <Sparkles className="w-4 h-4 text-amber-400" />
+              <Sparkles className="w-4 h-4 text-amber-500" />
               <span>Auto-Import LMS Data</span>
             </button>
           ) : (
             <Link
               to="/settings?section=portfolio"
-              className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-2 shadow-md transition-all"
+              className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all"
             >
-              <Edit3 className="w-4 h-4 text-cyan-400" />
+              <Edit3 className="w-4 h-4 text-[#0284c7] dark:text-cyan-400" />
               <span>Edit in Settings</span>
             </Link>
           )}
 
           <button
             onClick={() => setShowShareModal(true)}
-            className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all active:scale-98"
+            className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-2xs transition-all active:scale-98"
           >
-            <Share2 className="w-4 h-4 text-cyan-400" />
+            <Share2 className="w-4 h-4 text-[#0284c7] dark:text-cyan-400" />
             <span>Share Portfolio</span>
           </button>
 
           <button
             onClick={() => setShowLivePreviewModal(true)}
-            className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all active:scale-98"
+            className="flex-1 lg:flex-none px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-2xs transition-all active:scale-98"
           >
-            <Eye className="w-4 h-4 text-indigo-400" />
+            <Eye className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
             <span>Live Preview</span>
           </button>
 
@@ -687,13 +685,13 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
 
       {/* ── Builder Tab Navigation (edit mode only) ── */}
       {mode === 'edit' && (
-      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-900 border border-slate-800 overflow-x-auto">
+      <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
         <button
           onClick={() => setActiveBuilderTab('templates')}
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'templates'
               ? 'bg-gradient-to-r from-cyan-500/20 to-indigo-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <LayoutTemplate className="w-4 h-4 text-cyan-400" />
@@ -705,7 +703,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'identity'
               ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Code className="w-4 h-4" />
@@ -717,7 +715,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'skills'
               ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Award className="w-4 h-4" />
@@ -729,7 +727,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'projects'
               ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -741,7 +739,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'experience'
               ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Briefcase className="w-4 h-4" />
@@ -753,7 +751,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
             activeBuilderTab === 'theme'
               ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
-              : 'text-slate-400 hover:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Palette className="w-4 h-4" />
