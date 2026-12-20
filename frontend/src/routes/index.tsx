@@ -72,6 +72,7 @@ const Courses = lazyLoad(() => import('@/pages/admin/Courses'), 'Courses');
 const AdminCourseCreate = lazyLoad(() => import('@/pages/admin/AdminCourseCreate'), 'AdminCourseCreate');
 const AdminCourseEdit = lazyLoad(() => import('@/pages/admin/AdminCourseEdit'), 'AdminCourseEdit');
 const AdminStudents = lazyLoad(() => import('@/pages/admin/AdminStudents'), 'AdminStudents');
+const AdminCohorts = lazyLoad(() => import('@/pages/admin/AdminCohorts'), 'AdminCohorts');
 const AdminUsers = lazyLoad(() => import('@/pages/admin/AdminUsers'), 'AdminUsers');
 const AdminUserProfile = lazyLoad(() => import('@/pages/admin/AdminUserProfile'), 'AdminUserProfile');
 const AdminCourseDetails = lazyLoad(() => import('@/pages/admin/AdminCourseDetails'), 'AdminCourseDetails');
@@ -247,6 +248,7 @@ const router = createBrowserRouter([
       { path: 'courses/edit/:id', element: <AdminCourseEdit /> },
       { path: 'courses/:courseId', element: <AdminCourseDetails /> },
       { path: 'students', element: <AdminStudents /> },
+      { path: 'cohorts', element: <AdminCohorts /> },
       { path: 'users', element: <AdminUsers /> },
       { path: 'users/:id', element: <AdminUserProfile /> },
       { path: 'content', element: <AdminContentManagement /> },

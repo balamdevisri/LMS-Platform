@@ -168,6 +168,12 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
     }
 
+    // College / Bootcamp B2B Cohorts
+    match /cohorts/{cohortId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     // Default deny
     match /{document=**} {
       allow read, write: if false;

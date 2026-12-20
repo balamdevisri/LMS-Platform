@@ -21,7 +21,10 @@ import {
   Briefcase,
   LayoutGrid,
   Download,
+  Building2,
 } from 'lucide-react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -83,6 +86,51 @@ export const SettingsPage: React.FC = () => {
   const [transactions, setTransactions] = useState<PaymentRecord[]>([]);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
   const [sendingReset, setSendingReset] = useState(false);
+  const [cohortInput, setCohortInput] = useState(() => (searchParams.get('cohort') || '').toUpperCase());
+  const [joinedCohort, setJoinedCohort] = useState<{ code: string; collegeName: string } | null>(() => {
+    const c = (userProfile as any)?.cohortCode;
+    const n = (userProfile as any)?.collegeName;
+    return c ? { code: String(c), collegeName: String(n || c) } : null;
+  });
+  const [joiningCohort, setJoiningCohort] = useState(false);
+
+  const handleJoinCohort = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanCode = cohortInput.trim().toUpperCase();
+    if (!cleanCode) {
+      toast.error('Enter a valid cohort invite code.');
+      return;
+    }
+    if (!isFirebaseConfigured || !db || !user?.uid) {
+      toast.error('Sign in to link your account to a college cohort.');
+      return;
+    }
+    setJoiningCohort(true);
+    try {
+      const cohortSnap = await getDoc(doc(db, 'cohorts', cleanCode));
+      if (!cohortSnap.exists()) {
+        toast.error('Cohort invite code not found.');
+        return;
+      }
+      const data = cohortSnap.data() || {};
+      if (data.isActive === false) {
+        toast.error('This cohort invite code is currently paused.');
+        return;
+      }
+      const collegeName = String(data.collegeName || cleanCode);
+      await setDoc(
+        doc(db, 'profiles', user.uid),
+        { cohortCode: cleanCode, collegeName },
+        { merge: true }
+      );
+      setJoinedCohort({ code: cleanCode, collegeName });
+      toast.success(`Joined ${collegeName} (${cleanCode})!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to join cohort.');
+    } finally {
+      setJoiningCohort(false);
+    }
+  };
   const [pushStatus, setPushStatus] = useState<{
     supported: boolean;
     pushSupported: boolean;
@@ -353,6 +401,13 @@ export const SettingsPage: React.FC = () => {
                     to: '/admin/transactions',
                     icon: Receipt,
                     color: 'text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/50',
+                  },
+                  {
+                    title: 'College & Bootcamp Cohorts',
+                    desc: 'Create bulk seat invite codes and export partner college rosters',
+                    to: '/admin/cohorts',
+                    icon: Building2,
+                    color: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50',
                   },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -778,6 +833,37 @@ export const SettingsPage: React.FC = () => {
                 <span>Sign Out</span>
               </button>
             </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-slate-800 dark:text-zinc-200 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-indigo-500" />
+                <span>College / Bootcamp Cohort</span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                {joinedCohort
+                  ? `Linked to ${joinedCohort.collegeName} (${joinedCohort.code})`
+                  : 'Have an invite code from your college or bootcamp? Link your account here.'}
+              </p>
+            </div>
+
+            <form onSubmit={handleJoinCohort} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={cohortInput}
+                onChange={(e) => setCohortInput(e.target.value.toUpperCase())}
+                placeholder="INVITE-CODE"
+                className="w-36 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs font-mono font-bold uppercase focus:border-indigo-500 focus:outline-hidden"
+              />
+              <button
+                type="submit"
+                disabled={joiningCohort}
+                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {joiningCohort ? 'Linking...' : joinedCohort ? 'Update' : 'Join Cohort'}
+              </button>
+            </form>
           </div>
         </div>
 
