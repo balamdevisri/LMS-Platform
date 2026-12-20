@@ -9,6 +9,19 @@ interface State {
   error: Error | null;
 }
 
+const CHUNK_RELOAD_KEY = 'kq_chunk_reload_at';
+
+export function isChunkLoadError(error: Error | null | undefined): boolean {
+  if (!error) return false;
+  const msg = `${error.name || ''} ${error.message || ''}`;
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('ChunkLoadError') ||
+    msg.includes('Loading chunk')
+  );
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
@@ -21,10 +34,25 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error caught by ErrorBoundary:', error, errorInfo);
+
+    // Auto-recover once from stale Vite chunk errors after a fresh deployment
+    if (isChunkLoadError(error) && typeof window !== 'undefined') {
+      try {
+        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+        const now = Date.now();
+        if (now - lastReload > 15000) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+    }
   }
 
   public render() {
     if (this.state.hasError) {
+      const isChunk = isChunkLoadError(this.state.error);
       return (
         <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-6 text-center font-['Sora'] select-none">
           <div className="max-w-md space-y-5 bg-slate-900/90 border border-slate-800 p-8 rounded-3xl shadow-2xl backdrop-blur-xl">
@@ -32,20 +60,31 @@ export class ErrorBoundary extends Component<Props, State> {
               !
             </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-white">
-              Kaizen Q Session Recovered
+              {isChunk ? 'New Version Available' : 'Kaizen Q Session Recovered'}
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed font-normal">
-              An unexpected display state was detected. Click below to reload the interactive platform seamlessly.
+              {isChunk
+                ? 'A newer update of Kaizen Q was deployed. Reload to load the latest version.'
+                : 'An unexpected display state was detected. Click below to reload the interactive platform seamlessly.'}
             </p>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-col gap-2.5">
+              <button
+                onClick={() => {
+                  this.setState({ hasError: false, error: null });
+                  window.location.reload();
+                }}
+                className="w-full py-3.5 px-6 rounded-xl bg-linear-to-r from-[#1D4ED8] to-[#2563EB] text-white font-bold text-xs shadow-lg shadow-blue-600/30 hover:scale-102 transition-all cursor-pointer"
+              >
+                Reload Current Page
+              </button>
               <button
                 onClick={() => {
                   this.setState({ hasError: false, error: null });
                   window.location.href = '/';
                 }}
-                className="w-full py-3.5 px-6 rounded-xl bg-linear-to-r from-[#1D4ED8] to-[#2563EB] text-white font-bold text-xs shadow-lg shadow-blue-600/30 hover:scale-102 transition-all cursor-pointer"
+                className="w-full py-2.5 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition-all cursor-pointer"
               >
-                Reload Kaizen Q Platform
+                Go to Home
               </button>
             </div>
           </div>

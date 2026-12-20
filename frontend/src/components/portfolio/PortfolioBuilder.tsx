@@ -109,6 +109,13 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
     );
   });
   const [email, setEmail] = useState(() => user?.email || userProfile?.email || '');
+  const [showEmail, setShowEmail] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(getStorageKey('show_email')) !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [location, setLocation] = useState('India');
   const [aboutBio, setAboutBio] = useState(
     'Passionate technologist mastering modern cloud systems, distributed platforms, and full-stack software architectures.'
@@ -248,6 +255,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
 
     const scopedEmail = user?.email || userProfile?.email || '';
     setEmail(scopedEmail);
+    setShowEmail(localStorage.getItem(getStorageKey('show_email')) !== 'false');
 
     const scopedHandle = localStorage.getItem(getStorageKey('handle'));
     const defaultHandle = user?.email ? user.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') : 'developer';
@@ -457,7 +465,6 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
       linkedinLink: linkedinUrl,
       websiteUrl,
       websiteLink: websiteUrl,
-      phone: userProfile?.phone || '',
       location,
       skills,
       projects,
@@ -467,6 +474,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
       education: educations,
       accentColor,
       template: selectedTemplate,
+      showEmail,
       isPublished: targetPublished,
     };
 
@@ -479,7 +487,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
           {
             ...payload,
             customHandle: cleanHandle,
-            email: email || '',
+            email: showEmail ? (email || '') : '',
             updatedAt: new Date().toISOString(),
           },
           { merge: true }
@@ -539,7 +547,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
     avatarUrl,
     customHandle: handle,
     location,
-    email,
+    email: showEmail ? email : '',
     githubUrl,
     linkedinUrl,
     websiteUrl,
@@ -1003,12 +1011,31 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300">Public Contact Email</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-300">Public Contact Email</label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={showEmail}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setShowEmail(next);
+                        try { localStorage.setItem(getStorageKey('show_email'), String(next)); } catch {}
+                      }}
+                      className="sr-only peer"
+                    />
+                    <span className="w-8 h-4.5 rounded-full bg-slate-700 peer-checked:bg-cyan-500 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3.5 after:h-3.5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3.5" />
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {showEmail ? 'Visible publicly' : 'Hidden for privacy'}
+                    </span>
+                  </label>
+                </div>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-xs font-semibold focus:border-cyan-500 focus:outline-hidden"
+                  disabled={!showEmail}
+                  className={`w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-800 text-white text-xs font-semibold focus:border-cyan-500 focus:outline-hidden ${!showEmail ? 'opacity-50 cursor-not-allowed' : ''}`}
                   placeholder="name@gmail.com"
                 />
               </div>

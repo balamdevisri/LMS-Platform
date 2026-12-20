@@ -66,6 +66,8 @@ export const PublicPortfolio: React.FC = () => {
             const ghAvatar = ghMatch?.[1] ? `https://github.com/${ghMatch[1]}.png?size=240` : '';
             const resolvedPortfolio: PortfolioData = {
               ...fsData,
+              email: fsData.showEmail === false ? '' : (fsData.email || ''),
+              contactEmail: fsData.showEmail === false ? '' : (fsData.contactEmail || ''),
               avatarUrl: fsData.avatarUrl || fsData.photoURL || ghAvatar || '',
               githubUrl: ghLink,
               linkedinUrl: fsData.linkedinUrl || fsData.linkedinLink,

@@ -44,19 +44,22 @@ service cloud.firestore {
     // Enrollments & Learning Progress
     match /enrollments/{enrollmentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create, update: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid && request.resource.data.user_id == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /learning_progress/{progressId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create, update: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid && request.resource.data.user_id == request.auth.uid);
       allow delete: if isAdmin();
     }
 
     match /video_progress/{progressId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create, update: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow update: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid && request.resource.data.user_id == request.auth.uid);
       allow delete: if isAdmin();
     }
 
@@ -149,7 +152,8 @@ service cloud.firestore {
     // Real-time Site Visitor Analytics (daily aggregated counters, no PII)
     match /site_analytics_daily/{dateKey} {
       allow read: if isAdmin();
-      allow create, update: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['date', 'day', 'visitors', 'pageViews', 'pages', 'updatedAt'])
+                            && request.resource.data.date == dateKey;
       allow delete: if isAdmin();
     }
 
@@ -158,7 +162,9 @@ service cloud.firestore {
       allow read: if (resource != null && resource.data.isPublished == true)
                   || (isSignedIn() && (resource == null || resource.data.studentId == request.auth.uid))
                   || isAdmin();
-      allow create, update: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
+      allow update: if isAdmin()
+                    || (isSignedIn() && resource.data.studentId == request.auth.uid && request.resource.data.studentId == request.auth.uid);
       allow delete: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
     }
 

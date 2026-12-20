@@ -68,17 +68,43 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const MAX_TRANSIENT_RETRIES = 2;
+const RETRY_DELAYS_MS = [1200, 2500];
+
+export function isRetryableApiError(error: AxiosError): boolean {
+  const method = (error.config?.method || 'get').toLowerCase();
+  const isIdempotent = method === 'get' || method === 'head';
+  if (!isIdempotent) return false;
+
+  const status = error.response?.status;
+  // Retry on Render cold-start / gateway errors or network timeout (no response)
+  return !status || status === 502 || status === 503 || status === 504 || error.code === 'ECONNABORTED';
+}
+
 // ----------------------------------------------------------------------------
-// Response Interceptor: Automatic Refresh Token Rotation & Error Normalization
+// Response Interceptor: Automatic Refresh Token Rotation & Cold-Start Retry
 // ----------------------------------------------------------------------------
 apiClient.interceptors.response.use(
   (response) => {
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & {
       _retry?: boolean;
-    };
+      _transientRetryCount?: number;
+    }) | undefined;
+
+    if (!originalRequest) {
+      return Promise.reject(error);
+    }
+
+    const transientCount = originalRequest._transientRetryCount ?? 0;
+    if (transientCount < MAX_TRANSIENT_RETRIES && isRetryableApiError(error)) {
+      originalRequest._transientRetryCount = transientCount + 1;
+      const delay = RETRY_DELAYS_MS[transientCount] ?? 2500;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      return apiClient(originalRequest);
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       const refreshToken =
