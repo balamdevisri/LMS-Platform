@@ -905,16 +905,16 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
                 </div>
               </div>
 
-              <div className="w-full rounded-2xl bg-slate-950 border border-slate-800/90 overflow-hidden shadow-2xl p-4 flex justify-center">
+              <div className="w-full rounded-2xl bg-slate-950 border border-slate-800/90 overflow-hidden shadow-2xl p-2 sm:p-4 flex justify-center">
                 <div
-                  className={`transition-all duration-300 rounded-xl overflow-hidden border border-slate-800 shadow-inner bg-slate-900 ${
+                  className={`transition-all duration-300 overflow-x-hidden overflow-y-auto bg-slate-900 ${
                     previewDevice === 'mobile'
-                      ? 'w-[375px] max-w-full'
+                      ? 'w-full max-w-[375px] rounded-[24px] border-[4px] sm:border-[6px] border-slate-800 shadow-2xl'
                       : previewDevice === 'tablet'
-                      ? 'w-[768px] max-w-full'
-                      : 'w-full'
+                      ? 'w-full max-w-[768px] rounded-xl border border-slate-800 shadow-inner'
+                      : 'w-full rounded-xl border border-slate-800 shadow-inner'
                   }`}
-                  style={{ maxHeight: '720px', overflowY: 'auto' }}
+                  style={{ maxHeight: '720px' }}
                 >
                   <PortfolioTemplateRenderer templateId={selectedTemplate} data={currentPortfolioData} />
                 </div>
@@ -1648,13 +1648,13 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
 
       {/* ── LIVE PREVIEW MODAL ── */}
       {showLivePreviewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
-          <div className="w-full max-w-5xl h-[85vh] bg-slate-900 border border-slate-800 rounded-3xl flex flex-col shadow-2xl text-white overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md">
+          <div className="w-full max-w-5xl h-[92vh] sm:h-[85vh] bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl flex flex-col shadow-2xl text-white overflow-hidden animate-in zoom-in-95 duration-150">
             {/* Modal Top Bar with Device Switchers */}
-            <div className="px-6 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-white">Live Portfolio Preview</span>
-                <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded-md border border-cyan-800">
+            <div className="px-3 sm:px-6 py-3 sm:py-4 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span className="text-xs font-bold text-white whitespace-nowrap">Live Portfolio Preview</span>
+                <span className="hidden sm:inline-block text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded-md border border-cyan-800 truncate max-w-[180px]">
                   /portfolio/{handle}
                 </span>
               </div>
@@ -1698,15 +1698,14 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
             </div>
 
             {/* Embedded Live Frame */}
-            {/* Embedded Live Frame */}
-            <div className="flex-1 bg-slate-950 flex items-start justify-center p-4 overflow-y-auto">
+            <div className="flex-1 bg-slate-950 flex items-start justify-center p-2 sm:p-4 overflow-y-auto">
               <div
-                className={`min-h-full bg-slate-900 border border-slate-800 rounded-2xl overflow-y-auto shadow-2xl transition-all duration-300 ${
+                className={`min-h-full bg-slate-900 overflow-x-hidden overflow-y-auto shadow-2xl transition-all duration-300 ${
                   previewDevice === 'mobile'
-                    ? 'w-[375px]'
+                    ? 'w-full max-w-[375px] rounded-[24px] border-[4px] sm:border-[6px] border-slate-800'
                     : previewDevice === 'tablet'
-                    ? 'w-[768px]'
-                    : 'w-full max-w-5xl'
+                    ? 'w-full max-w-[768px] rounded-2xl border border-slate-800'
+                    : 'w-full max-w-5xl rounded-2xl border border-slate-800'
                 }`}
               >
                 <PortfolioTemplateRenderer templateId={selectedTemplate} data={currentPortfolioData} />

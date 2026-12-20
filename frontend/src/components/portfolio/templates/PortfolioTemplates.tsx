@@ -154,20 +154,20 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
   const websiteUrl = data.websiteUrl || data.websiteLink;
 
   return (
-    <div className="min-h-screen bg-[#090d16] text-slate-100 font-sans selection:bg-indigo-600 selection:text-white pb-24">
+    <div className="@container min-h-screen bg-[#090d16] text-slate-100 font-sans selection:bg-indigo-600 selection:text-white pb-16 @md:pb-24 overflow-x-hidden">
       {/* Sticky Header Nav */}
-      <nav className="sticky top-0 z-30 bg-[#090d16]/80 backdrop-blur-xl border-b border-slate-800/80 px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2 font-mono font-black text-sm text-indigo-400">
+      <nav className="sticky top-0 z-30 bg-[#090d16]/85 backdrop-blur-xl border-b border-slate-800/80 px-4 @md:px-6 py-3 @md:py-4">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 @md:gap-2 font-mono font-black text-xs @md:text-sm text-indigo-400 shrink-0">
             <span>&lt;</span>
-            <span className="text-white">{name.split(' ')[0]}</span>
+            <span className="text-white truncate max-w-[96px] @sm:max-w-none">{name.split(' ')[0]}</span>
             <span>/&gt;</span>
           </div>
-          <div className="flex items-center gap-4 text-xs font-semibold text-slate-300">
+          <div className="flex items-center gap-2.5 @md:gap-4 text-[11px] @md:text-xs font-semibold text-slate-300">
             <a href="#projects" className="hover:text-indigo-400 transition-colors">Projects</a>
             <a href="#skills" className="hover:text-indigo-400 transition-colors">Skills</a>
-            <a href="#experience" className="hover:text-indigo-400 transition-colors">Experience</a>
-            <a href="#contact" className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all shadow-md shadow-indigo-600/20">
+            <a href="#experience" className="hidden @sm:inline hover:text-indigo-400 transition-colors">Experience</a>
+            <a href="#contact" className="px-2.5 py-1 @md:px-3 @md:py-1.5 rounded-lg @md:rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all shadow-md shadow-indigo-600/20">
               Contact
             </a>
           </div>
@@ -175,43 +175,43 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       </nav>
 
       {/* Hero Section */}
-      <section className="w-full px-6 sm:px-10 lg:px-14 pt-16 pb-12">
-        <div className="flex flex-col md:flex-row items-center md:items-start gap-8">
+      <section className="w-full px-4 @md:px-8 @2xl:px-14 pt-8 @md:pt-14 pb-8 @md:pb-12">
+        <div className="flex flex-col @2xl:flex-row items-center @2xl:items-start gap-5 @md:gap-8">
           {avatarUrl ? (
             <img
               src={avatarUrl}
               alt={name}
-              className="w-32 h-32 md:w-36 md:h-36 rounded-2xl object-cover border-2 border-indigo-500/30 shadow-xl shadow-indigo-500/10 shrink-0"
+              className="w-24 h-24 @md:w-32 @md:h-32 @2xl:w-36 @2xl:h-36 rounded-2xl object-cover border-2 border-indigo-500/30 shadow-xl shadow-indigo-500/10 shrink-0"
             />
           ) : (
-            <div className="w-32 h-32 md:w-36 md:h-36 rounded-2xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-4xl font-black text-white shrink-0 shadow-xl">
+            <div className="w-24 h-24 @md:w-32 @md:h-32 @2xl:w-36 @2xl:h-36 rounded-2xl bg-gradient-to-tr from-indigo-600 to-cyan-500 flex items-center justify-center text-3xl @md:text-4xl font-black text-white shrink-0 shadow-xl">
               {name.charAt(0).toUpperCase()}
             </div>
           )}
 
-          <div className="flex-1 text-center md:text-left space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-xs font-bold">
+          <div className="flex-1 w-full text-center @2xl:text-left space-y-3 @md:space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/60 border border-indigo-700/50 text-indigo-300 text-[11px] @md:text-xs font-bold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Available for Engineering Roles</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+            <h1 className="text-2xl @md:text-4xl @2xl:text-5xl font-extrabold tracking-tight text-white leading-tight break-words">
               {name}
             </h1>
-            <p className="text-lg font-semibold text-indigo-300">
+            <p className="text-sm @md:text-lg font-semibold text-indigo-300">
               {headline}
             </p>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-xs @md:text-sm text-slate-300 max-w-2xl mx-auto @2xl:mx-0 leading-relaxed">
               {bio}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-center @2xl:justify-start gap-2.5 @md:gap-3 pt-1 @md:pt-2">
               {githubUrl && (
                 <a
                   href={githubUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
+                  className="px-3.5 py-2 @md:px-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <GithubIcon className="w-4 h-4 text-white" />
                   <span>GitHub</span>
@@ -222,7 +222,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
                   href={linkedinUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
+                  className="px-3.5 py-2 @md:px-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <LinkedinIcon className="w-4 h-4 text-sky-400" />
                   <span>LinkedIn</span>
@@ -233,7 +233,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
                   href={websiteUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
+                  className="px-3.5 py-2 @md:px-4 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-500 text-slate-200 text-xs font-bold flex items-center gap-2 transition-all hover:scale-105"
                 >
                   <Globe className="w-4 h-4 text-emerald-400" />
                   <span>Website</span>
@@ -244,41 +244,41 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
         </div>
 
         {/* By The Numbers / Impact Metrics Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-12 p-6 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
-          <div className="text-center sm:text-left">
-            <div className="text-2xl sm:text-3xl font-black text-indigo-400">{projects.length}+</div>
-            <div className="text-xs text-slate-400 font-medium">Shipped Projects</div>
+        <div className="grid grid-cols-2 @xl:grid-cols-4 gap-3 @md:gap-4 mt-8 @md:mt-12 p-4 @md:p-6 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
+          <div className="text-center @xl:text-left p-2 @md:p-0">
+            <div className="text-xl @md:text-3xl font-black text-indigo-400">{projects.length}+</div>
+            <div className="text-[11px] @md:text-xs text-slate-400 font-medium">Shipped Projects</div>
           </div>
-          <div className="text-center sm:text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400">{skills.length}+</div>
-            <div className="text-xs text-slate-400 font-medium">Core Technologies</div>
+          <div className="text-center @xl:text-left p-2 @md:p-0">
+            <div className="text-xl @md:text-3xl font-black text-emerald-400">{skills.length}+</div>
+            <div className="text-[11px] @md:text-xs text-slate-400 font-medium">Core Technologies</div>
           </div>
-          <div className="text-center sm:text-left">
-            <div className="text-2xl sm:text-3xl font-black text-cyan-400">100%</div>
-            <div className="text-xs text-slate-400 font-medium">Verified Code</div>
+          <div className="text-center @xl:text-left p-2 @md:p-0">
+            <div className="text-xl @md:text-3xl font-black text-cyan-400">100%</div>
+            <div className="text-[11px] @md:text-xs text-slate-400 font-medium">Verified Code</div>
           </div>
-          <div className="text-center sm:text-left">
-            <div className="text-2xl sm:text-3xl font-black text-purple-400">{location.split(',')[0]}</div>
-            <div className="text-xs text-slate-400 font-medium">Location Base</div>
+          <div className="text-center @xl:text-left p-2 @md:p-0 min-w-0">
+            <div className="text-xl @md:text-3xl font-black text-purple-400 truncate">{location.split(',')[0]}</div>
+            <div className="text-[11px] @md:text-xs text-slate-400 font-medium">Location Base</div>
           </div>
         </div>
       </section>
 
       {/* Featured Projects Section */}
-      <section id="projects" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60">
-        <div className="flex items-center justify-between mb-8">
+      <section id="projects" className="w-full px-4 @md:px-8 @2xl:px-14 py-8 @md:py-12 border-t border-slate-800/60">
+        <div className="flex items-end justify-between gap-2 mb-6 @md:mb-8">
           <div>
-            <h2 className="text-2xl font-black text-white tracking-tight">Featured Projects</h2>
+            <h2 className="text-xl @md:text-2xl font-black text-white tracking-tight">Featured Projects</h2>
             <p className="text-xs text-slate-400 mt-1">Live implementations and production code repositories.</p>
           </div>
-          <span className="text-xs font-bold text-indigo-400">{projects.length} Total</span>
+          <span className="text-xs font-bold text-indigo-400 shrink-0">{projects.length} Total</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4 @md:gap-6">
           {projects.map((proj, idx) => (
             <div
               key={idx}
-              className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/50 transition-all flex flex-col justify-between group hover:shadow-xl hover:shadow-indigo-500/5"
+              className="p-4 @md:p-6 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/50 transition-all flex flex-col justify-between group hover:shadow-xl hover:shadow-indigo-500/5"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -339,15 +339,15 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       </section>
 
       {/* Skills Section */}
-      <section id="skills" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60">
-        <h2 className="text-2xl font-black text-white tracking-tight mb-2">Technical Skills</h2>
-        <p className="text-xs text-slate-400 mb-6">Core competencies, languages, frameworks, and developer tools.</p>
+      <section id="skills" className="w-full px-4 @md:px-8 @2xl:px-14 py-8 @md:py-12 border-t border-slate-800/60">
+        <h2 className="text-xl @md:text-2xl font-black text-white tracking-tight mb-2">Technical Skills</h2>
+        <p className="text-xs text-slate-400 mb-5 @md:mb-6">Core competencies, languages, frameworks, and developer tools.</p>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2 @md:gap-2.5">
           {skills.map((s, idx) => (
             <div
               key={idx}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500 text-xs font-semibold text-slate-200 flex items-center gap-2 transition-all hover:translate-y-[-2px]"
+              className="px-3 py-1.5 @md:px-3.5 @md:py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500 text-xs font-semibold text-slate-200 flex items-center gap-2 transition-all hover:translate-y-[-2px]"
             >
               <Code2 className="w-3.5 h-3.5 text-indigo-400" />
               <span>{s}</span>
@@ -358,14 +358,14 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
 
       {/* Experience & Education */}
       {(experiences.length > 0 || educations.length > 0) && (
-        <section id="experience" className="w-full px-6 sm:px-10 lg:px-14 py-12 border-t border-slate-800/60 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <section id="experience" className="w-full px-4 @md:px-8 @2xl:px-14 py-8 @md:py-12 border-t border-slate-800/60 grid grid-cols-1 @2xl:grid-cols-2 gap-6 @md:gap-8">
           {experiences.length > 0 && (
             <div className="space-y-4">
-              <h3 className="text-xl font-black text-white flex items-center gap-2">
+              <h3 className="text-lg @md:text-xl font-black text-white flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-indigo-400" />
                 <span>Work Experience</span>
               </h3>
-              <div className="space-y-4">
+              <div className="space-y-3 @md:space-y-4">
                 {experiences.map((exp, idx) => (
                   <div key={idx} className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
                     <div className="font-bold text-white text-sm">{exp.role}</div>
@@ -379,11 +379,11 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
 
           {educations.length > 0 && (
             <div className="space-y-4">
-              <h3 className="text-xl font-black text-white flex items-center gap-2">
+              <h3 className="text-lg @md:text-xl font-black text-white flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-cyan-400" />
                 <span>Academic Education</span>
               </h3>
-              <div className="space-y-4">
+              <div className="space-y-3 @md:space-y-4">
                 {educations.map((ed, idx) => (
                   <div key={idx} className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1">
                     <div className="font-bold text-white text-sm">{ed.degree}</div>
@@ -398,22 +398,22 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       )}
 
       {/* Contact CTA */}
-      <section id="contact" className="w-full px-6 sm:px-10 lg:px-14 pt-12">
-        <div className="p-8 rounded-3xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/80 border border-indigo-700/40 text-center space-y-4 shadow-2xl">
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+      <section id="contact" className="w-full px-4 @md:px-8 @2xl:px-14 pt-8 @md:pt-12">
+        <div className="p-5 @md:p-8 rounded-2xl @md:rounded-3xl bg-gradient-to-r from-indigo-950/80 via-slate-900 to-cyan-950/80 border border-indigo-700/40 text-center space-y-3 @md:space-y-4 shadow-2xl">
+          <h2 className="text-xl @md:text-3xl font-black text-white tracking-tight">
             Let's Build Something Great Together
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+          <p className="text-xs @md:text-sm text-slate-300 max-w-lg mx-auto">
             I am currently open to full-time engineering roles, high-impact projects, and freelance engagements.
           </p>
           {email && (
             <div className="pt-2">
               <a
                 href={`mailto:${email}`}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-xl shadow-indigo-600/30 transition-all hover:scale-105"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 @md:px-6 @md:py-3 rounded-xl @md:rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs @md:text-sm shadow-xl shadow-indigo-600/30 transition-all hover:scale-105 max-w-full"
               >
-                <Mail className="w-4 h-4" />
-                <span>Email Me ({email})</span>
+                <Mail className="w-4 h-4 shrink-0" />
+                <span className="truncate">Email Me ({email})</span>
               </a>
             </div>
           )}
@@ -442,43 +442,43 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
   const linkedinUrl = data.linkedinUrl || data.linkedinLink;
 
   return (
-    <div className="min-h-screen bg-[#0d0915] text-slate-100 font-sans selection:bg-pink-600 selection:text-white pb-24">
+    <div className="@container relative min-h-screen bg-[#0d0915] text-slate-100 font-sans selection:bg-pink-600 selection:text-white pb-16 @md:pb-24 overflow-x-hidden">
       {/* Top Ambient Light Glow */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-pink-600/15 blur-[120px] rounded-full pointer-events-none" />
 
       {/* Header */}
-      <header className="w-full px-6 sm:px-10 lg:px-14 pt-12 pb-8 flex flex-col items-center text-center relative z-10 space-y-5">
+      <header className="w-full px-4 @md:px-8 @2xl:px-14 pt-8 @md:pt-12 pb-6 @md:pb-8 flex flex-col items-center text-center relative z-10 space-y-4 @md:space-y-5">
         {/* Spotlight Avatar with Glowing Ring */}
         <div className="relative">
-          <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-purple-500 to-amber-400 shadow-2xl shadow-pink-500/20">
+          <div className="w-28 h-28 @md:w-36 @md:h-36 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-purple-500 to-amber-400 shadow-2xl shadow-pink-500/20">
             {avatarUrl ? (
               <img src={avatarUrl} alt={name} className="w-full h-full object-cover rounded-full" />
             ) : (
-              <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-5xl font-black text-pink-400">
+              <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-4xl @md:text-5xl font-black text-pink-400">
                 {name.charAt(0).toUpperCase()}
               </div>
             )}
           </div>
-          <span className="absolute bottom-1 right-2 w-5 h-5 rounded-full bg-emerald-500 border-2 border-slate-950" title="Online" />
+          <span className="absolute bottom-1 right-2 w-4 h-4 @md:w-5 @md:h-5 rounded-full bg-emerald-500 border-2 border-slate-950" title="Online" />
         </div>
 
         {/* Name and Typing Badge */}
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-950/40 border border-pink-700/50 text-pink-300 text-xs font-bold tracking-wider uppercase">
+        <div className="space-y-2 w-full">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-950/40 border border-pink-700/50 text-pink-300 text-[11px] @md:text-xs font-bold tracking-wider uppercase">
             <Sparkles className="w-3 h-3 text-amber-400" />
             <span>Hello, I am {name.split(' ')[0]}</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight">
+          <h1 className="text-3xl @md:text-5xl @2xl:text-6xl font-black text-white tracking-tight break-words">
             {name}
           </h1>
-          <p className="text-base sm:text-xl font-bold bg-gradient-to-r from-pink-400 via-purple-300 to-amber-300 bg-clip-text text-transparent max-w-2xl">
+          <p className="text-sm @md:text-xl font-bold bg-gradient-to-r from-pink-400 via-purple-300 to-amber-300 bg-clip-text text-transparent max-w-2xl mx-auto">
             {headline}
           </p>
         </div>
 
         {/* Quick Social Buttons */}
-        <div className="flex flex-wrap justify-center gap-3 pt-2">
+        <div className="flex flex-wrap justify-center gap-3 pt-1 @md:pt-2">
           {githubUrl && (
             <a href={githubUrl} target="_blank" rel="noreferrer" className="p-2.5 rounded-full bg-slate-900 border border-slate-800 hover:border-pink-500 text-slate-200 transition-transform hover:scale-110">
               <GithubIcon className="w-4 h-4" />
@@ -499,11 +499,11 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       </header>
 
       {/* About & Skill Progress Showcase */}
-      <section className="w-full px-6 sm:px-10 lg:px-14 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-xl">
-          <div className="md:col-span-5 space-y-4">
+      <section className="w-full px-4 @md:px-8 @2xl:px-14 py-6 @md:py-8">
+        <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-6 @md:gap-8 p-5 @md:p-8 rounded-2xl @md:rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-xl">
+          <div className="@2xl:col-span-5 space-y-3 @md:space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-pink-400">About Me</span>
-            <h2 className="text-2xl font-bold text-white leading-snug">
+            <h2 className="text-xl @md:text-2xl font-bold text-white leading-snug">
               Transforming Ideas Into Clean, Scalable Code
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
@@ -511,7 +511,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
             </p>
           </div>
 
-          <div className="md:col-span-7 space-y-3.5">
+          <div className="@2xl:col-span-7 space-y-3.5">
             <span className="text-xs font-black uppercase tracking-wider text-purple-400">Skills & Proficiency</span>
             <div className="space-y-3 pt-1">
               {skills.slice(0, 6).map((skill, idx) => {
@@ -538,15 +538,15 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       </section>
 
       {/* Projects Showcase with Zoom Card Effect */}
-      <section className="w-full px-6 sm:px-10 lg:px-14 py-12">
-        <h2 className="text-3xl font-black text-white tracking-tight mb-2 text-center">Featured Projects</h2>
-        <p className="text-xs text-slate-400 text-center mb-10">Hand-crafted digital creations with verified source code.</p>
+      <section className="w-full px-4 @md:px-8 @2xl:px-14 py-8 @md:py-12">
+        <h2 className="text-2xl @md:text-3xl font-black text-white tracking-tight mb-2 text-center">Featured Projects</h2>
+        <p className="text-xs text-slate-400 text-center mb-6 @md:mb-10">Hand-crafted digital creations with verified source code.</p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4 @md:gap-6">
           {projects.map((proj, idx) => (
             <div
               key={idx}
-              className="group relative p-6 rounded-3xl bg-slate-900/80 border border-slate-800 hover:border-pink-500/60 transition-all overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-pink-500/10"
+              className="group relative p-5 @md:p-6 rounded-2xl @md:rounded-3xl bg-slate-900/80 border border-slate-800 hover:border-pink-500/60 transition-all overflow-hidden flex flex-col justify-between hover:shadow-2xl hover:shadow-pink-500/10"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -593,10 +593,10 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
 
       {/* Experience & Education Showcase */}
       {experiences.length > 0 && (
-        <section className="w-full px-6 sm:px-10 lg:px-14 py-4">
-          <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
+        <section className="w-full px-4 @md:px-8 @2xl:px-14 py-3 @md:py-4">
+          <div className="p-5 @md:p-8 rounded-2xl @md:rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-pink-400">Career Experience</span>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
               {experiences.map((exp, idx) => (
                 <div key={idx} className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-1">
                   <div className="font-bold text-white text-sm">{exp.role}</div>
@@ -610,10 +610,10 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
       )}
 
       {educations.length > 0 && (
-        <section className="w-full px-6 sm:px-10 lg:px-14 py-4">
-          <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
+        <section className="w-full px-4 @md:px-8 @2xl:px-14 py-3 @md:py-4">
+          <div className="p-5 @md:p-8 rounded-2xl @md:rounded-3xl bg-slate-900/60 border border-slate-800 space-y-4">
             <span className="text-xs font-black uppercase tracking-wider text-purple-400">Education & Credentials</span>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
               {educations.map((edu, idx) => (
                 <div key={idx} className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-1">
                   <div className="font-bold text-white text-sm">{edu.degree}</div>
@@ -646,23 +646,23 @@ export const ExecutiveMinimalPortfolio: React.FC<{ data: PortfolioData }> = ({ d
   const linkedinUrl = data.linkedinUrl || data.linkedinLink;
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] dark:bg-[#0c0d0e] text-slate-900 dark:text-slate-100 font-serif selection:bg-slate-900 selection:text-white dark:selection:bg-white dark:selection:text-black pb-24 transition-colors">
-      <div className="w-full px-6 sm:px-10 lg:px-14 pt-16">
+    <div className="@container min-h-screen bg-[#fafaf9] dark:bg-[#0c0d0e] text-slate-900 dark:text-slate-100 font-serif selection:bg-slate-900 selection:text-white dark:selection:bg-white dark:selection:text-black pb-16 @md:pb-24 transition-colors overflow-x-hidden">
+      <div className="w-full px-4 @md:px-8 @2xl:px-14 pt-8 @md:pt-16">
         {/* Editorial Masthead */}
-        <header className="border-b-2 border-slate-900 dark:border-slate-100 pb-8 space-y-4">
-          <div className="text-xs font-mono font-bold uppercase tracking-widest text-slate-500">
+        <header className="border-b-2 border-slate-900 dark:border-slate-100 pb-6 @md:pb-8 space-y-3 @md:space-y-4">
+          <div className="text-[11px] @md:text-xs font-mono font-bold uppercase tracking-widest text-slate-500">
             Developer Dossier • {location}
           </div>
-          <h1 className="text-4xl sm:text-6xl font-normal tracking-tight">
+          <h1 className="text-3xl @md:text-5xl @2xl:text-6xl font-normal tracking-tight break-words">
             {name}
           </h1>
-          <p className="text-lg sm:text-xl font-sans font-medium text-slate-600 dark:text-slate-400">
+          <p className="text-base @md:text-xl font-sans font-medium text-slate-600 dark:text-slate-400">
             {headline}
           </p>
 
-          <div className="flex flex-wrap items-center gap-4 font-sans text-xs font-bold pt-2">
+          <div className="flex flex-wrap items-center gap-3 @md:gap-4 font-sans text-xs font-bold pt-1 @md:pt-2">
             {email && (
-              <a href={`mailto:${email}`} className="text-slate-900 dark:text-white underline underline-offset-4 hover:opacity-75">
+              <a href={`mailto:${email}`} className="text-slate-900 dark:text-white underline underline-offset-4 hover:opacity-75 break-all">
                 {email}
               </a>
             )}
@@ -680,31 +680,31 @@ export const ExecutiveMinimalPortfolio: React.FC<{ data: PortfolioData }> = ({ d
         </header>
 
         {/* Overview Bio */}
-        <section className="py-12 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-sans text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Background & Overview</h2>
-          <p className="text-base sm:text-lg leading-relaxed text-slate-800 dark:text-slate-200 font-sans">
+        <section className="py-8 @md:py-12 border-b border-slate-200 dark:border-slate-800">
+          <h2 className="font-sans text-xs font-black uppercase tracking-widest text-slate-400 mb-3 @md:mb-4">Background & Overview</h2>
+          <p className="text-sm @md:text-lg leading-relaxed text-slate-800 dark:text-slate-200 font-sans">
             {bio}
           </p>
         </section>
 
         {/* Selected Work & Case Studies */}
-        <section className="py-12 border-b border-slate-200 dark:border-slate-800 space-y-8">
+        <section className="py-8 @md:py-12 border-b border-slate-200 dark:border-slate-800 space-y-6 @md:space-y-8">
           <h2 className="font-sans text-xs font-black uppercase tracking-widest text-slate-400">Selected Work & Case Studies</h2>
-          <div className="space-y-8">
+          <div className="space-y-6 @md:space-y-8">
             {projects.map((proj, idx) => (
               <div key={idx} className="space-y-2 font-sans">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xl font-serif font-bold text-slate-900 dark:text-white">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="text-lg @md:text-xl font-serif font-bold text-slate-900 dark:text-white">
                     {proj.title}
                   </h3>
                   {proj.liveUrl && (
-                    <a href={proj.liveUrl} target="_blank" rel="noreferrer" className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 hover:underline">
+                    <a href={proj.liveUrl} target="_blank" rel="noreferrer" className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 hover:underline shrink-0">
                       <span>Live Site</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
                 </div>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs @md:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                   {proj.description}
                 </p>
                 {proj.tags && (
@@ -720,7 +720,7 @@ export const ExecutiveMinimalPortfolio: React.FC<{ data: PortfolioData }> = ({ d
         </section>
 
         {/* Skills & Experience */}
-        <section className="py-12 grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
+        <section className="py-8 @md:py-12 grid grid-cols-1 @2xl:grid-cols-2 gap-6 @md:gap-8 font-sans">
           <div className="space-y-4">
             <h2 className="text-xs font-black uppercase tracking-widest text-slate-400">Core Expertise</h2>
             <div className="flex flex-wrap gap-2">
@@ -784,43 +784,43 @@ export const CyberpunkTerminalPortfolio: React.FC<{ data: PortfolioData }> = ({ 
   const linkedinUrl = data.linkedinUrl || data.linkedinLink;
 
   return (
-    <div className="min-h-screen bg-[#06090e] text-slate-200 font-mono selection:bg-cyan-500 selection:text-black pb-24">
-      <div className="w-full px-4 sm:px-8 lg:px-12 pt-10 space-y-8">
+    <div className="@container min-h-screen bg-[#06090e] text-slate-200 font-mono selection:bg-cyan-500 selection:text-black pb-16 @md:pb-24 overflow-x-hidden">
+      <div className="w-full px-4 @md:px-8 @2xl:px-12 pt-6 @md:pt-10 space-y-6 @md:space-y-8">
         {/* Terminal Header Bar */}
         <div className="rounded-2xl bg-slate-950/90 border border-cyan-500/30 shadow-2xl shadow-cyan-500/10 overflow-hidden">
-          <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
-              <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-              <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+          <div className="px-3 @md:px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 @md:gap-2 shrink-0">
+              <span className="w-2.5 h-2.5 @md:w-3 @md:h-3 rounded-full bg-rose-500/80 inline-block" />
+              <span className="w-2.5 h-2.5 @md:w-3 @md:h-3 rounded-full bg-amber-500/80 inline-block" />
+              <span className="w-2.5 h-2.5 @md:w-3 @md:h-3 rounded-full bg-emerald-500/80 inline-block" />
             </div>
-            <span className="text-xs text-slate-400 font-bold">bash ~ {name.toLowerCase().replace(/\s+/g, '-')}.sh</span>
-            <span className="text-[10px] text-cyan-400 font-bold">STATUS: 200 OK</span>
+            <span className="text-[11px] @md:text-xs text-slate-400 font-bold truncate">bash ~ {name.toLowerCase().replace(/\s+/g, '-')}.sh</span>
+            <span className="text-[10px] text-cyan-400 font-bold shrink-0">200 OK</span>
           </div>
 
-          <div className="p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
+          <div className="p-4 @md:p-6 @2xl:p-8 space-y-5 @md:space-y-6">
+            <div className="flex flex-col @xl:flex-row items-center @xl:items-center gap-4 @md:gap-6 text-center @xl:text-left">
               {avatarUrl && (
                 <img
                   src={avatarUrl}
                   alt={name}
-                  className="w-24 h-24 rounded-2xl object-cover border border-cyan-400/50 shadow-lg shadow-cyan-400/20"
+                  className="w-20 h-20 @md:w-24 @md:h-24 rounded-2xl object-cover border border-cyan-400/50 shadow-lg shadow-cyan-400/20 shrink-0"
                 />
               )}
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0 w-full">
                 <div className="text-xs text-cyan-400">~/profile/identity</div>
-                <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+                <h1 className="text-2xl @md:text-4xl font-black text-white tracking-tight break-words">
                   {name}
                 </h1>
-                <p className="text-xs sm:text-sm text-cyan-300 font-semibold">{headline}</p>
-                <div className="text-xs text-slate-400 pt-1 flex items-center gap-2">
+                <p className="text-xs @md:text-sm text-cyan-300 font-semibold">{headline}</p>
+                <div className="text-[11px] @md:text-xs text-slate-400 pt-1 flex flex-wrap items-center justify-center @xl:justify-start gap-2">
                   <span className="text-emerald-400">● ACTIVE</span>
                   <span>SSH KEY CERTIFIED</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 pt-2 text-xs">
+                <div className="flex flex-wrap items-center justify-center @xl:justify-start gap-3 pt-2 text-xs">
                   {email && (
-                    <a href={`mailto:${email}`} className="text-cyan-400 hover:underline flex items-center gap-1">
-                      <Mail className="w-3.5 h-3.5" />
+                    <a href={`mailto:${email}`} className="text-cyan-400 hover:underline flex items-center gap-1 break-all">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
                       <span>{email}</span>
                     </a>
                   )}
@@ -848,7 +848,7 @@ export const CyberpunkTerminalPortfolio: React.FC<{ data: PortfolioData }> = ({ 
         </div>
 
         {/* Tech Stack Command */}
-        <div className="p-6 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-4">
+        <div className="p-4 @md:p-6 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-4">
           <div className="text-xs text-cyan-400">$ ls -la /usr/bin/skills</div>
           <div className="flex flex-wrap gap-2">
             {skills.map((s, idx) => (
@@ -862,7 +862,7 @@ export const CyberpunkTerminalPortfolio: React.FC<{ data: PortfolioData }> = ({ 
         {/* Projects Engine */}
         <div className="space-y-4">
           <div className="text-xs text-cyan-400">$ ./deploy_projects.sh --all</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
             {projects.map((proj, idx) => (
               <div key={idx} className="p-5 rounded-2xl bg-slate-950/90 border border-slate-800 hover:border-cyan-500/60 transition-all space-y-3">
                 <div className="flex items-center justify-between">
