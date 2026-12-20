@@ -32,3 +32,16 @@ def test_ai_tutor_accepts_context_history_and_modes(monkeypatch) -> None:
     assert body["success"] is True
     assert body["mode"] == "explain_simple"
     assert "Pod Lifecycle & Probes" in body["answer"]
+
+
+def test_ai_tutor_rate_limit(monkeypatch) -> None:
+    monkeypatch.setattr(ai_main, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(ai_main, "TUTOR_RATE_LIMIT_PER_MIN", 2)
+    ai_main._tutor_buckets.clear()
+
+    payload = {"question": "What is a variable?"}
+    assert client.post("/ai/tutor", json=payload).status_code == 200
+    assert client.post("/ai/tutor", json=payload).status_code == 200
+    limited = client.post("/ai/tutor", json=payload)
+    assert limited.status_code == 429
+    ai_main._tutor_buckets.clear()

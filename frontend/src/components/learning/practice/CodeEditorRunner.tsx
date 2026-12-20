@@ -1,4 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { PracticeChrome } from './PracticeChrome';
 import {
   Play,
@@ -56,6 +58,45 @@ export const CodeEditorRunner: React.FC<CodeEditorRunnerProps> = ({
   const [stdout, setStdout] = useState<string | null>(null);
   const [stderr, setStderr] = useState<string | null>(null);
   const [compileOutput, setCompileOutput] = useState<string | null>(null);
+  const [aiFixText, setAiFixText] = useState<string | null>(null);
+  const [isAskingAiFix, setIsAskingAiFix] = useState(false);
+
+  const handleAskAiFix = async () => {
+    const diag = (stderr || compileOutput || '').trim();
+    if (!diag || isAskingAiFix) return;
+
+    const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
+    if (!aiBaseUrl) {
+      toast.error('AI service URL is not configured.');
+      return;
+    }
+
+    setIsAskingAiFix(true);
+    setAiFixText(null);
+    try {
+      const res = await fetch(`${aiBaseUrl}/ai/tutor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: `Fix this compilation/runtime error and explain what went wrong:\n${diag.slice(0, 1500)}`,
+          course_slug: currentConfig.name,
+          lesson_title: title || 'Practice Code Lab',
+          student_code: code.slice(0, 5000),
+          mode: 'debug',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.answer) {
+        setAiFixText(String(data.answer));
+      } else {
+        toast.error(data?.detail || 'AI Tutor could not analyze this error right now.');
+      }
+    } catch {
+      toast.error('Could not reach AI Tutor right now.');
+    } finally {
+      setIsAskingAiFix(false);
+    }
+  };
   const [execTime, setExecTime] = useState<number | null>(null);
   const [execEngine, setExecEngine] = useState<string | null>(null);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
@@ -434,6 +475,7 @@ export const CodeEditorRunner: React.FC<CodeEditorRunnerProps> = ({
                   setStdout(null);
                   setStderr(null);
                   setCompileOutput(null);
+                  setAiFixText(null);
                 }}
                 className="text-slate-500 hover:text-slate-300 text-[10px] underline cursor-pointer"
               >
@@ -452,14 +494,47 @@ export const CodeEditorRunner: React.FC<CodeEditorRunnerProps> = ({
 
             {/* Stderr / Compiler Diagnostic Output */}
             {stderr && (
-              <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/60 text-red-200">
-                <div className="font-bold flex items-center gap-1.5 mb-1.5 text-red-400">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>Compiler / Runtime Diagnostic:</span>
+              <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-800/60 text-red-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="font-bold flex items-center gap-1.5 text-red-400">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>Compiler / Runtime Diagnostic:</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAskAiFix}
+                    disabled={isAskingAiFix}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{isAskingAiFix ? 'Analyzing Error...' : 'Ask AI to Fix'}</span>
+                  </button>
                 </div>
                 <pre className="whitespace-pre-wrap text-xs font-mono text-red-300 leading-relaxed overflow-x-auto">
                   {stderr}
                 </pre>
+              </div>
+            )}
+
+            {/* AI Debug Suggestion */}
+            {aiFixText && (
+              <div className="p-3.5 rounded-xl bg-cyan-950/30 border border-cyan-700/50 text-slate-200 space-y-2 font-sans">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    AI Tutor Debug Fix
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAiFixText(null)}
+                    className="text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <div className="prose prose-invert prose-xs max-w-none text-xs leading-relaxed [&_pre]:bg-slate-950 [&_pre]:p-2.5 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-slate-800 [&_pre]:overflow-x-auto [&_code]:text-cyan-300">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{aiFixText}</ReactMarkdown>
+                </div>
               </div>
             )}
 

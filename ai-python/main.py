@@ -10,11 +10,13 @@ import hashlib
 import hmac
 import json
 import os
+import time
+from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Deque, Dict, Literal
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -115,8 +117,31 @@ def recommend_courses(req: RecommendRequest) -> dict[str, Any]:
     return {"success": True, "recommendations": ranked}
 
 
+TUTOR_RATE_LIMIT_PER_MIN = int(os.getenv("AI_TUTOR_RATE_LIMIT_PER_MIN", "30"))
+_tutor_buckets: Dict[str, Deque[float]] = defaultdict(deque)
+
+
+def check_tutor_rate_limit(request: Request) -> None:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = (forwarded.split(",")[0].strip() if forwarded else None) or (
+        request.client.host if request.client else "anonymous"
+    )
+    now = time.monotonic()
+    bucket = _tutor_buckets[client_ip]
+    cutoff = now - 60.0
+    while bucket and bucket[0] < cutoff:
+        bucket.popleft()
+    if len(bucket) >= TUTOR_RATE_LIMIT_PER_MIN:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="AI Tutor rate limit exceeded. Please wait a minute and try again.",
+        )
+    bucket.append(now)
+
+
 @app.post("/ai/tutor")
-def ai_tutor(req: TutorRequest) -> dict[str, Any]:
+def ai_tutor(req: TutorRequest, request: Request) -> dict[str, Any]:
+    check_tutor_rate_limit(request)
     mode_instructions = {
         "tutor": "Give a clear, structured, practical explanation with short code examples when helpful.",
         "explain_simple": "Explain like I'm a beginner using a crystal-clear real-world analogy and simple language.",
