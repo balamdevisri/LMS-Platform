@@ -1,12 +1,33 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bot, X, Send, Sparkles, User, Maximize2, Minimize2 } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import {
+  Bot,
+  X,
+  Send,
+  Sparkles,
+  User,
+  Maximize2,
+  Minimize2,
+  Copy,
+  Check,
+  Trash2,
+  Bug,
+  HelpCircle,
+  Briefcase,
+  Lightbulb,
+} from 'lucide-react';
+
+type TutorMode = 'tutor' | 'explain_simple' | 'debug' | 'quiz' | 'interview';
+type LanguageStyle = 'english' | 'simple_telugu_mix';
 
 interface Message {
   id: string;
   sender: 'ai' | 'user';
   text: string;
   timestamp: string;
+  provider?: string;
 }
 
 interface AITutorDrawerProps {
@@ -112,48 +133,131 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   courseTitle = 'General Course',
   lessonContent = ''
 }) => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      sender: 'ai',
-      text: `Hello! I am your KaizenQ AI Tutor. I can help explain concepts in **"${lessonTitle}"**, debug commands, or write custom practice code for you! What would you like assistance with?`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
+  const buildWelcomeMessage = (title: string): Message => ({
+    id: `welcome_${title}`,
+    sender: 'ai',
+    text: `Hello! I am your **KaizenQ AI Mentor** powered by Gemini. I have the full context of **"${title}"** — ask me to explain concepts, debug code, quiz you, or prep for interviews!`,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  });
 
+  const [messages, setMessages] = useState<Message[]>(() => [buildWelcomeMessage(lessonTitle)]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isFull, setIsFull] = useState(false);
+  const [mode, setMode] = useState<TutorMode>('tutor');
+  const [languageStyle, setLanguageStyle] = useState<LanguageStyle>('english');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim()) return;
+  useEffect(() => {
+    setMessages([buildWelcomeMessage(lessonTitle)]);
+  }, [lessonTitle]);
 
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, isTyping]);
+
+  const sendPrompt = async (rawPrompt: string, overrideMode?: TutorMode) => {
+    const cleanPrompt = rawPrompt.trim();
+    if (!cleanPrompt || isTyping) return;
+
+    const activeMode = overrideMode || mode;
     const userMsg: Message = {
       id: Date.now().toString(),
       sender: 'user',
-      text: input,
+      text: cleanPrompt,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
+    const historySnapshot = messages
+      .slice(-8)
+      .map((m) => ({
+        role: m.sender === 'user' ? ('user' as const) : ('assistant' as const),
+        text: m.text.slice(0, 1500),
+      }));
+
     setMessages((prev) => [...prev, userMsg]);
-    const currentPrompt = input;
     setInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      const aiText = generateAIResponse(currentPrompt, courseTitle, lessonTitle, lessonContent);
-      const aiReply: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'ai',
-        text: aiText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
+    const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
+    let aiText = '';
+    let provider = 'local';
 
-      setMessages((prev) => [...prev, aiReply]);
-      setIsTyping(false);
-    }, 800);
+    if (aiBaseUrl) {
+      try {
+        const res = await fetch(`${aiBaseUrl}/ai/tutor`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: cleanPrompt,
+            course_slug: courseTitle,
+            lesson_title: lessonTitle,
+            lesson_content: (lessonContent || '').slice(0, 6000),
+            mode: activeMode,
+            language_style: languageStyle,
+            history: historySnapshot,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.answer) {
+            aiText = String(data.answer);
+            provider = String(data.provider || 'gemini');
+          }
+        }
+      } catch {
+        // Fall through to local heuristic fallback
+      }
+    }
+
+    if (!aiText) {
+      aiText = generateAIResponse(cleanPrompt, courseTitle, lessonTitle, lessonContent);
+    }
+
+    const aiReply: Message = {
+      id: (Date.now() + 1).toString(),
+      sender: 'ai',
+      text: aiText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      provider,
+    };
+
+    setMessages((prev) => [...prev, aiReply]);
+    setIsTyping(false);
   };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    void sendPrompt(input);
+  };
+
+  const handleCopyMessage = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const MODES: Array<{ id: TutorMode; label: string; icon: React.ElementType }> = [
+    { id: 'tutor', label: 'Mentor', icon: Sparkles },
+    { id: 'explain_simple', label: 'Simple', icon: Lightbulb },
+    { id: 'debug', label: 'Debug', icon: Bug },
+    { id: 'quiz', label: 'Quiz Me', icon: HelpCircle },
+    { id: 'interview', label: 'Interview', icon: Briefcase },
+  ];
+
+  const QUICK_PROMPTS: Array<{ label: string; prompt: string; mode: TutorMode }> = [
+    { label: 'Summarize Lesson', prompt: `Summarize the key concepts of "${lessonTitle}" in bullet points.`, mode: 'tutor' },
+    { label: 'Real-World Example', prompt: `Give me a practical real-world example of "${lessonTitle}".`, mode: 'explain_simple' },
+    { label: 'Quiz Me (3 Qs)', prompt: `Quiz me with 3 practical questions on "${lessonTitle}".`, mode: 'quiz' },
+    { label: 'Interview Qs', prompt: `What are the top interview questions asked on "${lessonTitle}"?`, mode: 'interview' },
+  ];
 
   return (
     <AnimatePresence>
@@ -195,6 +299,30 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLanguageStyle((prev) => (prev === 'english' ? 'simple_telugu_mix' : 'english'))
+                  }
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                    languageStyle === 'simple_telugu_mix'
+                      ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                  }`}
+                  title="Toggle English vs Simple Telugu-Mix Explanation"
+                >
+                  {languageStyle === 'simple_telugu_mix' ? 'EN+TE' : 'EN'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMessages([buildWelcomeMessage(lessonTitle)])}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer"
+                  title="Clear Chat"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+
                 {/* Full Screen Toggle / Restore to Normal Mode */}
                 <button
                   onClick={() => setIsFull(!isFull)}
@@ -219,8 +347,31 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               </div>
             </div>
 
+            {/* Mode Selector Bar */}
+            <div className="px-3 py-2 border-b border-slate-800/80 bg-slate-900/50 flex items-center gap-1.5 overflow-x-auto shrink-0">
+              {MODES.map((m) => {
+                const Icon = m.icon;
+                const active = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-all ${
+                      active
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Chat Messages */}
-            <div className="flex-1 p-4 overflow-y-auto space-y-4 font-sans text-xs sm:text-sm bg-slate-950/90 scrollbar-thin scrollbar-thumb-slate-800">
+            <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto space-y-4 font-sans text-xs sm:text-sm bg-slate-950/90 scrollbar-thin scrollbar-thumb-slate-800">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
@@ -239,14 +390,34 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                         : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-tl-none shadow-md'
                     }`}
                   >
-                    <p className="whitespace-pre-wrap text-xs">{msg.text}</p>
-                    <span
-                      className={`text-[9px] font-mono block mt-1 text-right ${
-                        msg.sender === 'user' ? 'text-slate-900/70' : 'text-slate-500'
-                      }`}
-                    >
-                      {msg.timestamp}
-                    </span>
+                    {msg.sender === 'ai' ? (
+                      <div className="prose prose-invert prose-xs max-w-none text-xs leading-relaxed [&_pre]:bg-slate-950 [&_pre]:p-2.5 [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-slate-800 [&_pre]:overflow-x-auto [&_code]:text-cyan-300 [&_p]:my-1.5 [&_ul]:my-1.5 [&_ol]:my-1.5">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.text}</ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-xs">{msg.text}</p>
+                    )}
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      {msg.sender === 'ai' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMessage(msg.id, msg.text)}
+                          className="text-[10px] text-slate-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <span
+                        className={`text-[9px] font-mono ${
+                          msg.sender === 'user' ? 'text-slate-900/70' : 'text-slate-500'
+                        }`}
+                      >
+                        {msg.timestamp}
+                      </span>
+                    </div>
                   </div>
 
                   {msg.sender === 'user' && (
@@ -260,9 +431,27 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               {isTyping && (
                 <div className="flex items-center gap-2 text-xs text-cyan-400 font-mono p-2">
                   <Bot className="w-4 h-4 animate-bounce" />
-                  <span>AI Tutor is thinking...</span>
+                  <span>KaizenQ AI Tutor is thinking...</span>
                 </div>
               )}
+            </div>
+
+            {/* Quick Action Chips */}
+            <div className="px-3 pt-2 pb-1 bg-slate-900/90 border-t border-slate-800/80 flex items-center gap-1.5 overflow-x-auto shrink-0">
+              {QUICK_PROMPTS.map((q) => (
+                <button
+                  key={q.label}
+                  type="button"
+                  disabled={isTyping}
+                  onClick={() => {
+                    setMode(q.mode);
+                    void sendPrompt(q.prompt, q.mode);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-cyan-300 border border-slate-700 shrink-0 cursor-pointer disabled:opacity-40 transition-colors"
+                >
+                  {q.label}
+                </button>
+              ))}
             </div>
 
             {/* Input Form */}

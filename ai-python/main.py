@@ -11,7 +11,7 @@ import hmac
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI
@@ -53,10 +53,20 @@ app.add_middleware(
 )
 
 
+class TutorHistoryTurn(BaseModel):
+    role: Literal["user", "assistant"] = "user"
+    text: str = Field(..., min_length=1, max_length=2000)
+
+
 class TutorRequest(BaseModel):
-    question: str = Field(..., min_length=2)
+    question: str = Field(..., min_length=2, max_length=2000)
     course_slug: str | None = None
     lesson_title: str | None = None
+    lesson_content: str = Field(default="", max_length=8000)
+    student_code: str = Field(default="", max_length=6000)
+    mode: Literal["tutor", "explain_simple", "debug", "quiz", "interview"] = "tutor"
+    language_style: Literal["english", "simple_telugu_mix"] = "english"
+    history: list[TutorHistoryTurn] = Field(default_factory=list)
 
 
 class RecommendRequest(BaseModel):
@@ -107,32 +117,70 @@ def recommend_courses(req: RecommendRequest) -> dict[str, Any]:
 
 @app.post("/ai/tutor")
 def ai_tutor(req: TutorRequest) -> dict[str, Any]:
+    mode_instructions = {
+        "tutor": "Give a clear, structured, practical explanation with short code examples when helpful.",
+        "explain_simple": "Explain like I'm a beginner using a crystal-clear real-world analogy and simple language.",
+        "debug": "Identify the exact root cause of the bug or error, show the corrected code, and explain why it fixes it.",
+        "quiz": "Generate 3 short, practical check-your-understanding questions on this topic with concise answers at the bottom.",
+        "interview": "Provide 2-3 high-frequency technical interview questions and crisp model answers on this topic.",
+    }
+    lang_instruction = (
+        "Explain in friendly, easy-to-follow English mixed with simple Telugu/Tenglish intuition where helpful."
+        if req.language_style == "simple_telugu_mix"
+        else "Explain in clear, concise technical English."
+    )
+    lesson_excerpt = (req.lesson_content or "").strip()[:5000]
+    history_lines = "\n".join(
+        f"{'Student' if h.role == 'user' else 'Tutor'}: {h.text.strip()}"
+        for h in req.history[-8:]
+    )
+
     if GEMINI_API_KEY:
         try:
             from google import genai
 
             client = genai.Client(api_key=GEMINI_API_KEY)
-            context = f"Course: {req.course_slug or 'General'} | Lesson: {req.lesson_title or 'General'}"
+            prompt_parts = [
+                "You are KaizenQ's advanced engineering AI Tutor.",
+                f"Mode ({req.mode}): {mode_instructions[req.mode]}",
+                f"Language style: {lang_instruction}",
+                f"Course: {req.course_slug or 'General'} | Lesson: {req.lesson_title or 'General'}",
+            ]
+            if lesson_excerpt:
+                prompt_parts.append(f"Lesson Content Reference:\n{lesson_excerpt}")
+            if req.student_code.strip():
+                prompt_parts.append(f"Student Code / Error:\n```\n{req.student_code.strip()[:4000]}\n```")
+            if history_lines:
+                prompt_parts.append(f"Recent Conversation:\n{history_lines}")
+            prompt_parts.append(f"Current Student Question: {req.question.strip()}")
+
             response = client.models.generate_content(
                 model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
-                contents=f"You are KaizenQ's concise technical tutor. {context}\n\nStudent question: {req.question}",
+                contents="\n\n".join(prompt_parts),
             )
-            return {"success": True, "answer": response.text or "", "provider": "gemini"}
+            return {
+                "success": True,
+                "answer": (response.text or "").strip(),
+                "provider": "gemini",
+                "mode": req.mode,
+            }
         except Exception as exc:
             return {
                 "success": True,
                 "answer": f"AI fallback response for '{req.question}'. (Gemini call notice: {exc})",
                 "provider": "fallback",
+                "mode": req.mode,
             }
 
     return {
         "success": True,
         "answer": (
-            f"Study tip for {req.lesson_title or req.course_slug or 'this topic'}: "
+            f"Study tip ({req.mode}) for {req.lesson_title or req.course_slug or 'this topic'}: "
             f"break '{req.question}' down into a small reproducible example, verify inputs/outputs, "
             "and test each step in the KaizenQ practice lab."
         ),
         "provider": "local-heuristic",
+        "mode": req.mode,
     }
 
 
