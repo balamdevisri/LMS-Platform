@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useId } from 'react';
-import mermaid from 'mermaid';
 import { Loader2, AlertTriangle, Maximize2, Minimize2, Copy, Check, GitCommit, ArrowRight, ArrowDown, Code, GitBranch, Terminal } from 'lucide-react';
 
 interface MermaidDiagramProps {
@@ -141,10 +140,11 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({ chart, isNightMo
       setError(null);
 
       try {
+        const { default: mermaid } = await import('mermaid');
         mermaid.initialize({
           startOnLoad: false,
           theme: isNightMode ? 'dark' : 'default',
-          securityLevel: 'loose',
+          securityLevel: 'strict',
           fontFamily: 'Sora, Inter, system-ui, sans-serif',
           themeVariables: {
             darkMode: isNightMode,

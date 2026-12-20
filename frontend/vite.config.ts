@@ -63,16 +63,20 @@ export default defineConfig({
             if (
               normalizedId.includes('mermaid') ||
               normalizedId.includes('cytoscape') ||
-              normalizedId.includes('dagre') ||
-              normalizedId.includes('katex')
+              normalizedId.includes('dagre')
             ) {
               return 'vendor-diagrams';
+            }
+            if (normalizedId.includes('katex')) {
+              return 'vendor-katex';
+            }
+            if (normalizedId.includes('highlight.js')) {
+              return 'vendor-highlight';
             }
             if (
               normalizedId.includes('react-markdown') ||
               normalizedId.includes('remark-') ||
-              normalizedId.includes('rehype-') ||
-              normalizedId.includes('highlight.js')
+              normalizedId.includes('rehype-')
             ) {
               return 'vendor-markdown';
             }
