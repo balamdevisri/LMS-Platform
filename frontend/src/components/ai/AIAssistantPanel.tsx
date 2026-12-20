@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -51,6 +52,72 @@ interface AIAssistantPanelProps {
   isModal?: boolean; // if true, renders full size inside pop-up modal dialog
 }
 
+function getPageSuggestedPrompts(pathname: string, hasLessonContext: boolean): string[] {
+  const path = pathname.toLowerCase();
+  if (path.startsWith('/pricing')) {
+    return [
+      'Compare Free vs VIP Pro Pass',
+      'What is included in VIP Pro Pass?',
+      'How do coupon codes work?',
+      'Which course should I buy first?',
+    ];
+  }
+  if (path.startsWith('/talent') || path.startsWith('/portfolio')) {
+    return [
+      'How to make my portfolio stand out?',
+      'Best projects to showcase for jobs',
+      'How do recruiters find me on /talent?',
+      'Optimize my developer bio',
+    ];
+  }
+  if (path.startsWith('/careers') || path.startsWith('/internships')) {
+    return [
+      'Prepare for internship interviews',
+      'Skills needed for cloud internships',
+      'Review my internship readiness',
+      'How to build a strong GitHub profile',
+    ];
+  }
+  if (path.startsWith('/dashboard/practice-lab')) {
+    return [
+      'Explain my code',
+      'Find bugs in my solution',
+      'Suggest optimizations',
+      'Give me a Python/SQL challenge',
+    ];
+  }
+  if (path.startsWith('/settings')) {
+    return [
+      'How to publish my portfolio live?',
+      'How to link a college cohort code?',
+      'How does referral sharing work?',
+      'How to export my account data?',
+    ];
+  }
+  if (path === '/courses' || path === '/dashboard/courses') {
+    return [
+      'Recommend a beginner roadmap',
+      'Best course for backend jobs',
+      'Compare Python vs Java OOPs',
+      'How long to finish Kubernetes?',
+    ];
+  }
+  if (path.startsWith('/dashboard') && !hasLessonContext) {
+    return [
+      'What should I learn next today?',
+      'Build my 7-day study plan',
+      'How to earn certificates faster?',
+      'Suggest projects for my resume',
+    ];
+  }
+  return [
+    'Explain this lesson',
+    'Summarize this lesson',
+    'Give real-world examples',
+    'Simplify this topic',
+  ];
+}
+
 export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   courseId,
   courseTitle,
@@ -68,6 +135,11 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   isModal = false
 }) => {
   const { userProfile, user } = useAuth();
+  const { pathname } = useLocation();
+  const pageSuggestedPrompts = React.useMemo(
+    () => getPageSuggestedPrompts(pathname, Boolean(lessonId && lessonId !== 'default_lesson')),
+    [pathname, lessonId]
+  );
   const currentUserId = userProfile?.uid || user?.uid || 'default_student';
 
   const challengeProvider = new ChallengeProvider();
@@ -717,12 +789,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                   Suggested Action Inputs
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    'Explain this lesson',
-                    'Summarize this lesson',
-                    'Give real-world examples',
-                    'Simplify this topic',
-                  ].map(prompt => (
+                  {pageSuggestedPrompts.map(prompt => (
                     <button
                       key={prompt}
                       onClick={() => handleSendMessage(prompt)}
