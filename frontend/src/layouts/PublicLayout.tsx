@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { motion, useScroll, useSpring } from 'framer-motion';
 import {
   BookOpen,
   Briefcase,
@@ -13,8 +12,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
+import { SiteFooter } from '@/components/common/SiteFooter';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
-import { LogoutConfirmModal } from '@/components/common/LogoutConfirmModal';
+// Lazy: the modal pulls framer-motion; only load it when a signed-in user
+// actually opens the sign-out dialog.
+const LogoutConfirmModal = lazy(() =>
+  import('@/components/common/LogoutConfirmModal').then((m) => ({
+    default: m.LogoutConfirmModal,
+  }))
+);
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -38,9 +44,36 @@ export const PublicLayout: React.FC = () => {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutModalMounted, setLogoutModalMounted] = useState(false);
+  useEffect(() => {
+    if (logoutModalOpen) setLogoutModalMounted(true);
+  }, [logoutModalOpen]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
+  // Scroll progress bar without framer-motion (keeps vendor-motion out of
+  // every public page): rAF-throttled scroll listener updating transform.
+  const progressRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = progressRef.current;
+      if (!el) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.transform = `scaleX(${progress})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [location.pathname]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -83,10 +116,11 @@ export const PublicLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#070b14] kq-mesh-aurora text-slate-900 dark:text-slate-100 flex flex-col font-['Sora'] relative">
       {/* Top Scroll Progress Indicator */}
-      <motion.div
+      <div
+        ref={progressRef}
         aria-hidden="true"
         className="fixed top-0 left-0 right-0 h-[3px] z-50 origin-left bg-gradient-to-r from-blue-500 via-violet-500 via-pink-500 to-cyan-400"
-        style={{ scaleX }}
+        style={{ transform: 'scaleX(0)' }}
       />
 
       {/* Top Navigation Bar */}
@@ -248,53 +282,21 @@ export const PublicLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      {/* Minimal Glass Footer */}
-      <footer className="relative border-t border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-950/75 backdrop-blur-xl px-6 py-5 text-xs text-slate-500 dark:text-slate-400">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/40 to-transparent"
-        />
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span>
-            &copy; {new Date().getFullYear()} <span className="font-bold kq-gradient-text">KaizenQ LMS</span> &bull; Powered by{' '}
-            <a
-              href="https://www.shaivikaittechnologies.in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-            >
-              Shaivika IT Technologies
-            </a>
-          </span>
-          <div className="flex flex-wrap items-center gap-5 font-medium">
-            <Link to="/courses" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-              Courses
-            </Link>
-            <Link to="/careers" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-              Internships
-            </Link>
-            <Link to="/talent" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-              Talent
-            </Link>
-            <Link to="/pricing" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-              Pricing
-            </Link>
-            <Link to="/verify-certificate" className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-              Verify Certificate
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
 
-      <LogoutConfirmModal
-        isOpen={logoutModalOpen}
+      {logoutModalMounted && (
+        <Suspense fallback={null}>
+          <LogoutConfirmModal
+            isOpen={logoutModalOpen}
         isProcessing={isLoggingOut}
         onCancel={() => setLogoutModalOpen(false)}
         onConfirm={handleConfirmLogout}
-        userName={displayName}
-        userEmail={user?.email || undefined}
-        userRole={userProfile?.role || 'student'}
-      />
+            userName={displayName}
+            userEmail={user?.email || undefined}
+            userRole={userProfile?.role || 'student'}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -42,10 +42,17 @@ service cloud.firestore {
     }
 
     // Enrollments & Learning Progress
+    // Audit fix (C2): enrollment creation is server/admin only (after verified
+    // payment or free-enroll endpoint). Students may update their own progress
+    // fields but cannot change ownership, course, or payment binding.
     match /enrollments/{enrollmentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
-      allow update: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid && request.resource.data.user_id == request.auth.uid);
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (isSignedIn()
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.get('course_id', null) == resource.data.get('course_id', null)
+        && request.resource.data.get('payment_id', null) == resource.data.get('payment_id', null));
       allow delete: if isAdmin();
     }
 
@@ -76,9 +83,11 @@ service cloud.firestore {
     }
 
     // Certificates (publicly verifiable by ID)
+    // Audit fix (C1): issuance is admin/server only. Students cannot self-create
+    // certificates; verification reads this registry.
     match /certificates/{certId} {
       allow read: if true;
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      allow create: if isAdmin();
       allow update, delete: if isAdmin();
     }
 
@@ -90,7 +99,7 @@ service cloud.firestore {
 
     match /internship_applications/{appId} {
       allow read: if isAdmin() || (isSignedIn() && (resource.data.user_id == request.auth.uid || resource.data.student_email == request.auth.token.email));
-      allow create: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
       allow update: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
       allow delete: if isAdmin();
     }
@@ -102,14 +111,22 @@ service cloud.firestore {
     }
 
     // Commerce & Billing
+    // Audit fix (H5): coupons must not be enumerable by students. Single-doc
+    // get stays available for signed-in users; listing is admin only.
+    // NOTE: client-side "where code == X" queries are list operations and will
+    // now fail for students — coupon validation must move to the backend
+    // create-order endpoint (see report Phase-2 spec).
     match /coupons/{couponId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 
+    // Audit fix (C3): payment records are written by the server only
+    // (backend verify + Razorpay webhook), never by the browser.
     match /payments/{paymentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow create: if isAdmin();
       allow update, delete: if isAdmin();
     }
 
@@ -121,7 +138,7 @@ service cloud.firestore {
         resource.data.recipient_role == 'all' ||
         resource.data.recipientRole == 'all'
       ));
-      allow create: if isSignedIn();
+      allow create: if isAdmin();
       allow update, delete: if isAdmin() || (isSignedIn() && (
         resource.data.recipient_id == request.auth.uid ||
         resource.data.recipientId == request.auth.uid

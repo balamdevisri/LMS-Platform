@@ -6,7 +6,8 @@ export type { ICourse };
 import { API_BASE_URL } from '../config/api';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, firebaseAuth, firebaseStorage } from '../lib/firebase';
+import { db, firebaseAuth } from '../lib/firebase';
+import { firebaseStorage } from '@/lib/firebaseStorage';
 
 export const DEFAULT_COURSE_PRICES: Record<string, number> = {
   'c-programming-course-id': 199,
@@ -224,8 +225,8 @@ export const DEFAULT_COURSES: ICourse[] = [
     slug: 'database-management-system',
     shortDescription: 'Learn Database Management System from fundamentals to advanced concepts including SQL, normalization, transactions, database design, optimization, and real-world projects.',
     description: 'Learn Database Management System from fundamentals to advanced concepts including SQL, normalization, transactions, database design, optimization, and real-world projects.',
-    thumbnail: '/assets/images/dbms_course_thumbnail.png',
-    banner: '/assets/images/dbms_course_thumbnail.png',
+    thumbnail: '/assets/images/dbms_course_thumbnail.webp',
+    banner: '/assets/images/dbms_course_thumbnail.webp',
     category: 'Database',
     level: 'all_levels',
     duration: '25 Hours',

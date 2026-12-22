@@ -91,7 +91,7 @@ export const StudentProfileDrawer: React.FC<StudentProfileDrawerProps> = ({
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 {student.photoURL ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={student.photoURL}
                     alt={student.name}
                     className="w-16 h-16 rounded-2xl object-cover border-2 border-sky-400 shadow-md shadow-sky-500/10"

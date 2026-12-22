@@ -17,6 +17,8 @@ import {
   Cpu
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AI_API_BASE_URL, AI_API_CONFIGURED } from '@/config/api';
+import { firebaseAuth } from '@/lib/firebase';
 import {
   detectLanguage,
   compileAndExecute,
@@ -65,18 +67,22 @@ export const CodeEditorRunner: React.FC<CodeEditorRunnerProps> = ({
     const diag = (stderr || compileOutput || '').trim();
     if (!diag || isAskingAiFix) return;
 
-    const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
-    if (!aiBaseUrl) {
-      toast.error('AI service URL is not configured.');
+    if (!AI_API_CONFIGURED) {
+      toast.error('AI service is not configured for this deployment (VITE_AI_API_URL).');
       return;
     }
 
     setIsAskingAiFix(true);
     setAiFixText(null);
     try {
-      const res = await fetch(`${aiBaseUrl}/ai/tutor`, {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      try {
+        const token = await firebaseAuth?.currentUser?.getIdToken();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      } catch {}
+      const res = await fetch(`${AI_API_BASE_URL}/ai/tutor`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           question: `Fix this compilation/runtime error and explain what went wrong:\n${diag.slice(0, 1500)}`,
           course_slug: currentConfig.name,
@@ -85,9 +91,11 @@ export const CodeEditorRunner: React.FC<CodeEditorRunnerProps> = ({
           mode: 'debug',
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data?.answer) {
         setAiFixText(String(data.answer));
+      } else if (res.status === 429) {
+        toast.error('AI Tutor rate limit reached. Please wait a minute and try again.');
       } else {
         toast.error(data?.detail || 'AI Tutor could not analyze this error right now.');
       }

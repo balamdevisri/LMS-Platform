@@ -87,7 +87,7 @@ export const CourseDetails: React.FC<CourseDetailsProps> = ({ course, onStartMod
                 {/* Module image / visual */}
                 <div className="hidden sm:flex shrink-0 w-24 h-24 rounded-xl overflow-hidden bg-slate-200 border border-sky-200/50 shadow-sm shadow-sky-900/5">
                   {mod.image || mod.imageUrl ? (
-                    <img src={mod.image || mod.imageUrl} alt={mod.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <img loading="lazy" decoding="async" src={mod.image || mod.imageUrl} alt={mod.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-sky-400 to-indigo-500 group-hover:scale-105 transition-transform duration-500">
                       <Layers className="w-8 h-8 text-white/50" />

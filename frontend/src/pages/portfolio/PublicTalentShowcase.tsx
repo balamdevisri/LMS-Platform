@@ -188,7 +188,7 @@ export const PublicTalentShowcase: React.FC = () => {
                 <div className="space-y-4">
                   <div className="flex items-start gap-3.5">
                     {talent.avatarUrl ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={talent.avatarUrl}
                         alt={talent.fullName}
                         className="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"

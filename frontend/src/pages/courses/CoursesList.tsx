@@ -109,7 +109,7 @@ export const CoursesList: React.FC = () => {
     let list = [...publishedCourses];
 
     if (activeTab === 'free') {
-      list = list.filter((c) => (c.price ?? 199) === 0);
+      list = list.filter((c) => c.price === 0);
     } else if (activeTab === 'systems') {
       list = list.filter((c) => {
         const hay = `${c.category || ''} ${c.title}`.toLowerCase();
@@ -139,9 +139,9 @@ export const CoursesList: React.FC = () => {
     }
 
     if (selectedPrice === 'FREE') {
-      list = list.filter((c) => (c.price ?? 199) === 0);
+      list = list.filter((c) => c.price === 0);
     } else if (selectedPrice === 'PAID') {
-      list = list.filter((c) => (c.price ?? 199) > 0);
+      list = list.filter((c) => typeof c.price === 'number' && c.price > 0);
     }
 
     if (searchQuery.trim()) {
@@ -156,9 +156,9 @@ export const CoursesList: React.FC = () => {
     }
 
     if (sortBy === 'price-asc') {
-      list.sort((a, b) => (a.price ?? 199) - (b.price ?? 199));
+      list.sort((a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY));
     } else if (sortBy === 'rating') {
-      list.sort((a, b) => (b.rating || 4.8) - (a.rating || 4.8));
+      list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
     }
 
     return list;
@@ -382,7 +382,7 @@ export const CoursesList: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredCourses.map((course, idx) => {
-            const price = course.price ?? 199;
+            const price = course.price; // no fabricated default (audit M4)
             const courseId = course.id || course.slug;
             const courseUrl = user
               ? `/dashboard/course/${course.slug || courseId}`
@@ -390,13 +390,13 @@ export const CoursesList: React.FC = () => {
             const isEnrolled = user ? courseService.isCourseEnrolled(String(course.id), activeUserId) : false;
             const themes = ['green', 'orange', 'red', 'blue'] as const;
             const cardTheme = themes[idx % themes.length];
-            const ratingPct = Math.min(100, Math.round(((course.rating || 4.8) / 5) * 100));
+            const ratingPct = course.rating ? Math.min(100, Math.round((course.rating / 5) * 100)) : 0;
 
             return (
               <div key={courseId} className={`kq-dash-card ${cardTheme}`}>
                 <div className="kq-dash-card-header">
                   <div className="kq-dash-card-date">
-                    {course.category || 'Engineering'} &bull; {course.duration || '20 hrs'}
+                    {course.category || 'Engineering'}{course.duration ? <> &bull; {course.duration}</> : null}
                   </div>
                   <Link
                     to={courseUrl}
@@ -422,7 +422,7 @@ export const CoursesList: React.FC = () => {
                   <div className="kq-dash-progress">
                     <div className="kq-dash-progress-top">
                       <span>{isEnrolled ? 'Enrolled Track' : 'Learner Rating'}</span>
-                      <span>{(course.rating || 4.8).toFixed(1)} ★ ({ratingPct}%)</span>
+                      <span>{course.rating ? `${course.rating.toFixed(1)} ★ (${ratingPct}%)` : 'New course'}</span>
                     </div>
                     <div className="kq-dash-progress-track">
                       <div className="kq-dash-progress-fill" style={{ width: `${ratingPct}%` }} />
@@ -441,13 +441,19 @@ export const CoursesList: React.FC = () => {
                       <BookOpen className="w-3.5 h-3.5" />
                     </Link>
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="font-bold text-slate-900 dark:text-white">
-                        {price === 0 ? 'Free' : `₹${price}`}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
-                        <Star className="w-3 h-3 fill-current" />
-                        {(course.rating || 4.8).toFixed(1)}
-                      </span>
+                      {typeof price === 'number' && (
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {price === 0 ? 'Free' : `₹${price}`}
+                        </span>
+                      )}
+                      {course.rating ? (
+                        <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                          <Star className="w-3 h-3 fill-current" />
+                          {course.rating.toFixed(1)}
+                        </span>
+                      ) : (
+                        <span className="font-semibold">New</span>
+                      )}
                     </div>
                   </div>
 
@@ -468,7 +474,7 @@ export const CoursesList: React.FC = () => {
                           return;
                         }
                         setCheckoutCourses([{ id: courseId, title: course.title }]);
-                        setCheckoutPrice(price);
+                        setCheckoutPrice(price ?? 0);
                         setIsCheckoutOpen(true);
                       }}
                       className="kq-dash-cta"

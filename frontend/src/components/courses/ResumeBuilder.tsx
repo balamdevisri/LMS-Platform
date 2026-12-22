@@ -636,7 +636,7 @@ export const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ mode = 'edit' }) =
               <div className="flex items-center gap-4">
                 <div className="relative w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
                   {photoUrl ? (
-                    <img src={photoUrl} alt={fullName} className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={photoUrl} alt={fullName} className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-xl font-black text-indigo-400">
                       {(fullName || 'H').charAt(0).toUpperCase()}

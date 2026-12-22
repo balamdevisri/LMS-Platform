@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED, ensureJsonResponse } from '@/config/api';
 
 export interface EnrollmentRecord {
   id: string;
@@ -17,12 +17,14 @@ export class EnrollmentService {
    * Fetch all courses enrolled by the authenticated student
    */
   async fetchMyCourses(studentId: string, token?: string): Promise<EnrollmentRecord[]> {
+    if (!API_CONFIGURED) return [];
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       if (studentId) headers['x-user-id'] = studentId;
 
       const res = await fetch(`${API_BASE_URL}/enrollments/my-courses`, { headers });
+      ensureJsonResponse(res, 'Enrollment API');
       const data = await res.json();
       if (data.success && Array.isArray(data.enrollments)) {
         return data.enrollments;
@@ -42,6 +44,7 @@ export class EnrollmentService {
     studentId: string,
     token?: string
   ): Promise<{ isEnrolled: boolean; enrollment?: EnrollmentRecord; serverVerified?: boolean }> {
+    if (!API_CONFIGURED) return { isEnrolled: false, serverVerified: false };
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -51,6 +54,7 @@ export class EnrollmentService {
       if (!res.ok) {
         return { isEnrolled: false, serverVerified: false };
       }
+      ensureJsonResponse(res, 'Enrollment API');
       const data = await res.json();
       return {
         isEnrolled: Boolean(data.success && data.isEnrolled),
@@ -70,12 +74,16 @@ export class EnrollmentService {
     studentId: string,
     token?: string
   ): Promise<{ hasAccess: boolean; message?: string }> {
+    if (!API_CONFIGURED) {
+      return { hasAccess: false, message: 'Enrollment service is not configured on this deployment.' };
+    }
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       if (studentId) headers['x-user-id'] = studentId;
 
       const res = await fetch(`${API_BASE_URL}/enrollments/${courseId}/access`, { headers });
+      ensureJsonResponse(res, 'Enrollment API');
       const data = await res.json();
       return {
         hasAccess: Boolean(data.success && data.hasAccess),

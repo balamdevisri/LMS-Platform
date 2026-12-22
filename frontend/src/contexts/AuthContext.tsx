@@ -1,28 +1,42 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  getAdditionalUserInfo,
-  getRedirectResult,
-  onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut,
-  updateProfile,
-  type User as FirebaseUser,
-} from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db, firebaseAuth, githubAuthProvider, isFirebaseConfigured } from '@/lib/firebase';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { isFirebaseConfigured } from '@/lib/firebaseConfig';
 import { API_BASE_URL } from '@/config/api';
-import { saveLocalAccount, type AuthUser } from '@/services/authService';
+import { saveLocalAccount, type AuthUser } from '@/services/localAccount';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserProfile, UserRole } from '@/types/user';
 
 export type { AuthUser };
 
 const LOCAL_ACCOUNTS_KEY = 'kaizenq_local_accounts_v1';
+
+// Firebase SDK is loaded lazily (dynamic import) so anonymous visitors don't
+// preload the auth/firestore chunks with the entry bundle. The promise is
+// cached; every auth action awaits it, preserving previous behavior.
+type FirebaseModules = {
+  auth: typeof import('firebase/auth');
+  firestore: typeof import('firebase/firestore');
+  firebaseAuth: import('firebase/auth').Auth | null;
+  db: import('firebase/firestore').Firestore | null;
+  githubAuthProvider: import('firebase/auth').GithubAuthProvider;
+};
+let firebaseModulesPromise: Promise<FirebaseModules> | null = null;
+const loadFirebase = (): Promise<FirebaseModules> => {
+  if (!firebaseModulesPromise) {
+    firebaseModulesPromise = Promise.all([
+      import('firebase/auth'),
+      import('firebase/firestore'),
+      import('@/lib/firebase'),
+    ]).then(([auth, firestore, lib]) => ({
+      auth,
+      firestore,
+      firebaseAuth: lib.firebaseAuth,
+      db: lib.db,
+      githubAuthProvider: lib.githubAuthProvider,
+    }));
+  }
+  return firebaseModulesPromise;
+};
 
 function buildProfile(params: {
   uid: string;
@@ -240,9 +254,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const freshToken = await fbUser.getIdToken().catch(() => cachedToken);
         let firestoreProfile: Partial<UserProfile> = {};
+        const { db, firestore } = await loadFirebase().catch(() => ({ db: null, firestore: null as any }));
         if (db) {
           try {
-            const snap = await getDoc(doc(db, 'profiles', fbUser.uid));
+            const snap = await firestore.getDoc(firestore.doc(db, 'profiles', fbUser.uid));
             if (snap.exists()) {
               firestoreProfile = snap.data() as Partial<UserProfile>;
             }
@@ -257,8 +272,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (db) {
           try {
-            await setDoc(
-              doc(db, 'profiles', syncedProfile.uid),
+            await firestore.setDoc(
+              firestore.doc(db, 'profiles', syncedProfile.uid),
               {
                 ...syncedProfile,
                 id: syncedProfile.uid,
@@ -285,8 +300,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanups: Array<() => void> = [];
 
     async function initAuth() {
-      if (firebaseAuth) {
-        getRedirectResult(firebaseAuth)
+      if (!isFirebaseConfigured) {
+        if (isMounted) setLoading(false);
+        return;
+      }
+      try {
+        const { auth, firebaseAuth } = await loadFirebase();
+        if (!isMounted || !firebaseAuth) {
+          if (isMounted) setLoading(false);
+          return;
+        }
+        auth
+          .getRedirectResult(firebaseAuth)
           .then(async (res) => {
             if (!isMounted || !res?.user) return;
             const info = getAdditionalUserInfo(res);
@@ -319,7 +344,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           });
 
-        const unsubFb = onAuthStateChanged(firebaseAuth, async (fbUser) => {
+        const unsubFb = auth.onAuthStateChanged(firebaseAuth, async (fbUser) => {
           if (!isMounted || !fbUser) return;
           let cachedGhUsername: string | undefined;
           try {
@@ -328,12 +353,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await resolveFirebaseUser(fbUser, 'student', cachedGhUsername);
         });
         cleanups.push(unsubFb);
+      } catch {
+        // Firebase chunk failed to load; local/cached session still works.
       }
-
       if (isMounted) setLoading(false);
     }
 
-    initAuth();
+    // Returning users (cached profile) and auth/protected routes load Firebase
+    // immediately; anonymous public pages defer it to idle so it never
+    // competes with first paint.
+    const hasCachedSession = (() => {
+      try {
+        return Boolean(localStorage.getItem('shaivika_user'));
+      } catch {
+        return false;
+      }
+    })();
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    const needsAuthNow =
+      hasCachedSession || /^\/(auth|dashboard|admin|profile|settings|login|signup|register)/.test(path);
+    if (needsAuthNow) {
+      void initAuth();
+    } else if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(() => void initAuth(), { timeout: 3000 });
+      cleanups.push(() => window.cancelIdleCallback(idleId));
+      if (isMounted) setLoading(false);
+    } else {
+      const timer = setTimeout(() => void initAuth(), 1200);
+      cleanups.push(() => clearTimeout(timer));
+      if (isMounted) setLoading(false);
+    }
     return () => {
       isMounted = false;
       cleanups.forEach((fn) => fn());
@@ -350,10 +399,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanEmail = email.toLowerCase().trim();
     const resolvedRole: UserRole = isAdminUserEmail(cleanEmail) ? 'admin' : role;
 
+    const { auth, firebaseAuth } = isFirebaseConfigured
+      ? await loadFirebase()
+      : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
-      const cred = await createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
-      await updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
-      await sendEmailVerification(cred.user).catch(() => {});
+      const cred = await auth.createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+      await auth.updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
+      await auth.sendEmailVerification(cred.user).catch(() => {});
       await resolveFirebaseUser(cred.user, resolvedRole, extraProfile?.githubUsername, {
         ...extraProfile,
         fullName: name.trim(),
@@ -383,9 +435,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string, _rememberMe = true): Promise<UserProfile | null> => {
     const cleanEmail = email.toLowerCase().trim();
 
+    const { auth, firebaseAuth } = isFirebaseConfigured
+      ? await loadFirebase().catch(() => ({ auth: null as any, firebaseAuth: null }))
+      : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
       try {
-        const cred = await signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+        const cred = await auth.signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
         return await resolveFirebaseUser(cred.user);
       } catch (err: any) {
         if (!cleanEmail.endsWith('@kaizenq.in') && !isAdminUserEmail(cleanEmail)) {
@@ -448,6 +503,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     role: UserRole = 'student',
     _localDetails?: { email?: string; name?: string }
   ): Promise<UserProfile | null> => {
+    if (!isFirebaseConfigured) {
+      throw new Error(
+        'Firebase GitHub Auth is not configured. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID in frontend/.env.'
+      );
+    }
+    const { auth, firebaseAuth, githubAuthProvider } = await loadFirebase();
     if (!firebaseAuth) {
       throw new Error(
         'Firebase GitHub Auth is not configured. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID in frontend/.env.'
@@ -455,8 +516,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const result = await signInWithPopup(firebaseAuth, githubAuthProvider);
-      const info = getAdditionalUserInfo(result);
+      const result = await auth.signInWithPopup(firebaseAuth, githubAuthProvider);
+      const info = auth.getAdditionalUserInfo(result);
       const ghUsername =
         info?.username ||
         ((result as any)?._tokenResponse?.screenName as string | undefined) ||
@@ -484,7 +545,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return null;
       }
       if (code.includes('popup-blocked')) {
-        await signInWithRedirect(firebaseAuth, githubAuthProvider);
+        await auth.signInWithRedirect(firebaseAuth, githubAuthProvider);
         return null;
       }
       throw err;
@@ -492,17 +553,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async (): Promise<void> => {
-    if (firebaseAuth) {
-      await signOut(firebaseAuth).catch(() => {});
+    if (isFirebaseConfigured) {
+      try {
+        const { auth, firebaseAuth } = await loadFirebase();
+        if (firebaseAuth) {
+          await auth.signOut(firebaseAuth).catch(() => {});
+        }
+      } catch {}
     }
     await clearAuthCaches();
   };
 
   const resetPassword = async (email: string): Promise<void> => {
     const cleanEmail = email.toLowerCase().trim();
-    if (firebaseAuth) {
-      await sendPasswordResetEmail(firebaseAuth, cleanEmail);
-      return;
+    if (isFirebaseConfigured) {
+      const { auth, firebaseAuth } = await loadFirebase();
+      if (firebaseAuth) {
+        await auth.sendPasswordResetEmail(firebaseAuth, cleanEmail);
+        return;
+      }
     }
 
     await fetch(`${API_BASE_URL}/email/send`, {
@@ -513,14 +582,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const sendVerificationEmail = async (): Promise<void> => {
-    if (firebaseAuth?.currentUser) {
-      await sendEmailVerification(firebaseAuth.currentUser).catch(() => {});
-    }
+    if (!isFirebaseConfigured) return;
+    try {
+      const { auth, firebaseAuth } = await loadFirebase();
+      if (firebaseAuth?.currentUser) {
+        await auth.sendEmailVerification(firebaseAuth.currentUser).catch(() => {});
+      }
+    } catch {}
   };
 
   const refreshUserProfile = async (): Promise<UserProfile | null> => {
-    if (firebaseAuth?.currentUser) {
-      return await resolveFirebaseUser(firebaseAuth.currentUser);
+    if (isFirebaseConfigured) {
+      try {
+        const { firebaseAuth } = await loadFirebase();
+        if (firebaseAuth?.currentUser) {
+          return await resolveFirebaseUser(firebaseAuth.currentUser);
+        }
+      } catch {}
     }
     return userProfile;
   };
@@ -567,10 +645,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch {}
 
-    if (db) {
-      try {
-        await setDoc(
-          doc(db, 'profiles', updated.uid),
+    try {
+      const { db, firestore } = isFirebaseConfigured
+        ? await loadFirebase()
+        : { db: null, firestore: null as any };
+      if (db) {
+        await firestore.setDoc(
+          firestore.doc(db, 'profiles', updated.uid),
           {
             ...updates,
             id: updated.uid,
@@ -591,8 +672,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           { merge: true }
         );
-      } catch {}
-    }
+      }
+    } catch {}
 
     const token = localStorage.getItem('shaivika_auth_token') || `local_jwt_${updated.uid}`;
     persistSession(updated, profileToAuthUser(updated), token);

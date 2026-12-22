@@ -120,7 +120,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
             {/* User Profile Card */}
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3">
               {userAvatar ? (
-                <img
+                <img loading="lazy" decoding="async"
                   src={userAvatar}
                   alt={userName}
                   className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"

@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { courseService } from '../services/courseService';
 import {
   normalizeCourseModulesForDisplay,
   getPresentationLessonTitle,
@@ -9,6 +8,11 @@ import {
 } from '../services/courseNormalizer';
 
 export { normalizeCourseModulesForDisplay, getPresentationLessonTitle };
+
+// courseService (Firestore/Storage + 130KB of service code) is loaded lazily
+// so it stays out of the entry bundle; every method below awaits it first.
+const loadCourseService = async () =>
+  (await import('../services/courseService')).courseService;
 
 /**
  * Legacy compatibility dummy - always resolves to empty array.
@@ -403,6 +407,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const refreshCourses = useCallback(async (forceRefresh = false) => {
     try {
+      const courseService = await loadCourseService();
       const loadedResult = await courseService.getCourses({ limit: 100 }, forceRefresh);
       const loaded = loadedResult.courses;
       if (Array.isArray(loaded)) {
@@ -415,9 +420,24 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
-  // Sync with Backend Server on mount
+  // Sync with Backend Server on mount. Course/dashboard/admin routes refresh
+  // immediately; other public pages (e.g. landing) defer to idle so the
+  // course service + Firestore chunks don't compete with first paint.
+  // Cached courses from localStorage still render instantly everywhere.
   useEffect(() => {
-    refreshCourses(true);
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    const needsCoursesNow =
+      /^\/(courses|course|dashboard|admin|lms|talent)/.test(path);
+    if (needsCoursesNow) {
+      refreshCourses(true);
+      return;
+    }
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(() => refreshCourses(true), { timeout: 3000 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = setTimeout(() => refreshCourses(true), 1200);
+    return () => clearTimeout(timer);
   }, [refreshCourses]);
 
   // Real-time synchronization for course updates across all tabs and components
@@ -452,6 +472,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const publishedCourses = courses.filter((c) => c.status === 'Published');
 
   const addCourse = async (coursePayload: Partial<CourseItem>) => {
+    const courseService = await loadCourseService();
     try {
       let created: any;
       try {
@@ -503,6 +524,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const toggleCourseStatus = async (id: number | string) => {
+    const courseService = await loadCourseService();
     const target = getCourseById(id);
     if (!target) return;
     const targetId = String(target.id);
@@ -525,6 +547,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteCourse = async (id: number | string) => {
+    const courseService = await loadCourseService();
     const target = getCourseById(id);
     const targetId = target ? String(target.id) : String(id);
     const targetSlug = (target as any)?.slug || targetId;
@@ -542,6 +565,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const updateCourse = async (id: number | string, updates: Partial<CourseItem>) => {
+    const courseService = await loadCourseService();
     const target = getCourseById(id);
     const targetId = target ? String(target.id) : String(id);
     const updatesWithTimestamp: Partial<CourseItem> = {
@@ -618,6 +642,7 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // 1. Authoritative: Fetch from Backend REST API via courseService
     try {
+      const courseService = await loadCourseService();
       const apiMods = await courseService.getCourseModules(targetId, forceRefresh, minExpectedVersion);
       if (apiMods && apiMods.length > 0) {
         const normalizedMods = normalizeCourseModulesForDisplay(apiMods);

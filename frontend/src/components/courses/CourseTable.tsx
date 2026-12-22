@@ -40,7 +40,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
             <tr key={course.id} className="hover:bg-slate-800/40 transition-colors">
               <td className="py-3.5 px-4">
                 <div className="flex items-center gap-3">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={course.thumbnail}
                     alt={course.title}
                     className="w-10 h-10 rounded-lg object-cover border border-slate-700/60"

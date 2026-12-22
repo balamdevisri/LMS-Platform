@@ -463,16 +463,16 @@ export const LandingPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {featuredCourses.map((course) => {
-              const price = course.price ?? 199;
+              const price = course.price; // no fabricated default price (audit M4)
               const courseId = course.id || course.slug;
               return (
                 <div
                   key={courseId}
-                  onClick={() => navigate('/courses')}
+                  onClick={() => navigate(`/course/${course.slug || courseId}`)}
                   className="kq-course-card cursor-pointer"
                 >
                   <Link
-                    to="/courses"
+                    to={`/course/${course.slug || courseId}`}
                     className="kq-course-card-media"
                   >
                     <img
@@ -485,7 +485,7 @@ export const LandingPage: React.FC = () => {
                   <section className="kq-course-card-body">
                     <h3 className="kq-course-card-title line-clamp-1">
                       <Link
-                        to="/courses"
+                        to={`/course/${course.slug || courseId}`}
                         className="hover:underline"
                       >
                         {course.title}
@@ -498,17 +498,25 @@ export const LandingPage: React.FC = () => {
 
                     <div className="kq-course-card-footer">
                       <div className="kq-course-card-tag flex items-center gap-2.5 text-xs">
-                        <span className="font-bold text-sm">
-                          {price === 0 ? 'Free' : `₹${price}`}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
-                          <Star className="w-3.5 h-3.5 fill-current" />
-                          {(course.rating || 4.8).toFixed(1)}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] opacity-70">
-                          <Clock className="w-3 h-3" />
-                          {course.duration || '20 hrs'}
-                        </span>
+                        {typeof price === 'number' && (
+                          <span className="font-bold text-sm">
+                            {price === 0 ? 'Free' : `₹${price}`}
+                          </span>
+                        )}
+                        {typeof course.rating === 'number' && course.rating > 0 ? (
+                          <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            {course.rating.toFixed(1)}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 font-semibold">New</span>
+                        )}
+                        {course.duration && (
+                          <span className="inline-flex items-center gap-1 text-[11px] opacity-70">
+                            <Clock className="w-3 h-3" />
+                            {course.duration}
+                          </span>
+                        )}
                       </div>
 
                       <button
@@ -518,6 +526,10 @@ export const LandingPage: React.FC = () => {
                           if (!user) {
                             toast.info('Please sign in to enroll in this course.');
                             navigate(`/auth/login?redirect=${encodeURIComponent(`/courses/${course.slug || courseId}`)}`);
+                            return;
+                          }
+                          if (typeof price !== 'number') {
+                            navigate(`/course/${course.slug || courseId}`);
                             return;
                           }
                           setCheckoutCourses([{ id: courseId, title: course.title }]);

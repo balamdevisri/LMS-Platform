@@ -9,8 +9,9 @@ import {
   setDoc,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, firebaseStorage, isFirebaseConfigured } from '@/lib/firebase';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { parseTextCourse, type TextCourseModule } from '@/utils/textCourseParser';
+import { firebaseStorage } from '@/lib/firebaseStorage';
 
 export type TextCourseStatus = 'Draft' | 'Published';
 

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { AI_API_BASE_URL, AI_API_CONFIGURED } from '@/config/api';
+import { firebaseAuth } from '@/lib/firebase';
 import {
   Bot,
   X,
@@ -182,15 +184,27 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     setInput('');
     setIsTyping(true);
 
-    const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
+    // Audit fix (H2/H4): call the real AI service with the student's Firebase
+    // ID token (so the backend can enforce per-user auth/quotas), and surface
+    // configuration / rate-limit / network errors explicitly instead of
+    // silently presenting a local heuristic as a Gemini answer.
     let aiText = '';
-    let provider = 'local';
+    let provider = 'error';
 
-    if (aiBaseUrl) {
+    if (!AI_API_CONFIGURED) {
+      aiText =
+        '⚠️ The AI Tutor service is not configured for this deployment yet ' +
+        '(VITE_AI_API_URL). Please contact support — your lesson content and practice labs still work.';
+    } else {
       try {
-        const res = await fetch(`${aiBaseUrl}/ai/tutor`, {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        try {
+          const token = await firebaseAuth?.currentUser?.getIdToken();
+          if (token) headers['Authorization'] = `Bearer ${token}`;
+        } catch {}
+        const res = await fetch(`${AI_API_BASE_URL}/ai/tutor`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             question: cleanPrompt,
             course_slug: courseTitle,
@@ -201,20 +215,26 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
             history: historySnapshot,
           }),
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.answer) {
-            aiText = String(data.answer);
-            provider = String(data.provider || 'gemini');
-          }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          aiText =
+            '⏳ AI Tutor rate limit reached. Please wait a minute and try again.';
+          provider = 'rate-limited';
+        } else if (!res.ok) {
+          aiText = `⚠️ AI Tutor could not answer right now (${res.status}). Please try again in a moment.`;
+        } else if (data?.answer) {
+          aiText = String(data.answer);
+          provider = String(data.provider || 'gemini');
+        } else {
+          aiText = '⚠️ AI Tutor returned an empty answer. Please rephrase your question and try again.';
         }
       } catch {
-        // Fall through to local heuristic fallback
+        aiText =
+          '⚠️ Could not reach the AI Tutor service. Showing an offline study tip instead ' +
+          '(not AI-generated):\n\n' +
+          generateAIResponse(cleanPrompt, courseTitle, lessonTitle, lessonContent);
+        provider = 'offline-fallback';
       }
-    }
-
-    if (!aiText) {
-      aiText = generateAIResponse(cleanPrompt, courseTitle, lessonTitle, lessonContent);
     }
 
     const aiReply: Message = {

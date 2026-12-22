@@ -460,7 +460,7 @@ export const TextCourseMarkdown: React.FC<TextCourseMarkdownProps> = ({
             className="max-w-5xl max-h-[88vh] w-full overflow-auto rounded-2xl bg-white dark:bg-slate-900 p-4 shadow-2xl flex items-center justify-center"
           >
             {zoomMedia.kind === 'img' ? (
-              <img src={zoomMedia.src} alt={zoomMedia.alt} className="max-w-full max-h-[80vh] object-contain rounded-lg" />
+              <img loading="lazy" decoding="async" src={zoomMedia.src} alt={zoomMedia.alt} className="max-w-full max-h-[80vh] object-contain rounded-lg" />
             ) : (
               <div
                 className="w-full flex justify-center [&>svg]:max-w-full [&>svg]:h-auto"

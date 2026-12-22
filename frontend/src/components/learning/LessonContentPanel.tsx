@@ -369,7 +369,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
         {/* ── 0. Topic / Module Banner Image ─────────────────────────────────── */}
         {topicImageUrl && (
           <div className="relative w-full h-44 sm:h-52 md:h-60 rounded-2xl overflow-hidden mb-6 border border-slate-200 dark:border-slate-800 shadow-md">
-            <img
+            <img loading="lazy" decoding="async"
               src={topicImageUrl}
               alt={lessonTitle}
               className="w-full h-full object-cover"

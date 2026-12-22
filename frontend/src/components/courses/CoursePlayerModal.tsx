@@ -1795,7 +1795,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                 Lead Instructor
               </span>
               <div className="flex items-center gap-3">
-                <img
+                <img loading="lazy" decoding="async"
                   src={course.instructor.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
                   alt={course.instructor.name}
                   className="w-9 h-9 rounded-full object-cover border border-sky-300"
@@ -2745,7 +2745,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                   </div>
 
                   <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 p-2 shadow-xl">
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={activeSlide.image}
                       alt={activeSlide.title}
                       className="w-full max-h-95 object-contain rounded-xl mx-auto bg-slate-950"
@@ -3458,7 +3458,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                   title={previewingResource.name}
                 />
               ) : previewingResource.type === 'image' ? (
-                <img
+                <img loading="lazy" decoding="async"
                   src={previewingResource.url}
                   alt={previewingResource.name}
                   className="max-w-full max-h-full object-contain rounded-xl shadow-md"

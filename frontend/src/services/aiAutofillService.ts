@@ -1,4 +1,16 @@
-import { API_BASE_URL } from '@/config/api';
+import { courseAiService } from '@/services/courseAiService';
+
+/**
+ * AI autofill for admin course/lesson forms.
+ *
+ * Audit fix (2026-12-21, H2): this service previously POSTed to
+ * {API_BASE_URL}/ai/autofill-course|lesson — wrong base AND routes that do
+ * not exist. It now uses the real AI-service endpoints via courseAiService:
+ *   POST {VITE_AI_API_URL}/ai/course-outline
+ *   POST {VITE_AI_API_URL}/ai/course-lesson
+ * (with the admin's Firebase ID token; see courseAiService).
+ * Results are editable drafts for the admin form, never auto-published.
+ */
 
 export interface CourseAutofillData {
   shortDescription: string;
@@ -17,69 +29,53 @@ export interface LessonAutofillData {
 }
 
 class AiAutofillService {
-  /**
-   * Calls the backend to auto-generate course metadata from a title
-   */
   async autofillCourse(params: {
     title: string;
     category?: string;
     level?: string;
   }): Promise<CourseAutofillData> {
-    const response = await fetch(`${API_BASE_URL}/ai/autofill-course`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+    const { outline } = await courseAiService.generateOutline({
+      topic: params.title,
+      level: params.level || 'Beginner',
+      language: 'English',
+      lessonCount: 12,
+      notes: params.category ? `Category: ${params.category}` : undefined,
     });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      try {
-        const parsed = JSON.parse(errText);
-        throw new Error(parsed.message || 'AI Autofill request failed.');
-      } catch {
-        throw new Error(errText || `Server responded with ${response.status}`);
-      }
-    }
-
-    const data = await response.json();
-    if (!data.success || !data.data) {
-      throw new Error(data.message || 'Failed to generate course metadata.');
-    }
-
-    return data.data;
+    const moduleTitles = outline.modules.map((m) => m.title).filter(Boolean);
+    const lessonCount = outline.modules.reduce((n, m) => n + m.lessons.length, 0);
+    return {
+      shortDescription: outline.description || `${params.title} — structured, hands-on engineering track.`,
+      fullDescription:
+        outline.description ||
+        `Learn ${params.title} through structured modules, browser practice labs, and mentored projects.`,
+      learningOutcomes: moduleTitles,
+      category: params.category || 'Engineering',
+      level: params.level || 'Beginner',
+      tags: moduleTitles.slice(0, 6),
+      // Editable estimate for the admin form (~1 hour per lesson), not a claim.
+      durationHours: Math.max(1, lessonCount),
+    };
   }
 
-  /**
-   * Calls the backend to auto-generate a full in-depth markdown lesson from title and course context
-   */
   async autofillLesson(params: {
     lessonTitle: string;
     courseTitle?: string;
     category?: string;
     level?: string;
   }): Promise<LessonAutofillData> {
-    const response = await fetch(`${API_BASE_URL}/ai/autofill-lesson`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+    const { markdown } = await courseAiService.generateLesson({
+      topic: params.courseTitle || params.lessonTitle,
+      level: params.level || 'Beginner',
+      language: 'English',
+      moduleTitle: params.category || 'General',
+      lessonTitle: params.lessonTitle,
     });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      try {
-        const parsed = JSON.parse(errText);
-        throw new Error(parsed.message || 'AI Autofill request failed.');
-      } catch {
-        throw new Error(errText || `Server responded with ${response.status}`);
-      }
-    }
-
-    const data = await response.json();
-    if (!data.success || !data.data) {
-      throw new Error(data.message || 'Failed to generate lesson content.');
-    }
-
-    return data.data;
+    const words = markdown.trim().split(/\s+/).filter(Boolean).length;
+    return {
+      title: params.lessonTitle,
+      content: markdown,
+      estimatedReadMinutes: Math.max(1, Math.ceil(words / 180)),
+    };
   }
 }
 

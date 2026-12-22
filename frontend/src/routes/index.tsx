@@ -1,6 +1,5 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
-import { analyticsService } from '@/services/analyticsService';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { StudentRoute } from '@/components/auth/StudentRoute';
 import { AdminRoute } from '@/components/auth/AdminRoute';
@@ -91,6 +90,11 @@ const AdminInternshipStudio = lazyLoad(() => import('@/pages/admin/AdminInternsh
 const AdminTextCourses = lazyLoad(() => import('@/pages/admin/AdminTextCourses'), 'AdminTextCourses');
 const TextCourseViewerPage = lazyLoad(() => import('@/pages/textCourses/TextCourseViewerPage'), 'TextCourseViewerPage');
 const NotFound = lazyLoad(() => import('@/pages/NotFound'), 'NotFound');
+const AboutPage = lazyLoad(() => import('@/pages/legal/LegalPages'), 'AboutPage');
+const ContactPage = lazyLoad(() => import('@/pages/legal/LegalPages'), 'ContactPage');
+const PrivacyPage = lazyLoad(() => import('@/pages/legal/LegalPages'), 'PrivacyPage');
+const TermsPage = lazyLoad(() => import('@/pages/legal/LegalPages'), 'TermsPage');
+const RefundsPage = lazyLoad(() => import('@/pages/legal/LegalPages'), 'RefundsPage');
 
 // ─── Simple placeholder pages for coming-soon admin sections ─────────────────
 const PlaceholderPage = ({ title, subtitle }: { title: string; subtitle: string }) => (
@@ -132,6 +136,11 @@ const router = createBrowserRouter([
       { path: 'jobs', element: <Navigate to="/careers" replace /> },
       { path: 'lms', element: <LmsHub /> },
       { path: 'text-courses/demo', element: <TextCourseViewerPage /> },
+      { path: 'about', element: <AboutPage /> },
+      { path: 'contact', element: <ContactPage /> },
+      { path: 'privacy', element: <PrivacyPage /> },
+      { path: 'terms', element: <TermsPage /> },
+      { path: 'refunds', element: <RefundsPage /> },
       { path: 'unauthorized', element: <Unauthorized /> },
     ],
   },
@@ -291,8 +300,22 @@ const router = createBrowserRouter([
 export const AppRouter = () => <RouterProvider router={router} />;
 
 if (typeof window !== 'undefined') {
-  void analyticsService.trackPageView(window.location.pathname);
-  router.subscribe((state) => {
-    void analyticsService.trackPageView(state.location.pathname);
-  });
+  // Visitor analytics (Firestore) is deferred to idle and loaded lazily so it
+  // never competes with first paint; page views are still tracked per route.
+  let analyticsReady: Promise<typeof import('@/services/analyticsService')> | null = null;
+  const track = (pathname: string) => {
+    analyticsReady ??= import('@/services/analyticsService');
+    void analyticsReady
+      .then(({ analyticsService }) => analyticsService.trackPageView(pathname))
+      .catch(() => {});
+  };
+  const startAnalytics = () => {
+    track(window.location.pathname);
+    router.subscribe((state) => track(state.location.pathname));
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(startAnalytics, { timeout: 4000 });
+  } else {
+    setTimeout(startAnalytics, 2000);
+  }
 }

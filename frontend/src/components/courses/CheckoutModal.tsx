@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED, ensureJsonResponse } from '@/config/api';
 import { courseService } from '@/services/courseService';
 import { couponService } from '@/services/couponService';
 import { paymentService } from '@/services/paymentService';
@@ -187,7 +187,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
       // 2. Notify backend endpoint for server-side persistence & confirmation
       try {
-        await fetch(`${API_BASE_URL}/payments/enroll-free`, {
+        if (API_CONFIGURED) await fetch(`${API_BASE_URL}/payments/enroll-free`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -242,6 +242,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
+    if (!API_CONFIGURED) {
+      // Never take money when no backend can verify/bind/enroll (audit C1/C3).
+      setErrorMessage(
+        'Payments are temporarily unavailable because the payment server is not configured. Please contact support.'
+      );
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage('');
 
@@ -272,6 +280,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         }),
       });
 
+      ensureJsonResponse(response, 'Payment API');
       const data = await response.json();
 
       if (data.alreadyEnrolled) {
@@ -344,6 +353,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               }),
             });
 
+            ensureJsonResponse(verifyRes, 'Payment API');
             const verifyData = await verifyRes.json();
 
             if (verifyData.success) {

@@ -1,5 +1,6 @@
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { firebaseStorage } from '@/lib/firebase';
+import { firebaseStorage } from '@/lib/firebaseStorage';
+
 
 export interface UploadProgressCallback {
   (progressPercent: number): void;

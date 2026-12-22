@@ -365,7 +365,7 @@ export const AdminInstructors: React.FC = () => {
                     {/* Header info */}
                     <div className="flex items-start gap-4">
                       {inst.avatar ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={inst.avatar}
                           alt={inst.name}
                           className="w-12 h-12 rounded-2xl object-cover border border-sky-200 dark:border-slate-700 shrink-0"
@@ -516,7 +516,7 @@ export const AdminInstructors: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center gap-4">
                 {viewingInstructor.avatar ? (
-                  <img src={viewingInstructor.avatar} alt="" className="w-16 h-16 rounded-2xl object-cover border border-sky-200 dark:border-slate-700" />
+                  <img loading="lazy" decoding="async" src={viewingInstructor.avatar} alt="" className="w-16 h-16 rounded-2xl object-cover border border-sky-200 dark:border-slate-700" />
                 ) : (
                   <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sky-700 dark:text-cyan-400 font-bold text-2xl flex items-center justify-center shrink-0">
                     {viewingInstructor.name.charAt(0)}

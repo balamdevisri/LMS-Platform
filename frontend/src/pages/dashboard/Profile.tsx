@@ -228,7 +228,7 @@ export const Profile: React.FC = () => {
         <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             {avatarUrl ? (
-              <img
+              <img loading="lazy" decoding="async"
                 src={avatarUrl}
                 alt={fullName || 'User'}
                 onError={(e) => {

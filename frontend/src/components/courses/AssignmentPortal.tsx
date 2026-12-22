@@ -457,7 +457,7 @@ export const AssignmentPortal: React.FC<AssignmentPortalProps> = ({
                       >
                         <div className="flex items-center gap-3">
                           {sub.studentAvatar ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={sub.studentAvatar}
                               alt={sub.studentName}
                               className="w-8 h-8 rounded-full object-cover border border-slate-200"

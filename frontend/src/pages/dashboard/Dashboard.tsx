@@ -1010,7 +1010,7 @@ export const Dashboard: React.FC = () => {
                           {/* Student Profile Image */}
                           <div className="relative shrink-0">
                             {student.photoURL ? (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={student.photoURL}
                                 alt={student.name}
                                 className="w-12 h-12 rounded-full object-cover border-2 border-blue-400 shadow-md shadow-blue-500/10 group-hover:scale-105 transition-transform"

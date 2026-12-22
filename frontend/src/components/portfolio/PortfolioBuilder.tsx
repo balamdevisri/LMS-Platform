@@ -943,7 +943,7 @@ export const PortfolioBuilder: React.FC<PortfolioBuilderProps> = ({ mode = 'edit
             <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-center gap-6">
               <div className="relative group w-24 h-24 rounded-2xl bg-gradient-to-tr from-indigo-500 via-blue-600 to-cyan-400 p-1 shrink-0 shadow-lg overflow-hidden">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover rounded-[14px]" />
+                  <img loading="lazy" decoding="async" src={avatarUrl} alt={fullName} className="w-full h-full object-cover rounded-[14px]" />
                 ) : (
                   <div className="w-full h-full rounded-[14px] bg-slate-900 flex items-center justify-center text-3xl font-black text-white">
                     {(fullName || 'H').charAt(0).toUpperCase()}

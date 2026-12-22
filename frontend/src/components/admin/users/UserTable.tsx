@@ -61,7 +61,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                   <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white">
                     <div className="flex items-center gap-3">
                       {u.photoURL ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={u.photoURL}
                           alt={u.fullName}
                           className="w-9 h-9 rounded-full object-cover border-2 border-sky-300 dark:border-slate-700 shadow-xs shrink-0"

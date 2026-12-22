@@ -1588,7 +1588,7 @@ export const AdminCourseDetails: React.FC = () => {
             </h3>
 
             <div className="flex items-start gap-3.5">
-              <img
+              <img loading="lazy" decoding="async"
                 src={course.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
                 alt={instructorName}
                 className="w-12 h-12 rounded-xl object-cover border border-sky-200 dark:border-slate-700"

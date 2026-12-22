@@ -293,7 +293,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
 
               {/* Instructor snippet */}
               <div className="flex items-center gap-3 pt-1">
-                <img
+                <img loading="lazy" decoding="async"
                   src={instructorAvatar}
                   alt={instructorName}
                   className="w-10 h-10 rounded-full object-cover border border-[#E5E7EB] dark:border-[#25324A]"
@@ -314,7 +314,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
             <div className="lg:col-span-4">
               <div className="p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#E5E7EB] dark:border-[#25324A] shadow-sm space-y-5">
                 <div className="aspect-video rounded-xl overflow-hidden bg-[#F8FAFC] dark:bg-[#172033] border border-[#E5E7EB] dark:border-[#25324A]">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={course.thumbnail}
                     alt={course.title}
                     className="w-full h-full object-cover"
@@ -705,7 +705,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                 {reviews.map((rev, idx) => (
                   <div key={idx} className="p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#E5E7EB] dark:border-[#25324A] shadow-xs space-y-2.5">
                     <div className="flex items-center gap-3">
-                      <img src={rev.avatar} alt={rev.name} className="w-9 h-9 rounded-full object-cover border border-[#E5E7EB] dark:border-[#25324A]" />
+                      <img loading="lazy" decoding="async" src={rev.avatar} alt={rev.name} className="w-9 h-9 rounded-full object-cover border border-[#E5E7EB] dark:border-[#25324A]" />
                       <div>
                         <h4 className="text-xs font-bold text-[#111827] dark:text-white">{rev.name}</h4>
                         <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">{rev.role}</span>

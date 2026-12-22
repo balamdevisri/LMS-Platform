@@ -1,4 +1,5 @@
 import { firebaseAuth } from '@/lib/firebase';
+import { AI_API_BASE_URL, assertAiConfigured } from '@/config/api';
 
 export type LessonAction =
   | 'generate'
@@ -26,11 +27,8 @@ export interface CourseOutline {
 }
 
 const getAiBaseUrl = (): string => {
-  const envUrl = import.meta.env?.VITE_AI_API_URL;
-  if (envUrl && String(envUrl).trim()) {
-    return String(envUrl).trim().replace(/\/+$/, '');
-  }
-  return 'http://localhost:8001';
+  assertAiConfigured();
+  return AI_API_BASE_URL;
 };
 
 async function getAdminAuthHeader(): Promise<string> {

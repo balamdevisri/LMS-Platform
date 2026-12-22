@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED, ApiNotConfiguredError } from '@/config/api';
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -40,6 +40,10 @@ const processQueue = (error: any, token: string | null = null) => {
 // ----------------------------------------------------------------------------
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    if (!API_CONFIGURED) {
+      // Fail loudly instead of calling same-origin /api/v1 (SPA HTML shell).
+      throw new ApiNotConfiguredError('Backend API (VITE_API_URL)');
+    }
     // 1. Injected JWT Bearer Token
     const token =
       localStorage.getItem('token') ||

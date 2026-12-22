@@ -12,7 +12,7 @@ import {
   Printer,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED, ensureJsonResponse } from '@/config/api';
 import { db } from '@/lib/firebase';
 import { AnimatedFeedbackCard } from '@/components/common/AnimatedFeedbackCard';
 
@@ -29,8 +29,6 @@ export interface VerifiedCertificate {
   completionDate?: string;
   status?: string;
 }
-
-const LOCAL_CERT_REGISTRY_KEY = 'kaizenq_certificates_registry_v1';
 
 export const VerifyCertificate: React.FC = () => {
   const { verificationId: routeParamId } = useParams<{ verificationId: string }>();
@@ -56,15 +54,19 @@ export const VerifyCertificate: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        // 1. Check Java backend API
+        // 1. Check Java backend API (only when a real backend is configured;
+        //    never parse the SPA HTML shell as a verification result)
         try {
-          const res = await fetch(`${API_BASE_URL}/certificates/verify/${encodeURIComponent(certId)}`);
-          if (res.ok) {
-            const data = await res.json();
-            const certPayload = data.data || data.certificate;
-            if (data.success && certPayload) {
-              setCertificate(certPayload);
-              return;
+          if (API_CONFIGURED) {
+            const res = await fetch(`${API_BASE_URL}/certificates/verify/${encodeURIComponent(certId)}`);
+            if (res.ok) {
+              ensureJsonResponse(res, 'Certificate verification API');
+              const data = await res.json();
+              const certPayload = data.data || data.certificate;
+              if (data.success && certPayload) {
+                setCertificate(certPayload);
+                return;
+              }
             }
           }
         } catch {}
@@ -90,22 +92,9 @@ export const VerifyCertificate: React.FC = () => {
           } catch {}
         }
 
-        // 3. Check local browser registry
-        const raw = localStorage.getItem(LOCAL_CERT_REGISTRY_KEY);
-        if (raw) {
-          const arr = JSON.parse(raw);
-          if (Array.isArray(arr)) {
-            const found = arr.find(
-              (c: any) =>
-                String(c.verificationId || '').toLowerCase() === certId.toLowerCase() ||
-                String(c.certificateId || '').toLowerCase() === certId.toLowerCase()
-            );
-            if (found) {
-              setCertificate(found);
-              return;
-            }
-          }
-        }
+        // NOTE (audit H1): there is deliberately NO localStorage fallback.
+        // A certificate is valid only if the backend API or the Firestore
+        // registry (admin/server-written) confirms it. Unknown IDs are invalid.
 
         setCertificate(null);
         setError('No matching certificate found for this Verification ID.');

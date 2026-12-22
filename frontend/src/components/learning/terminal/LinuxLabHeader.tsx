@@ -153,7 +153,7 @@ export const LinuxLabHeader: React.FC<LinuxLabHeaderProps> = ({
           title={`Active Linux Workstation Student: ${studentName}`}
         >
           {studentAvatar ? (
-            <img src={studentAvatar} alt={studentName} className="w-6 h-6 rounded-full object-cover border border-sky-400 shrink-0" />
+            <img loading="lazy" decoding="async" src={studentAvatar} alt={studentName} className="w-6 h-6 rounded-full object-cover border border-sky-400 shrink-0" />
           ) : (
             <div className="w-6 h-6 rounded-full bg-linear-to-r from-sky-500 to-blue-600 text-white flex items-center justify-center font-extrabold text-xs shrink-0 shadow-sm">
               {studentName.charAt(0)}

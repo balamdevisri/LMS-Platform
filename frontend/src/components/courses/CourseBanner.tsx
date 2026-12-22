@@ -38,7 +38,7 @@ export const CourseBanner: React.FC<CourseBannerProps> = ({
     <div className="relative overflow-hidden rounded-3xl bg-linear-to-r from-sky-600 via-sky-700 to-indigo-800 border border-sky-500 shadow-xl p-6 sm:p-10 text-white font-['Sora']">
       {bannerUrl && (
         <div className="absolute inset-0 z-0">
-          <img src={bannerUrl} alt={title} className="w-full h-full object-cover opacity-20 filter blur-xs" />
+          <img loading="lazy" decoding="async" src={bannerUrl} alt={title} className="w-full h-full object-cover opacity-20 filter blur-xs" />
           <div className="absolute inset-0 bg-linear-to-r from-sky-900/90 via-sky-800/80 to-indigo-900/90" />
         </div>
       )}

@@ -98,7 +98,7 @@ export const CloudinaryUploadZone: React.FC<CloudinaryUploadZoneProps> = ({
       {currentImageUrl ? (
         // Preview State with Replace / Delete Actions
         <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 group">
-          <img
+          <img loading="lazy" decoding="async"
             src={currentImageUrl}
             alt={label}
             className={`w-full ${heightClass} object-cover group-hover:scale-102 transition-transform duration-300`}
