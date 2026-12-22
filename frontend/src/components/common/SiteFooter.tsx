@@ -366,7 +366,14 @@ export const SiteFooter: React.FC = () => {
             WebkitTextStroke: '1px rgba(186,230,253,0.35)',
           }}
         >
-          KAIZENQ
+          KAIZEN
+          <span className="relative inline-block">
+            Q
+            <span
+              aria-hidden="true"
+              className="absolute bottom-[0.08em] right-[0.02em] h-[0.09em] w-[0.42em] rotate-[38deg] rounded-full bg-gradient-to-r from-fuchsia-400 to-cyan-300 shadow-[0_0_18px_rgba(232,121,249,0.9)]"
+            />
+          </span>
         </span>
         <div
           aria-hidden="true"
