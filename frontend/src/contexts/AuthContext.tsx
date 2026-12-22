@@ -557,8 +557,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       localStorage.setItem('kaizenq_github_role', role);
     } catch {}
-    await auth.signInWithRedirect(firebaseAuth, githubAuthProvider);
-    return null;
+    const result = await auth.signInWithPopup(firebaseAuth, githubAuthProvider);
+    const ghUsername = (auth.getAdditionalUserInfo(result)?.username as string) || undefined;
+    return resolveFirebaseUser(result.user, role, ghUsername);
   };
 
   const logout = async (): Promise<void> => {
