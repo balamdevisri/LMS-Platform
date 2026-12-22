@@ -37,24 +37,45 @@ export const DEFAULT_COURSE_PRICES: Record<string, number> = {
   'javascript': 199,
   'nodejs-backend-development': 199,
   'nodejs': 199,
+  'typescript': 299,
+  'typescript-complete-course': 299,
+  'nextjs': 299,
+  'nextjs-full-stack-development': 299,
+  'docker': 299,
+  'docker-complete-course': 299,
+  'aws': 299,
+  'aws-cloud-practitioner-to-developer': 299,
 };
 
 const fetchJsonCourseIndex = async (): Promise<ICourse[]> => {
-  try {
-    let url = '/courses-json/index.json';
-    if (firebaseStorage) {
-      try {
-        url = await getDownloadURL(ref(firebaseStorage, 'courses-json/index.json'));
-      } catch {}
+  // Merge the bundled index with the Firebase Storage index so newly shipped
+  // courses appear even before an admin syncs them to Firebase, and courses
+  // added through Course Management (synced to Storage) keep showing too.
+  const bySlug = new Map<string, any>();
+  const addAll = (raw: any[]) => {
+    for (const c of raw) {
+      const key = String(c?.slug || c?.id || '').toLowerCase();
+      if (key) bySlug.set(key, { ...bySlug.get(key), ...c, status: c.status || 'published' });
     }
-    const res = await fetch(url);
+  };
+  try {
+    const res = await fetch('/courses-json/index.json');
     if (res.ok) {
       const data = await res.json();
-      const raw = Array.isArray(data) ? data : (data?.courses || []);
-      return raw.map((c: any) => ({ ...c, status: c.status || 'published' }));
+      addAll(Array.isArray(data) ? data : data?.courses || []);
     }
   } catch {}
-  return [];
+  if (firebaseStorage) {
+    try {
+      const url = await getDownloadURL(ref(firebaseStorage, 'courses-json/index.json'));
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        addAll(Array.isArray(data) ? data : data?.courses || []);
+      }
+    } catch {}
+  }
+  return [...bySlug.values()];
 };
 
 const fetchJsonCourseBySlug = async (idOrSlug: string): Promise<any | null> => {
@@ -1657,6 +1678,24 @@ class CourseService {
         }
       } catch {}
     }
+  }
+
+  /** Sync every bundled catalog course (full modules included) to Firestore
+   *  + Firebase Storage. Admin-only by Firestore rules; safe to re-run. */
+  async syncAllCatalogToFirebase(): Promise<{ synced: number; failed: string[] }> {
+    const index = await fetchJsonCourseIndex();
+    let synced = 0;
+    const failed: string[] = [];
+    for (const entry of index) {
+      try {
+        const full = (await fetchJsonCourseBySlug(entry.slug || entry.id)) || entry;
+        await this.syncCourseToFirestore({ ...entry, ...full, id: full.id || entry.id });
+        synced += 1;
+      } catch {
+        failed.push(String(entry.slug || entry.id));
+      }
+    }
+    return { synced, failed };
   }
 
   async createCourse(dto: CreateCourseDTO): Promise<ICourse> {

@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCourses, type CourseItem } from '@/contexts/CourseContext';
 import { courseStorageService } from '@/services/courseStorageService';
 import { textCourseService, type TextCourseRecord } from '@/services/textCourseService';
+import { courseService } from '@/services/courseService';
 import CourseTable from '@/components/admin/courses/CourseTable';
 import EmptyCourses from '@/components/admin/courses/EmptyCourses';
 import CourseDeleteModal from '@/components/admin/courses/CourseDeleteModal';
@@ -61,6 +62,22 @@ export const Courses: React.FC = () => {
   useEffect(() => {
     void loadAllCourses();
   }, [loadAllCourses]);
+
+  // Keep Firebase in step with the bundled catalog: when an admin opens
+  // Course Management, sync all catalog courses (incl. newly shipped ones)
+  // to Firestore + Storage once per session.
+  const firebaseSyncDone = useRef(false);
+  useEffect(() => {
+    if (firebaseSyncDone.current || userProfile?.role !== 'admin') return;
+    firebaseSyncDone.current = true;
+    void courseService
+      .syncAllCatalogToFirebase()
+      .then(({ synced, failed }) => {
+        if (synced > 0) toast.success(`Firebase sync complete: ${synced} courses stored.`);
+        if (failed.length > 0) toast.error(`Firebase sync failed for: ${failed.join(', ')}`);
+      })
+      .catch(() => toast.error('Firebase course sync failed. Check admin permissions.'));
+  }, [userProfile?.role]);
 
   useEffect(() => {
     const handler = setTimeout(() => setDebouncedSearch(searchQuery), 250);
