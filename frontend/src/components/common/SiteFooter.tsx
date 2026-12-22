@@ -344,13 +344,21 @@ export const SiteFooter: React.FC = () => {
           }}
         >
           KAIZEN
-          <span className="relative inline-block">
-            Q
-            <span
-              aria-hidden="true"
-              className="absolute bottom-[0.20em] right-[-0.10em] z-20 h-[0.15em] w-[0.62em] rotate-[45deg] rounded-full bg-gradient-to-r from-fuchsia-200 via-fuchsia-400 to-cyan-300 shadow-[0_0_30px_rgba(232,121,249,1)]"
-            />
-          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 100 118"
+            className="relative z-20 -mb-[0.04em] ml-[0.01em] inline-block h-[0.78em] w-[0.66em] align-baseline drop-shadow-[0_0_18px_rgba(232,121,249,0.55)]"
+          >
+            <defs>
+              <linearGradient id="kq-q-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#67e8f9" />
+                <stop offset="45%" stopColor="#818cf8" />
+                <stop offset="100%" stopColor="#e879f9" />
+              </linearGradient>
+            </defs>
+            <circle cx="48" cy="52" r="38" fill="none" stroke="url(#kq-q-grad)" strokeWidth="17" />
+            <line x1="58" y1="72" x2="94" y2="112" stroke="url(#kq-q-grad)" strokeWidth="17" strokeLinecap="round" />
+          </svg>
         </span>
         <div
           aria-hidden="true"
