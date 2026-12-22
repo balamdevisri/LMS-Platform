@@ -166,7 +166,21 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     }
   };
 
-  useEffect(() => { preloadAuth(); }, [preloadAuth]);
+  useEffect(() => {
+    preloadAuth();
+    // Warm the dashboard chunks while the user is on the auth page, so the
+    // post-login navigation renders instantly instead of downloading then.
+    const warm = () => {
+      void import('@/layouts/DashboardLayout').catch(() => {});
+      void import('@/pages/dashboard/Dashboard').catch(() => {});
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 2500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(warm, 800);
+    return () => clearTimeout(t);
+  }, [preloadAuth]);
 
   // Once authenticated (popup, redirect return, or existing session),
   // leave the auth page immediately — never sit on the login screen.

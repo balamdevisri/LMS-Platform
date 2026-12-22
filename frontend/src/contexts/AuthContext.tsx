@@ -20,6 +20,29 @@ type FirebaseModules = {
   db: import('firebase/firestore').Firestore | null;
   githubAuthProvider: import('firebase/auth').GithubAuthProvider;
 };
+// Auth-only loader: firebase/auth + the auth-only app entry, WITHOUT
+// firebase/firestore. Sign-in (especially the GitHub popup, which must open
+// inside the click gesture) should never wait for the Firestore chunk.
+type AuthModules = {
+  auth: typeof import('firebase/auth');
+  firebaseAuth: import('firebase/auth').Auth | null;
+  githubAuthProvider: import('firebase/auth').GithubAuthProvider;
+};
+let authModulesPromise: Promise<AuthModules> | null = null;
+const loadAuth = (): Promise<AuthModules> => {
+  if (!authModulesPromise) {
+    authModulesPromise = Promise.all([
+      import('firebase/auth'),
+      import('@/lib/firebaseAuth'),
+    ]).then(([auth, lib]) => ({
+      auth,
+      firebaseAuth: lib.firebaseAuth,
+      githubAuthProvider: lib.githubAuthProvider,
+    }));
+  }
+  return authModulesPromise;
+};
+
 let firebaseModulesPromise: Promise<FirebaseModules> | null = null;
 const loadFirebase = (): Promise<FirebaseModules> => {
   if (!firebaseModulesPromise) {
@@ -307,7 +330,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       try {
-        const { auth, firebaseAuth } = await loadFirebase();
+        const { auth, firebaseAuth } = await loadAuth();
         if (!isMounted || !firebaseAuth) {
           if (isMounted) setLoading(false);
           return;
@@ -402,7 +425,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resolvedRole: UserRole = isAdminUserEmail(cleanEmail) ? 'admin' : role;
 
     const { auth, firebaseAuth } = isFirebaseConfigured
-      ? await loadFirebase()
+      ? await loadAuth()
       : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
       const cred = await auth.createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
@@ -438,7 +461,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanEmail = email.toLowerCase().trim();
 
     const { auth, firebaseAuth } = isFirebaseConfigured
-      ? await loadFirebase().catch(() => ({ auth: null as any, firebaseAuth: null }))
+      ? await loadAuth().catch(() => ({ auth: null as any, firebaseAuth: null }))
       : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
       try {
@@ -504,7 +527,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Warm the Firebase chunks before the user clicks, so the GitHub popup
   // opens instantly inside the click gesture (no popup-blocker delay).
   const preloadAuth = () => {
-    if (isFirebaseConfigured) void loadFirebase().catch(() => {});
+    if (isFirebaseConfigured) void loadAuth().catch(() => {});
   };
 
   const signInWithGithub = async (
@@ -516,7 +539,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         'Firebase GitHub Auth is not configured. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID in frontend/.env.'
       );
     }
-    const { auth, firebaseAuth, githubAuthProvider } = await loadFirebase();
+    const { auth, firebaseAuth, githubAuthProvider } = await loadAuth();
     if (!firebaseAuth) {
       throw new Error(
         'Firebase GitHub Auth is not configured. Add VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, and VITE_FIREBASE_APP_ID in frontend/.env.'
@@ -563,7 +586,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async (): Promise<void> => {
     if (isFirebaseConfigured) {
       try {
-        const { auth, firebaseAuth } = await loadFirebase();
+        const { auth, firebaseAuth } = await loadAuth();
         if (firebaseAuth) {
           await auth.signOut(firebaseAuth).catch(() => {});
         }
@@ -575,7 +598,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const resetPassword = async (email: string): Promise<void> => {
     const cleanEmail = email.toLowerCase().trim();
     if (isFirebaseConfigured) {
-      const { auth, firebaseAuth } = await loadFirebase();
+      const { auth, firebaseAuth } = await loadAuth();
       if (firebaseAuth) {
         await auth.sendPasswordResetEmail(firebaseAuth, cleanEmail);
         return;
@@ -592,7 +615,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sendVerificationEmail = async (): Promise<void> => {
     if (!isFirebaseConfigured) return;
     try {
-      const { auth, firebaseAuth } = await loadFirebase();
+      const { auth, firebaseAuth } = await loadAuth();
       if (firebaseAuth?.currentUser) {
         await auth.sendEmailVerification(firebaseAuth.currentUser).catch(() => {});
       }
@@ -602,7 +625,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUserProfile = async (): Promise<UserProfile | null> => {
     if (isFirebaseConfigured) {
       try {
-        const { firebaseAuth } = await loadFirebase();
+        const { firebaseAuth } = await loadAuth();
         if (firebaseAuth?.currentUser) {
           return await resolveFirebaseUser(firebaseAuth.currentUser);
         }
