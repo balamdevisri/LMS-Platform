@@ -182,6 +182,18 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     return () => clearTimeout(t);
   }, [preloadAuth]);
 
+  useEffect(() => {
+    const show = () => {
+      try {
+        const err = sessionStorage.getItem('kaizenq_auth_error');
+        if (err) { toast.error(`GitHub login failed: ${err}`, { duration: 12000 }); sessionStorage.removeItem('kaizenq_auth_error'); }
+      } catch {}
+    };
+    show();
+    window.addEventListener('kaizenq_auth_error', show);
+    return () => window.removeEventListener('kaizenq_auth_error', show);
+  }, []);
+
   // Once authenticated (popup, redirect return, or existing session),
   // leave the auth page immediately — never sit on the login screen.
   useEffect(() => {
