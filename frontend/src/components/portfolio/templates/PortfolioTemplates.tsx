@@ -178,7 +178,7 @@ export const ModernTechPortfolio: React.FC<{ data: PortfolioData }> = ({ data })
       <section className="w-full px-4 @md:px-8 @2xl:px-14 pt-8 @md:pt-14 pb-8 @md:pb-12">
         <div className="flex flex-col @2xl:flex-row items-center @2xl:items-start gap-5 @md:gap-8">
           {avatarUrl ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={avatarUrl}
               alt={name}
               className="w-24 h-24 @md:w-32 @md:h-32 @2xl:w-36 @2xl:h-36 rounded-2xl object-cover border-2 border-indigo-500/30 shadow-xl shadow-indigo-500/10 shrink-0"
@@ -452,7 +452,7 @@ export const CanvaCreativePortfolio: React.FC<{ data: PortfolioData }> = ({ data
         <div className="relative">
           <div className="w-28 h-28 @md:w-36 @md:h-36 rounded-full p-1 bg-gradient-to-tr from-pink-500 via-purple-500 to-amber-400 shadow-2xl shadow-pink-500/20">
             {avatarUrl ? (
-              <img src={avatarUrl} alt={name} className="w-full h-full object-cover rounded-full" />
+              <img loading="lazy" decoding="async" src={avatarUrl} alt={name} className="w-full h-full object-cover rounded-full" />
             ) : (
               <div className="w-full h-full rounded-full bg-slate-950 flex items-center justify-center text-4xl @md:text-5xl font-black text-pink-400">
                 {name.charAt(0).toUpperCase()}
@@ -801,7 +801,7 @@ export const CyberpunkTerminalPortfolio: React.FC<{ data: PortfolioData }> = ({ 
           <div className="p-4 @md:p-6 @2xl:p-8 space-y-5 @md:space-y-6">
             <div className="flex flex-col @xl:flex-row items-center @xl:items-center gap-4 @md:gap-6 text-center @xl:text-left">
               {avatarUrl && (
-                <img
+                <img loading="lazy" decoding="async"
                   src={avatarUrl}
                   alt={name}
                   className="w-20 h-20 @md:w-24 @md:h-24 rounded-2xl object-cover border border-cyan-400/50 shadow-lg shadow-cyan-400/20 shrink-0"

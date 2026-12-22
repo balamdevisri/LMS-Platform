@@ -149,7 +149,7 @@ export const AdminUserProfile: React.FC = () => {
       <div className="bg-white/95 dark:bg-slate-900 backdrop-blur-2xl border border-sky-200 dark:border-slate-800 p-6 sm:p-8 rounded-3xl shadow-xl shadow-sky-500/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
           {user.photoURL ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={user.photoURL}
               alt={user.fullName}
               className="w-20 h-20 rounded-full object-cover border-4 border-sky-400 dark:border-cyan-500 shadow-md shrink-0"

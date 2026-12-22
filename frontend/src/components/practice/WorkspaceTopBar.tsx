@@ -466,7 +466,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
           title={userName || 'Student Profile'}
         >
           {userPhotoUrl ? (
-            <img src={userPhotoUrl} alt={userName || 'User'} className="w-6 h-6 rounded-md object-cover" />
+            <img loading="lazy" decoding="async" src={userPhotoUrl} alt={userName || 'User'} className="w-6 h-6 rounded-md object-cover" />
           ) : (
             <span className="w-6 h-6 rounded-md bg-[#0284c7]/20 text-[#0284c7] inline-flex items-center justify-center">
               <User className="w-3.5 h-3.5" />

@@ -190,7 +190,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           />
         ) : (
           <div className="w-full h-full relative flex items-center justify-center bg-linear-to-tr from-slate-950 via-slate-900 to-sky-950/40">
-            <img
+            <img loading="lazy" decoding="async"
               src={posterUrl}
               alt={title}
               className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-overlay"

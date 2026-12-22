@@ -595,7 +595,7 @@ export const DashboardLayout: React.FC = () => {
                 className="flex items-center gap-2 py-1 px-1.5 sm:px-2 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 {userProfile?.photoURL || user?.photoURL ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={userProfile?.photoURL || user?.photoURL || ''}
                     alt={userProfile?.name || 'User'}
                     className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700"

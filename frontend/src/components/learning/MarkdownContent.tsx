@@ -14,6 +14,7 @@ import {
   Code as CodeIcon,
 } from 'lucide-react';
 import { processCanonicalLessonContent } from '@/utils/lessonNormalizer';
+import '@/styles/markdown.css';
 
 // Lazy-loaded practice simulators to code-split heavy dependencies (sql.js, mermaid, terminal emulators)
 const SqlPlayground = lazy(() => import('./practice/SqlPlayground').then(m => ({ default: m.SqlPlayground || m.default })));

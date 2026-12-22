@@ -426,11 +426,19 @@ export const CourseView: React.FC = () => {
             setIsLearningMode((prev) => (prev ? prev : true));
           }
         } else if (!res.serverVerified) {
-          // Local / JSON fallback when enrollment backend is offline
-          const locallyEnrolled = courseService.isCourseEnrolled(targetCourseId, user.uid);
-          setIsEnrolled(locallyEnrolled);
-          if (locallyEnrolled && isModeLearn) {
-            setIsLearningMode(true);
+          if (isPaid) {
+            // Audit fix (C2): paid access is never granted from localStorage.
+            // Without server verification the course stays locked.
+            setIsEnrolled(false);
+            setIsLearningMode(false);
+            if (isModeLearn) setCheckoutModalOpen(true);
+          } else {
+            // Free courses may use the local enrollment cache when offline.
+            const locallyEnrolled = courseService.isCourseEnrolled(targetCourseId, user.uid);
+            setIsEnrolled(locallyEnrolled);
+            if (locallyEnrolled && isModeLearn) {
+              setIsLearningMode(true);
+            }
           }
         } else {
           // Authoritative server explicitly confirmed NOT ENROLLED
@@ -451,6 +459,12 @@ export const CourseView: React.FC = () => {
         }
       } catch {
         if (!isMounted) return;
+        if (isPaid) {
+          setIsEnrolled(false);
+          setIsLearningMode(false);
+          if (isModeLearn) setCheckoutModalOpen(true);
+          return;
+        }
         const locallyEnrolled = courseService.isCourseEnrolled(targetCourseId, user.uid);
         setIsEnrolled(locallyEnrolled);
         if (locallyEnrolled && isModeLearn) {

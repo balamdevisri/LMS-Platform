@@ -1166,7 +1166,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
       if (t.includes('project') || t.includes('todo') || t.includes('weather')) {
         return 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80';
       }
-      return '/assets/images/react_logo_frontend.png';
+      return '/assets/images/react_logo_frontend.webp';
     }
 
     // Kubernetes Complete Course image routing
@@ -1192,34 +1192,34 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
       if (t.includes('ci') || t.includes('cd') || t.includes('pipeline') || t.includes('argocd') || t.includes('jenkins')) {
         return 'https://images.unsplash.com/photo-1607799279861-4dd421887fb3?auto=format&fit=crop&w=800&q=80';
       }
-      return '/assets/images/k8s_logo_orchestration.png';
+      return '/assets/images/k8s_logo_orchestration.webp';
     }
 
     // Database track
     const isDbmsCourse = _courseId === 'database-management-system' || _courseId.toLowerCase().includes('database') || _courseId.toLowerCase().includes('dbms');
     if (isDbmsCourse) {
       if (t.includes('normalization') || t.includes('normal form') || t.includes('3nf')) {
-        return '/assets/images/dbms_normalization_stages.png';
+        return '/assets/images/dbms_normalization_stages.webp';
       }
       if (t.includes('transaction') || t.includes('acid') || t.includes('lock') || t.includes('concurrency')) {
-        return '/assets/images/dbms_acid_transactions.png';
+        return '/assets/images/dbms_acid_transactions.webp';
       }
       if (t.includes('architecture') || t.includes('engine') || t.includes('optimizer')) {
-        return '/assets/images/dbms_architecture_engine.png';
+        return '/assets/images/dbms_architecture_engine.webp';
       }
-      return '/assets/images/dbms_relational_tables.png';
+      return '/assets/images/dbms_relational_tables.webp';
     }
 
     // Git/GitHub track
     const isGit = _courseId === 'git-github-mastery' || isGitCourse || _courseId.toLowerCase().includes('git');
     if (isGit) {
       if (t.includes('action') || t.includes('ci') || t.includes('cd') || t.includes('workflow') || t.includes('pipeline')) {
-        return '/assets/images/github_actions_pipeline.png';
+        return '/assets/images/github_actions_pipeline.webp';
       }
       if (t.includes('branch') || t.includes('merge') || t.includes('rebase') || t.includes('switch') || t.includes('checkout') || t.includes('conflict') || t.includes('stash') || t.includes('cherry')) {
-        return '/assets/images/git_github_flow.png';
+        return '/assets/images/git_github_flow.webp';
       }
-      return '/assets/images/git_data_lifecycle.png';
+      return '/assets/images/git_data_lifecycle.webp';
     }
 
     // Linux Operating System track
@@ -1229,28 +1229,28 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
         return '/assets/images/linux_permissions_fhs.webp';
       }
       if (t.includes('process') || t.includes('systemd') || t.includes('service') || t.includes('daemon') || t.includes('pid') || t.includes('kill')) {
-        return '/assets/images/linux_process_states.png';
+        return '/assets/images/linux_process_states.webp';
       }
       if (t.includes('fhs') || t.includes('hierarchy') || t.includes('directory') || t.includes('folder') || t.includes('inode') || t.includes('link')) {
-        return '/assets/images/linux_inode_filesystem.png';
+        return '/assets/images/linux_inode_filesystem.webp';
       }
       if (t.includes('kernel') || t.includes('subsystem') || t.includes('monolithic') || t.includes('microkernel') || t.includes('system call') || t.includes('syscall') || t.includes('trap')) {
-        return '/assets/images/linux_kernel_rings.png';
+        return '/assets/images/linux_kernel_rings.webp';
       }
       if (t.includes('sudo') || t.includes('security') || t.includes('hardening') || t.includes('root')) {
         return '/assets/images/linux_sudo_security_hardening.webp';
       }
       if (t.includes('bash') || t.includes('script') || t.includes('loop') || t.includes('variable')) {
-        return '/assets/images/linux_bash_scripting.png';
+        return '/assets/images/linux_bash_scripting.webp';
       }
       if (t.includes('terminal') || t.includes('cli') || t.includes('navigation') || t.includes('ls') || t.includes('cd') || t.includes('pwd')) {
-        return '/assets/images/linux_terminal_cli.png';
+        return '/assets/images/linux_terminal_cli.webp';
       }
       if (t.includes('editor') || t.includes('vim') || t.includes('nano') || t.includes('vi')) {
         return '/assets/images/topic_text_editors.webp';
       }
       if (t.includes('redirection') || t.includes('pipe') || t.includes('stdout') || t.includes('stdin') || t.includes('stderr')) {
-        return '/assets/images/linux_io_redirection.png';
+        return '/assets/images/linux_io_redirection.webp';
       }
       if (t.includes('storage') || t.includes('mount') || t.includes('disk') || t.includes('partition')) {
         return '/assets/images/topic_storage_mounting.webp';
@@ -1261,7 +1261,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
     const isC = _courseId === 'c-programming-course-id' || _courseId.toLowerCase().includes('c-programming') || _courseId.toLowerCase().includes('c programming');
     if (isC) {
       if (t.includes('pointer') || t.includes('address') || t.includes('memory') || t.includes('allocation')) {
-        return '/assets/images/c_course_thumbnail.png';
+        return '/assets/images/c_course_thumbnail.webp';
       }
       if (t.includes('loop') || t.includes('iteration') || t.includes('recursion') || t.includes('function')) {
         return 'https://images.unsplash.com/photo-1504639725590-34d0984388bd?auto=format&fit=crop&w=800&q=80';
@@ -1269,19 +1269,19 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
       if (t.includes('structure') || t.includes('union') || t.includes('array') || t.includes('string')) {
         return 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=800&q=80';
       }
-      return '/assets/images/c_course_thumbnail.png';
+      return '/assets/images/c_course_thumbnail.webp';
     }
 
     // Python track
     const isPython = _courseId === 'python-through-oops-course-id' || _courseId.toLowerCase().includes('python');
     if (isPython) {
-      return '/assets/images/python_course_thumbnail.png';
+      return '/assets/images/python_course_thumbnail.webp';
     }
 
     // Java track
     const isJava = _courseId === 'java-through-oops-course-id' || _courseId.toLowerCase().includes('java');
     if (isJava) {
-      return '/assets/images/java_course_thumbnail.png';
+      return '/assets/images/java_course_thumbnail.webp';
     }
 
     // Final default fallback based on course if possible, otherwise generic fallback
@@ -1289,21 +1289,21 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
       return '/assets/images/linux_course_thumbnail.webp';
     }
     if (_courseId === 'database-management-system') {
-      return '/assets/images/dbms_relational_tables.png';
+      return '/assets/images/dbms_relational_tables.webp';
     }
     if (_courseId === 'git-github-mastery' || isGitCourse) {
-      return '/assets/images/git_data_lifecycle.png';
+      return '/assets/images/git_data_lifecycle.webp';
     }
     if (_courseId === 'c-programming-course-id') {
-      return '/assets/images/c_course_thumbnail.png';
+      return '/assets/images/c_course_thumbnail.webp';
     }
     if (_courseId === 'python-through-oops-course-id') {
-      return '/assets/images/python_course_thumbnail.png';
+      return '/assets/images/python_course_thumbnail.webp';
     }
     if (_courseId === 'java-through-oops-course-id') {
-      return '/assets/images/java_course_thumbnail.png';
+      return '/assets/images/java_course_thumbnail.webp';
     }
-    return '/assets/images/react_logo_frontend.png';
+    return '/assets/images/react_logo_frontend.webp';
   }, [lesson.title, isGitCourse, _courseId]);
 
   const tabData = useMemo(() => {
@@ -1461,7 +1461,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
                   <div className={`overflow-hidden rounded-3xl border shadow-lg transition-all duration-300 ${
                     isNightMode ? 'border-slate-800 bg-slate-950/60' : 'border-sky-100 bg-sky-50/10'
                   }`}>
-                    <img 
+                    <img loading="lazy" decoding="async" 
                       src={illustrationUrl} 
                       alt={`${lesson.title} Architectural Visual`}
                       className="w-full h-auto max-h-80 object-cover hover:scale-101 transition-transform duration-500"

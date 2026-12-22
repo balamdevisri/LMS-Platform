@@ -1,43 +1,95 @@
 /**
- * Centralized API configuration and URL builder.
- * Dynamically resolves backend API v1 endpoints in both local development and production domains.
+ * Centralized API configuration.
+ *
+ * Audit fix (2026-12-21, C1): the previous version silently fell back to
+ * `${window.location.origin}/api` in production when VITE_API_URL was unset,
+ * so every /api/v1/* call hit the SPA shell and parsed HTML as JSON.
+ * Now configuration is explicit:
+ *  - VITE_API_URL / VITE_BACKEND_URL set  -> use it (normalized to .../api/v1)
+ *  - dev build, unset                     -> http://localhost:8080/api/v1
+ *  - production build, unset              -> API_CONFIGURED=false, API_BASE_URL=''
+ *    Backend-dependent features must check API_CONFIGURED (or call
+ *    assertApiConfigured) and surface a clear error instead of calling
+ *    same-origin /api/v1.
+ * The AI service (Gemini tutor / course generation / payment-signature check)
+ * is configured separately via VITE_AI_API_URL with the same rules.
  */
 
-const getBaseUrl = (): string => {
-  const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : (typeof process !== 'undefined' && process.env ? (process.env as any) : {});
-  const envApiUrl = env.VITE_API_URL || env.VITE_BACKEND_URL;
-  if (envApiUrl && envApiUrl.trim()) {
-    return envApiUrl.trim();
+const env: Record<string, string | undefined> =
+  typeof import.meta !== 'undefined' && import.meta.env ? (import.meta.env as any) : {};
+const IS_PROD = Boolean((env as any).PROD);
+
+export class ApiNotConfiguredError extends Error {
+  constructor(service = 'Backend API') {
+    super(
+      `${service} is not configured for this deployment. ` +
+        'Set the required VITE_* environment variable in Vercel and redeploy.'
+    );
+    this.name = 'ApiNotConfiguredError';
   }
+}
 
-  // In browser, use relative origin with /api so Vite proxy (in dev) and Vercel/reverse-proxy (in prod) handle routing smoothly
-  if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    return `${window.location.origin}/api`;
+const trim = (v?: string) => (v && v.trim() ? v.trim().replace(/\/+$/, '') : '');
+
+const rawApiUrl = trim(env.VITE_API_URL || env.VITE_BACKEND_URL);
+export const API_CONFIGURED = Boolean(rawApiUrl) || !IS_PROD;
+const apiBaseRaw = rawApiUrl || (IS_PROD ? '' : 'http://localhost:8080/api');
+export const API_BASE_URL = !apiBaseRaw
+  ? ''
+  : apiBaseRaw.endsWith('/api/v1')
+    ? apiBaseRaw
+    : apiBaseRaw.endsWith('/api')
+      ? `${apiBaseRaw}/v1`
+      : `${apiBaseRaw}/api/v1`;
+
+const rawAiUrl = trim(env.VITE_AI_API_URL);
+export const AI_API_CONFIGURED = Boolean(rawAiUrl) || !IS_PROD;
+export const AI_API_BASE_URL = rawAiUrl || (IS_PROD ? '' : 'http://localhost:8000');
+
+if (IS_PROD && !rawApiUrl) {
+  console.error(
+    '[KaizenQ] VITE_API_URL is not set in this production build. ' +
+      'Backend API features (enrollments, payments, certificates) are disabled until it is configured in Vercel.'
+  );
+}
+if (IS_PROD && !rawAiUrl) {
+  console.error(
+    '[KaizenQ] VITE_AI_API_URL is not set in this production build. AI Tutor features are disabled.'
+  );
+}
+
+export function assertApiConfigured(): void {
+  if (!API_CONFIGURED) throw new ApiNotConfiguredError('Backend API (VITE_API_URL)');
+}
+
+export function assertAiConfigured(): void {
+  if (!AI_API_CONFIGURED) throw new ApiNotConfiguredError('AI service (VITE_AI_API_URL)');
+}
+
+/** Throws if a response is not JSON (e.g. the SPA HTML shell from a bad API base). */
+export function ensureJsonResponse(res: Response, service = 'Backend API'): void {
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error(
+      `${service} returned a non-JSON response (${res.status}, ${ct || 'no content-type'}). ` +
+        'The API base URL is probably misconfigured.'
+    );
   }
+}
 
-  return 'http://localhost:5000/api';
-};
-
-const rawBaseUrl = getBaseUrl();
-
-// Strip any trailing slashes
-const cleanUrl = rawBaseUrl.replace(/\/+$/, '');
-
-// Ensure /api/v1 is appended for the Spring Boot REST API
-export const API_BASE_URL = cleanUrl.endsWith('/api/v1') 
-  ? cleanUrl 
-  : (cleanUrl.endsWith('/api') ? `${cleanUrl}/v1` : `${cleanUrl}/api/v1`);
-
-/**
- * Builds a clean, fully-qualified API URL without redundant slashes.
- * @param endpoint - Relative or leading-slash path (e.g. '/courses' or 'courses?status=published')
- */
 export const buildApiUrl = (endpoint: string): string => {
+  assertApiConfigured();
   const cleanEndpoint = endpoint.trim().replace(/^\/+/, '');
   return `${API_BASE_URL}/${cleanEndpoint}`;
 };
 
 export default {
   API_BASE_URL,
+  API_CONFIGURED,
+  AI_API_BASE_URL,
+  AI_API_CONFIGURED,
   buildApiUrl,
+  assertApiConfigured,
+  assertAiConfigured,
+  ensureJsonResponse,
 };

@@ -50,7 +50,7 @@ export const LanguageLogo: React.FC<{ langKey: string; size?: 'sm' | 'md' }> = (
 
   if (meta.icon && !imgErr) {
     return (
-      <img
+      <img loading="lazy" decoding="async"
         src={meta.icon}
         alt={langKey}
         onError={() => setImgErr(true)}
