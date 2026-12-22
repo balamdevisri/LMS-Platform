@@ -9,16 +9,16 @@ const env = import.meta.env as Record<string, string | undefined>;
 const resolvedAuthDomain =
   typeof window !== 'undefined' && window.location.hostname.endsWith('kaizenq.in')
     ? window.location.hostname
-    : 'shaivika-lms-ai.firebaseapp.com';
+    : (env.VITE_FIREBASE_AUTH_DOMAIN || 'kaizenq-9f2a1.firebaseapp.com').trim();
 
 export const firebaseConfig = {
-  apiKey: (env.VITE_FIREBASE_API_KEY || '').trim(),
+  apiKey: (env.VITE_FIREBASE_API_KEY || 'AIzaSyD3pUv3dGpd5-duf8hOrf1CsOw_HzqtuUI').trim(),
   authDomain: resolvedAuthDomain,
-  projectId: (env.VITE_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: (env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-  messagingSenderId: (env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-  appId: (env.VITE_FIREBASE_APP_ID || '').trim(),
-  measurementId: (env.VITE_FIREBASE_MEASUREMENT_ID || '').trim(),
+  projectId: (env.VITE_FIREBASE_PROJECT_ID || 'kaizenq-9f2a1').trim(),
+  storageBucket: (env.VITE_FIREBASE_STORAGE_BUCKET || 'kaizenq-9f2a1.firebasestorage.app').trim(),
+  messagingSenderId: (env.VITE_FIREBASE_MESSAGING_SENDER_ID || '507144051978').trim(),
+  appId: (env.VITE_FIREBASE_APP_ID || '1:507144051978:web:e79ce39928b2abdcfbeef3').trim(),
+  measurementId: (env.VITE_FIREBASE_MEASUREMENT_ID || 'G-B0VZD50CGT').trim(),
 };
 
 export const isFirebaseConfigured = Boolean(
