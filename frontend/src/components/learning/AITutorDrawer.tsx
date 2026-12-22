@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { AI_API_BASE_URL, AI_API_CONFIGURED } from '@/config/api';
-import { firebaseAuth } from '@/lib/firebase';
+import { askAiTutor, warmUpAiTutor } from '@/services/aiTutorService';
 import {
   Bot,
   X,
@@ -149,11 +148,17 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   const [mode, setMode] = useState<TutorMode>('tutor');
   const [languageStyle, setLanguageStyle] = useState<LanguageStyle>('english');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isWaking, setIsWaking] = useState(false);
+  const [lastFailed, setLastFailed] = useState<{prompt:string; mode:TutorMode}|null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMessages([buildWelcomeMessage(lessonTitle)]);
   }, [lessonTitle]);
+
+  useEffect(() => {
+    if (isOpen) warmUpAiTutor();
+  }, [isOpen]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -184,57 +189,36 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     setInput('');
     setIsTyping(true);
 
-    // Audit fix (H2/H4): call the real AI service with the student's Firebase
-    // ID token (so the backend can enforce per-user auth/quotas), and surface
-    // configuration / rate-limit / network errors explicitly instead of
-    // silently presenting a local heuristic as a Gemini answer.
-    let aiText = '';
-    let provider = 'error';
-
-    if (!AI_API_CONFIGURED) {
-      aiText =
-        '⚠️ The AI Tutor service is not configured for this deployment yet ' +
-        '(VITE_AI_API_URL). Please contact support — your lesson content and practice labs still work.';
-    } else {
-      try {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        try {
-          const token = await firebaseAuth?.currentUser?.getIdToken();
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-        } catch {}
-        const res = await fetch(`${AI_API_BASE_URL}/ai/tutor`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            question: cleanPrompt,
-            course_slug: courseTitle,
-            lesson_title: lessonTitle,
-            lesson_content: (lessonContent || '').slice(0, 6000),
-            mode: activeMode,
-            language_style: languageStyle,
-            history: historySnapshot,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 429) {
-          aiText =
-            '⏳ AI Tutor rate limit reached. Please wait a minute and try again.';
-          provider = 'rate-limited';
-        } else if (!res.ok) {
-          aiText = `⚠️ AI Tutor could not answer right now (${res.status}). Please try again in a moment.`;
-        } else if (data?.answer) {
-          aiText = String(data.answer);
-          provider = String(data.provider || 'gemini');
-        } else {
-          aiText = '⚠️ AI Tutor returned an empty answer. Please rephrase your question and try again.';
-        }
-      } catch {
+    try {
+      const { answer, provider: prov } = await askAiTutor(
+        {
+          question: cleanPrompt,
+          course_slug: courseTitle,
+          lesson_title: lessonTitle,
+          lesson_content: (lessonContent || '').slice(0, 6000),
+          mode: activeMode,
+          language_style: languageStyle,
+          history: historySnapshot,
+        },
+        () => setIsWaking(true)
+      );
+      aiText = answer;
+      provider = prov;
+      setLastFailed(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setLastFailed({ prompt: cleanPrompt, mode: activeMode });
+      if (msg === 'rate-limit') {
+        aiText = '⏳ AI Tutor rate limit reached. Please wait a minute and tap Retry.';
+        provider = 'rate-limited';
+      } else {
         aiText =
-          '⚠️ Could not reach the AI Tutor service. Showing an offline study tip instead ' +
-          '(not AI-generated):\n\n' +
+          '⚠️ Could not reach the AI Tutor (it may be waking up). Tap Retry below.\n\nOffline study tip (not AI-generated):\n\n' +
           generateAIResponse(cleanPrompt, courseTitle, lessonTitle, lessonContent);
         provider = 'offline-fallback';
       }
+    } finally {
+      setIsWaking(false);
     }
 
     const aiReply: Message = {
@@ -451,11 +435,16 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               {isTyping && (
                 <div className="flex items-center gap-2 text-xs text-cyan-400 font-mono p-2">
                   <Bot className="w-4 h-4 animate-bounce" />
-                  <span>KaizenQ AI Tutor is thinking...</span>
+                  <span>{isWaking ? 'AI Tutor is waking up (first reply can take ~30s)...' : 'KaizenQ AI Tutor is thinking...'}</span>
                 </div>
               )}
             </div>
 
+            {lastFailed && !isTyping && (
+              <div className="px-3 pt-2 bg-slate-900/90 shrink-0">
+                <button type="button" onClick={() => void sendPrompt(lastFailed.prompt, lastFailed.mode)} className="px-3 py-1.5 rounded-full bg-cyan-500 text-slate-950 text-[11px] font-bold cursor-pointer">↻ Retry AI Tutor</button>
+              </div>
+            )}
             {/* Quick Action Chips */}
             <div className="px-3 pt-2 pb-1 bg-slate-900/90 border-t border-slate-800/80 flex items-center gap-1.5 overflow-x-auto shrink-0">
               {QUICK_PROMPTS.map((q) => (

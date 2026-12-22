@@ -43,8 +43,11 @@ export const API_BASE_URL = !apiBaseRaw
       : `${apiBaseRaw}/api/v1`;
 
 const rawAiUrl = trim(env.VITE_AI_API_URL);
-export const AI_API_CONFIGURED = Boolean(rawAiUrl) || !IS_PROD;
-export const AI_API_BASE_URL = rawAiUrl || (IS_PROD ? '' : 'http://localhost:8000');
+// Public production AI service (not a secret): default so AI Tutor works
+// even when VITE_AI_API_URL was not set in Vercel. Env still overrides.
+export const DEFAULT_AI_API_URL = 'https://lms-platform-qhkw.onrender.com';
+export const AI_API_CONFIGURED = true;
+export const AI_API_BASE_URL = rawAiUrl || (IS_PROD ? DEFAULT_AI_API_URL : 'http://localhost:8000');
 
 if (IS_PROD && !rawApiUrl) {
   console.error(
@@ -52,11 +55,7 @@ if (IS_PROD && !rawApiUrl) {
       'Backend API features (enrollments, payments, certificates) are disabled until it is configured in Vercel.'
   );
 }
-if (IS_PROD && !rawAiUrl) {
-  console.error(
-    '[KaizenQ] VITE_AI_API_URL is not set in this production build. AI Tutor features are disabled.'
-  );
-}
+
 
 export function assertApiConfigured(): void {
   if (!API_CONFIGURED) throw new ApiNotConfiguredError('Backend API (VITE_API_URL)');
