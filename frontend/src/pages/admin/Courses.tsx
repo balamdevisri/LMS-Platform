@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, FileText, IndianRupee, Layers, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCourses, type CourseItem } from '@/contexts/CourseContext';
@@ -180,6 +180,15 @@ export const Courses: React.FC = () => {
     [roleScopedRows]
   );
 
+
+  const catalogStats = useMemo(() => ({
+    total: roleScopedRows.length,
+    published: roleScopedRows.filter((r) => r.status === 'Published').length,
+    drafts: roleScopedRows.filter((r) => r.status === 'Draft').length,
+    lessons: roleScopedRows.reduce((sum, r) => sum + (r.lessonsCount || 0), 0),
+    value: roleScopedRows.reduce((sum, r) => sum + (r.price || 0), 0),
+  }), [roleScopedRows]);
+
   const filteredAndSorted = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     const filtered = roleScopedRows.filter((row) => {
@@ -341,6 +350,29 @@ export const Courses: React.FC = () => {
           </button>
         </div>
       </header>
+
+
+      {/* Professional catalog stats */}
+      <section aria-label="Catalog statistics" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+        {[
+          { label: 'Total Courses', value: catalogStats.total, icon: BookOpen, tone: 'text-sky-600 bg-sky-500/10' },
+          { label: 'Published', value: catalogStats.published, icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-500/10' },
+          { label: 'Drafts', value: catalogStats.drafts, icon: FileText, tone: 'text-amber-600 bg-amber-500/10' },
+          { label: 'Total Lessons', value: catalogStats.lessons, icon: Layers, tone: 'text-violet-600 bg-violet-500/10' },
+          { label: 'Catalog Value', value: `₹${catalogStats.value.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'text-pink-600 bg-pink-500/10' },
+        ].map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <div key={stat.label} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center gap-3 shadow-xs">
+              <span className={`h-10 w-10 shrink-0 rounded-xl inline-flex items-center justify-center ${stat.tone}`}><Icon className="w-5 h-5" /></span>
+              <span className="min-w-0">
+                <span className="block text-lg font-extrabold leading-tight text-slate-900 dark:text-white">{stat.value}</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{stat.label}</span>
+              </span>
+            </div>
+          );
+        })}
+      </section>
 
       {/* Search Box + Status Tabs + Compact Filter/Sort Popover */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">

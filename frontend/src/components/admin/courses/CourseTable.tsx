@@ -142,6 +142,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
             <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <th className="py-3 pr-4">Name</th>
               <th className="py-3 px-4">Lessons</th>
+              <th className="py-3 px-4">Price</th>
               <th className="py-3 px-4">Status</th>
               <th className="py-3 px-4">Last Updated</th>
               <th className="py-3 pl-4 text-right">Actions</th>
@@ -158,21 +159,35 @@ export const CourseTable: React.FC<CourseTableProps> = ({
                   className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <td className="py-3.5 px-5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {course.thumbnail ? (
+                        <img src={course.thumbnail} alt="" loading="lazy" className="h-11 w-16 shrink-0 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
+                      ) : (
+                        <span className="h-11 w-16 shrink-0 rounded-lg bg-gradient-to-br from-sky-500 to-violet-600" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0">
                     <div className="font-bold text-slate-900 dark:text-white line-clamp-1">
                       {course.title}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
-                      <span>{course.category || 'General'}</span>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">{course.category || 'General'}</span>
+                      {course.level && <span className="px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 font-semibold">{course.level}</span>}
                       {course.source === 'text' && (
                         <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-[#0284c7] text-[10px] font-bold">
                           .txt
                         </span>
                       )}
                     </div>
+                      </div>
+                    </div>
                   </td>
 
                   <td className="py-3.5 px-4 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {course.lessonsCount > 0 ? `${course.lessonsCount} lessons` : '—'}
+                  </td>
+
+                  <td className="py-3.5 px-4 text-sm font-extrabold text-slate-900 dark:text-white">
+                    {course.price > 0 ? `₹${course.price.toLocaleString('en-IN')}` : 'Free'}
                   </td>
 
                   <td className="py-3.5 px-4">
@@ -237,14 +252,15 @@ export const CourseTable: React.FC<CourseTableProps> = ({
               key={rowKey}
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs"
             >
+              {course.thumbnail && <img src={course.thumbnail} alt="" loading="lazy" className="h-32 w-full rounded-xl object-cover" />}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">
                     {course.title}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {course.category || 'General'}
-                    {course.source === 'text' ? ' · .txt' : ''}
+                    {course.category || 'General'}{course.level ? ` · ${course.level}` : ''}
+                    {course.source === 'text' ? ' · .txt' : ''} · {course.price > 0 ? `₹${course.price.toLocaleString('en-IN')}` : 'Free'}
                   </p>
                 </div>
 
