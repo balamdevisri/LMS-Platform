@@ -1399,6 +1399,20 @@ class CourseService {
             .map((d) => this.normalizeCourseToICourse({ id: d.id, ...d.data() }))
             .filter((c) => !isRemovedMockCourse(c) && c.isDeleted !== true);
 
+          // Merge bundled/Storage catalog so courses always show even when
+          // Firestore has not been synced yet (empty collection returned 0).
+          try {
+            const catalog = await fetchJsonCourseIndex();
+            const seen = new Set(list.map((c: any) => String(c.slug || c.id).toLowerCase()));
+            for (const entry of catalog) {
+              const key = String((entry as any).slug || entry.id).toLowerCase();
+              if (!seen.has(key)) {
+                const normalized = this.normalizeCourseToICourse(entry);
+                if (!isRemovedMockCourse(normalized)) list.push(normalized);
+              }
+            }
+          } catch {}
+
           if (options.search) {
             const q = options.search.trim().toLowerCase();
             list = list.filter(
