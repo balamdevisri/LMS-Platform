@@ -344,7 +344,7 @@ export const SiteFooter: React.FC = () => {
         </svg>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[-0.16em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent blur-[14px] transition-[filter] duration-700 group-hover:blur-[9px]"
+          className="pointer-events-none absolute bottom-[-0.05em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent blur-[14px] transition-[filter] duration-700 group-hover:blur-[9px]"
           style={{
             backgroundImage:
               'linear-gradient(180deg, rgba(103,232,249,0.95), rgba(59,130,246,0.75) 45%, rgba(168,85,247,0.45) 80%, rgba(236,72,153,0.12))',
@@ -356,7 +356,7 @@ export const SiteFooter: React.FC = () => {
         </span>
         <span
           aria-hidden="true"
-          className="kq-footer-wordmark pointer-events-none absolute bottom-[-0.16em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent"
+          className="kq-footer-wordmark pointer-events-none absolute bottom-[-0.05em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent"
           style={{
             backgroundImage:
               'linear-gradient(100deg, #a5f3fc 0%, #22d3ee 18%, #3b82f6 42%, #8b5cf6 68%, #e879f9 88%, #a5f3fc 100%)',
@@ -371,7 +371,7 @@ export const SiteFooter: React.FC = () => {
             Q
             <span
               aria-hidden="true"
-              className="absolute bottom-[0.08em] right-[0.02em] h-[0.09em] w-[0.42em] rotate-[38deg] rounded-full bg-gradient-to-r from-fuchsia-400 to-cyan-300 shadow-[0_0_18px_rgba(232,121,249,0.9)]"
+              className="absolute bottom-[0.16em] right-[-0.04em] h-[0.13em] w-[0.55em] rotate-[42deg] rounded-full bg-gradient-to-r from-fuchsia-300 via-fuchsia-400 to-cyan-300 shadow-[0_0_26px_rgba(232,121,249,1)]"
             />
           </span>
         </span>
