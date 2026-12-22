@@ -24,8 +24,7 @@ import {
   Globe,
   Tag,
   Briefcase,
-  Receipt,
-} from 'lucide-react';
+  Receipt, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SEOHead } from '@/components/seo/SEOHead';
@@ -188,6 +187,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Course Content', href: '/admin/course-content', icon: FileText },
         { name: 'Internships', href: '/admin/careers', icon: Briefcase },
         { name: 'Students', href: '/admin/students', icon: UserCheck },
+        { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
         { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
       ],
@@ -203,6 +203,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Courses', href: '/admin/courses', icon: BookOpen },
         { name: 'Course Content', href: '/admin/course-content', icon: FileText },
         { name: 'Students', href: '/admin/students', icon: UserCheck },
+        { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
         { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
       ],

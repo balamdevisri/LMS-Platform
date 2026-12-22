@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { LessonContentPanel } from './LessonContentPanel';
+import { AssessmentQuiz } from './AssessmentQuiz';
 
 export interface CanonicalLessonInput {
   id?: string | number;
@@ -123,6 +124,9 @@ export const StudentLessonRenderer: React.FC<StudentLessonRendererProps> = ({
         practiceQuestions={lesson.practiceQuestions}
         resourceLinks={rawResources}
       />
+      {Array.isArray(safeLesson.quizQuestions) && safeLesson.quizQuestions.length > 0 && (
+        <AssessmentQuiz questions={safeLesson.quizQuestions} moduleTitle={safeLesson.moduleTitle || safeLesson.title} courseSlug={(safeLesson as any).courseSlug || (safeLesson as any).courseId} courseTitle={(safeLesson as any).courseTitle} />
+      )}
     </div>
   );
 };

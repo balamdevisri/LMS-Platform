@@ -84,6 +84,7 @@ const PublicTalentShowcase = lazyLoad(() => import('@/pages/portfolio/PublicTale
 const PricingPage = lazyLoad(() => import('@/pages/pricing/PricingPage'), 'PricingPage');
 const AdminCoupons = lazyLoad(() => import('@/pages/admin/AdminCoupons'), 'AdminCoupons');
 const AdminTransactions = lazyLoad(() => import('@/pages/admin/AdminTransactions'), 'AdminTransactions');
+const AdminAssessments = lazyLoad(() => import('@/pages/admin/AdminAssessments'), 'AdminAssessments');
 const CareersPage = lazyLoad(() => import('@/pages/careers/CareersPage'), 'CareersPage');
 const AdminInternships = lazyLoad(() => import('@/pages/admin/AdminInternships'), 'AdminInternships');
 const AdminInternshipStudio = lazyLoad(() => import('@/pages/admin/AdminInternshipStudio'), 'AdminInternshipStudio');
@@ -247,6 +248,7 @@ const router = createBrowserRouter([
       { path: 'internship', element: <Navigate to="/admin/careers" replace /> },
       { path: 'coupons', element: <AdminCoupons /> },
       { path: 'transactions', element: <AdminTransactions /> },
+      { path: 'assessments', element: <AdminAssessments /> },
       { path: 'coupon', element: <Navigate to="/admin/coupons" replace /> },
       { path: 'courses', element: <Courses /> },
       { path: 'text-courses', element: <AdminTextCourses /> },

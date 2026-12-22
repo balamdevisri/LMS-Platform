@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useParams, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { useCourses } from '@/contexts/CourseContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { recordCourseFollow } from '@/services/quizTrackingService';
 import { courseService } from '@/services/courseService';
 import { enrollmentService } from '@/services/enrollmentService';
 import { toast } from 'sonner';
@@ -269,6 +270,7 @@ export const CourseView: React.FC = () => {
   const studentName = (userProfile?.name && userProfile.name !== 'Student User' ? userProfile.name : '') || userProfile?.fullName || user?.displayName || userProfile?.githubUsername || (user?.email ? user.email.split('@')[0] : 'Learner');
   const idOrSlug = (courseId || slug || '').trim();
   const { courses, getCourseById, getCourseModules, refreshCourses } = useCourses();
+  useEffect(() => { if (user?.uid && idOrSlug) void recordCourseFollow(user.uid, (user as any).email || userProfile?.email, userProfile?.name || userProfile?.fullName, idOrSlug); }, [user?.uid, idOrSlug]);
   const dynamicCourse = getCourseById(idOrSlug);
   const [directCourse, setDirectCourse] = useState<any | null>(null);
 

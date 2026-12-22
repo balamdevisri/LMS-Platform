@@ -192,6 +192,18 @@ service cloud.firestore {
     }
 
     // Default deny
+    match /quizAttempts/{attemptId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /courseFollowers/{followerId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
+      allow create, update: if isSignedIn() && request.resource.data.user_id == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
