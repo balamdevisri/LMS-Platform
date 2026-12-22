@@ -168,6 +168,14 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
 
   useEffect(() => { preloadAuth(); }, [preloadAuth]);
 
+  // Once authenticated (popup, redirect return, or existing session),
+  // leave the auth page immediately — never sit on the login screen.
+  useEffect(() => {
+    if (!loading && userProfile) {
+      navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
+    }
+  }, [loading, userProfile, navigate]);
+
   const handleGithubClick = async (mode: 'signin' | 'signup') => {
     setIsSubmitting(true);
     try {

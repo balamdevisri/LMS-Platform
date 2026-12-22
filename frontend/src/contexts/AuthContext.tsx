@@ -249,6 +249,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const cachedToken = localStorage.getItem('shaivika_auth_token') || `fb_session_${fbUser.uid}`;
     persistSession(immediateProfile, authUser, cachedToken);
+    setLoading(false);
 
     // Sync token & Firestore profile in the background so authentication never blocks UI navigation
     void (async () => {
