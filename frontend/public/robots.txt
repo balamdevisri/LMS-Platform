@@ -3,7 +3,6 @@ Allow: /
 Disallow: /admin/
 Disallow: /dashboard/
 Disallow: /auth/
-Disallow: /verify-certificate/
 Disallow: /live-classroom/
 Disallow: /student/
 

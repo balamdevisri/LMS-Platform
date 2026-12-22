@@ -663,7 +663,7 @@ export const DiscussionCenter: React.FC<DiscussionCenterProps> = ({
                     <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[10px] text-slate-500 font-semibold">
                       <div className="flex items-center gap-1.5">
                         {q.authorAvatar ? (
-                          <img src={q.authorAvatar} alt={q.authorName} className="w-4 h-4 rounded-full object-cover shrink-0" />
+                          <img loading="lazy" decoding="async" src={q.authorAvatar} alt={q.authorName} className="w-4 h-4 rounded-full object-cover shrink-0" />
                         ) : (
                           <div className="w-4 h-4 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
                             <User className="w-2.5 h-2.5 text-slate-500" />
@@ -912,7 +912,7 @@ export const DiscussionCenter: React.FC<DiscussionCenterProps> = ({
                 <div className="flex items-center justify-between border-b border-slate-100/50 pb-3">
                   <div className="flex items-center gap-3">
                     {selectedQuestion.authorAvatar ? (
-                      <img src={selectedQuestion.authorAvatar} alt={selectedQuestion.authorName} className="w-9 h-9 rounded-full object-cover border border-slate-100" />
+                      <img loading="lazy" decoding="async" src={selectedQuestion.authorAvatar} alt={selectedQuestion.authorName} className="w-9 h-9 rounded-full object-cover border border-slate-100" />
                     ) : (
                       <div className="w-9 h-9 rounded-full bg-slate-150 flex items-center justify-center border border-slate-200">
                         <User className="w-5 h-5 text-slate-400" />
@@ -1005,7 +1005,7 @@ export const DiscussionCenter: React.FC<DiscussionCenterProps> = ({
                       </div>
 
                       <div className="flex items-start gap-2.5 text-[11px] text-slate-500 font-semibold">
-                        <img src={best.authorAvatar} alt={best.authorName} className="w-4 h-4 rounded-full object-cover shrink-0" />
+                        <img loading="lazy" decoding="async" src={best.authorAvatar} alt={best.authorName} className="w-4 h-4 rounded-full object-cover shrink-0" />
                         <span>By {best.authorName} • Staff Recommended</span>
                       </div>
 
@@ -1047,7 +1047,7 @@ export const DiscussionCenter: React.FC<DiscussionCenterProps> = ({
                               {/* Author and Date info */}
                               <div className="flex items-center gap-2.5">
                                 {reply.authorAvatar ? (
-                                  <img src={reply.authorAvatar} alt={reply.authorName} className="w-7 h-7 rounded-full object-cover border border-slate-100" />
+                                  <img loading="lazy" decoding="async" src={reply.authorAvatar} alt={reply.authorName} className="w-7 h-7 rounded-full object-cover border border-slate-100" />
                                 ) : (
                                   <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center shrink-0 border border-slate-200">
                                     <User className="w-4 h-4 text-slate-400" />

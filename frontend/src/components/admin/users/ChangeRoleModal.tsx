@@ -42,7 +42,7 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({ user, onClose,
         <div className="space-y-4 text-xs font-medium">
           <div className="p-3 bg-sky-50 dark:bg-slate-950 rounded-2xl border border-sky-100 dark:border-slate-800 flex items-center gap-3">
             {user.photoURL ? (
-              <img src={user.photoURL} alt={user.fullName} className="w-10 h-10 rounded-full object-cover border-2 border-sky-400" />
+              <img loading="lazy" decoding="async" src={user.photoURL} alt={user.fullName} className="w-10 h-10 rounded-full object-cover border-2 border-sky-400" />
             ) : (
               <div className="w-10 h-10 rounded-full bg-linear-to-tr from-sky-600 to-indigo-600 text-white font-extrabold flex items-center justify-center border border-sky-300">
                 {user.fullName.charAt(0)}

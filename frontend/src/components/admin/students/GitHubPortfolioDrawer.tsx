@@ -81,7 +81,7 @@ export const GitHubPortfolioDrawer: React.FC<Props> = ({ student, onClose }) => 
             <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
-              <img
+              <img loading="lazy" decoding="async"
                 src={gh.avatar || student.profilePhoto || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
                 alt={gh.username}
                 className="w-20 h-20 rounded-2xl object-cover border-2 border-sky-400 shadow-lg shrink-0"

@@ -252,7 +252,7 @@ export const ImageBlockItem: React.FC<BlockRendererProps<ImageBlockData>> = ({ d
               Unable to load preview from URL. Please verify the image link.
             </div>
           ) : (
-            <img
+            <img loading="lazy" decoding="async"
               src={data.url}
               alt={data.alt || 'Preview'}
               onError={() => setImageError(true)}

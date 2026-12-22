@@ -81,7 +81,7 @@ export const LearningTopBar: React.FC<LearningTopBarProps> = ({
         <ThemeToggle />
 
         {userAvatar ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={userAvatar}
             alt={userName}
             className={`w-8 h-8 rounded-full border-2 object-cover

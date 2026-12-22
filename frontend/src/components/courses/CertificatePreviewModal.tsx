@@ -1,19 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Award, Copy, Printer, Share2, X, Check, ExternalLink, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { Certificate } from '../../services/achievementService';
 import { useAuth } from '@/contexts/AuthContext';
-import { API_BASE_URL } from '@/config/api';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 
 interface CertificatePreviewModalProps {
   certificate: Certificate;
   onClose: () => void;
 }
-
-const LOCAL_CERT_REGISTRY_KEY = 'kaizenq_certificates_registry_v1';
 
 export const CertificatePreviewModal: React.FC<CertificatePreviewModalProps> = ({
   certificate,
@@ -75,60 +70,11 @@ export const CertificatePreviewModal: React.FC<CertificatePreviewModalProps> = (
     shareUrl
   )}&certId=${encodeURIComponent(safeVerificationId)}`;
 
-  // Register certificate in local registry + Supabase + Java backend when opened
-  useEffect(() => {
-    const record = {
-      certificateId: safeVerificationId,
-      verificationId: safeVerificationId,
-      studentId: dynamicStudentId,
-      studentName: dynamicStudentName,
-      studentEmail: user?.email || '',
-      courseId: String(certificate.courseId || ''),
-      courseTitle: dynamicCourseTitle,
-      instructorName: certificate.instructorName || 'KaizenQ Academic Board',
-      completionDate: dynamicDate,
-      issueDate: dynamicDate,
-      status: 'VALID',
-    };
-
-    try {
-      const raw = localStorage.getItem(LOCAL_CERT_REGISTRY_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      const arr = Array.isArray(list) ? list : [];
-      if (!arr.some((c: any) => c.verificationId === safeVerificationId)) {
-        arr.unshift(record);
-        localStorage.setItem(LOCAL_CERT_REGISTRY_KEY, JSON.stringify(arr));
-      }
-    } catch {}
-
-    if (db && user?.uid) {
-      void setDoc(
-        doc(db, 'certificates', safeVerificationId),
-        {
-          verificationId: safeVerificationId,
-          verification_id: safeVerificationId,
-          userId: user.uid,
-          user_id: user.uid,
-          courseId: String(certificate.courseId || '') || null,
-          course_id: String(certificate.courseId || '') || null,
-          studentName: dynamicStudentName,
-          student_name: dynamicStudentName,
-          courseTitle: dynamicCourseTitle,
-          course_title: dynamicCourseTitle,
-          instructorName: certificate.instructorName || 'KaizenQ Academic Board',
-          issuedAt: new Date().toISOString(),
-          issued_at: new Date().toISOString(),
-        },
-        { merge: true }
-      ).catch(() => {});
-    }
-
-    fetch(`${API_BASE_URL}/certificates/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(record),
-    }).catch(() => {});
-  }, [safeVerificationId, dynamicStudentId, dynamicStudentName, dynamicCourseTitle, dynamicDate, certificate.courseId, certificate.instructorName, user?.uid, user?.email]);
+  // NOTE (audit C1/H1): opening this preview must NOT register the certificate
+  // anywhere (no localStorage registry, no client-written Firestore doc, no
+  // unauthenticated certificate-register call). Certificates are issued only
+  // by the server/admin after verified completion; verification reads that
+  // authoritative registry.
 
   const handleCopyId = async () => {
     try {

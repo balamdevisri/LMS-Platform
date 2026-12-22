@@ -254,7 +254,7 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
         {/* User Avatar */}
         <div className="flex items-center shrink-0">
           {userAvatar ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={userAvatar}
               alt={userName}
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 object-cover shadow-xs border-primary"

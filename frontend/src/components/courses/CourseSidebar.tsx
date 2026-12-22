@@ -143,7 +143,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
       </div>
 
       <div className="p-4 rounded-2xl bg-sky-50 border border-sky-100 flex items-center gap-3">
-        <img
+        <img loading="lazy" decoding="async"
           src={course.instructor.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
           alt={course.instructor.name}
           className="w-10 h-10 rounded-full object-cover border border-sky-300"

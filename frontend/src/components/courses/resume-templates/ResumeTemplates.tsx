@@ -1061,7 +1061,7 @@ export const CanvaModernPhotoTemplate: React.FC<{ data: ResumeData }> = ({ data 
           {showHeadshot ? (
             <div className="text-center">
               <div className="w-32 h-32 mx-auto rounded-3xl p-1 bg-gradient-to-tr from-indigo-500 via-sky-400 to-indigo-300 shadow-xl overflow-hidden">
-                <img
+                <img loading="lazy" decoding="async"
                   src={data.photoUrl}
                   alt={data.fullName}
                   className="w-full h-full object-cover rounded-[20px]"
@@ -1285,7 +1285,7 @@ export const ExecutiveHeadshotTemplate: React.FC<{ data: ResumeData }> = ({ data
       <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b-2 border-slate-900">
         {showHeadshot ? (
           <div className="w-28 h-28 rounded-2xl p-1 bg-slate-900 shadow-md shrink-0 overflow-hidden">
-            <img
+            <img loading="lazy" decoding="async"
               src={data.photoUrl}
               alt={data.fullName}
               className="w-full h-full object-cover rounded-[12px]"
