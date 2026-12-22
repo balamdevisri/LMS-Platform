@@ -2,6 +2,9 @@ const DEFAULT_ADMIN_EMAILS = [
   'admin@gmail.com',
   'admin@kaizenq.in',
   'kaizenqlms@gmail.com',
+  'kh2kgaming@gmail.com',
+  'bhanuprakashachari5092@gmail.com',
+  'shaivikagroups@gmail.com',
 ];
 
 /**
