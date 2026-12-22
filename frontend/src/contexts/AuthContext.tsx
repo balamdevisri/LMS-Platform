@@ -100,6 +100,7 @@ interface AuthContextType {
   ) => Promise<void>;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile | null>;
   signInWithGithub: (role?: UserRole, localDetails?: { email?: string; name?: string }) => Promise<UserProfile | null>;
+  preloadAuth: () => void;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
@@ -314,7 +315,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           .getRedirectResult(firebaseAuth)
           .then(async (res) => {
             if (!isMounted || !res?.user) return;
-            const info = getAdditionalUserInfo(res);
+            const info = auth.getAdditionalUserInfo(res);
             const ghUsername =
               info?.username ||
               ((res as any)?._tokenResponse?.screenName as string | undefined) ||
@@ -497,6 +498,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     throw new Error('Invalid email or password.');
+  };
+
+  // Warm the Firebase chunks before the user clicks, so the GitHub popup
+  // opens instantly inside the click gesture (no popup-blocker delay).
+  const preloadAuth = () => {
+    if (isFirebaseConfigured) void loadFirebase().catch(() => {});
   };
 
   const signInWithGithub = async (
@@ -690,6 +697,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signup,
         login,
         signInWithGithub,
+        preloadAuth,
         logout,
         resetPassword,
         sendVerificationEmail,
