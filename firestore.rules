@@ -126,7 +126,9 @@ service cloud.firestore {
     // (backend verify + Razorpay webhook), never by the browser.
     match /payments/{paymentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      allow create: if isAdmin();
+      // Client may record its own payment claim (verification: client_unverified)
+      // until backend webhook exists; admin remains source of truth for refunds.
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 

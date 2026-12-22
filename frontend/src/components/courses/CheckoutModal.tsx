@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   X,
@@ -72,6 +72,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const busyRef = useRef(false);
 
   // Reset state when modal opens/closes or courses change
   useEffect(() => {
@@ -160,6 +161,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Handle Free Enrollment Flow (Direct Firestore enrollment, No Razorpay Order)
   const handleFreeEnrollment = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try { await handleFreeEnrollmentInner(); } finally { busyRef.current = false; }
+  };
+  const handleFreeEnrollmentInner = async () => {
     if (!user) {
       toast.warning('Please sign in to confirm your course enrollment.');
       navigate('/auth/login');
@@ -242,13 +248,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    if (!API_CONFIGURED) {
-      // Never take money when no backend can verify/bind/enroll (audit C1/C3).
-      setErrorMessage(
-        'Payments are temporarily unavailable because the payment server is not configured. Please contact support.'
-      );
-      return;
-    }
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try { await handleRazorpayCheckoutInner(); } finally { busyRef.current = false; }
+  };
+  const handleRazorpayCheckoutInner = async () => {
+    if (!user) return;
 
     setIsLoading(true);
     setErrorMessage('');
@@ -265,6 +270,67 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       const studentEmail = user.email || '';
       const studentName = user.displayName || user.email?.split('@')[0] || 'Student';
       const courseIds = courses.map((c) => c.id);
+
+      // Already enrolled? Never charge twice.
+      if (courses.every((c) => courseService.isCourseEnrolled(c.id, studentId))) {
+        toast.info('You are already enrolled in this course.');
+        onClose();
+        if (primaryCourse?.id) navigate(`/courses/${primaryCourse.id}?mode=learn`);
+        return;
+      }
+
+      // No backend deployed: client-side Razorpay checkout (no order_id).
+      // NOTE: signature cannot be verified without a server secret, so the
+      // payment record is marked client_unverified. Amount comes from the
+      // catalog price shown to the student. Add backend verify/webhook later.
+      if (!API_CONFIGURED) {
+        const keyId = ((import.meta as any).env?.VITE_RAZORPAY_KEY_ID || '').trim();
+        if (!keyId || keyId === 'rzp_test_placeholder') {
+          setErrorMessage('Payments setup pending: admin must set VITE_RAZORPAY_KEY_ID in Vercel and redeploy. Course access is not charged yet.');
+          setIsLoading(false);
+          return;
+        }
+        const options: any = {
+          key: keyId,
+          amount: Math.round(effectivePrice * 100),
+          currency: 'INR',
+          name: 'KaizenQ',
+          description: `Enrollment: ${courseTitle}`,
+          prefill: { name: studentName, email: studentEmail },
+          theme: { color: '#0284c7' },
+          notes: { courseIds: courseIds.join(','), studentId },
+          handler: async (resp: any) => {
+            setIsLoading(true);
+            try {
+              for (const c of courses) {
+                await courseService.enrollCourse(c.id, studentId, {
+                  email: studentEmail, name: studentName, courseTitle: c.title,
+                  accessType: 'PAID', paymentId: resp.razorpay_payment_id,
+                });
+              }
+              await paymentService.recordCompletedPayment({
+                user_id: studentId, studentName, studentEmail,
+                courseId: courseIds.join(','), courseTitle,
+                amount: effectivePrice, currency: 'INR', paymentMethod: 'Razorpay',
+                orderId: resp.razorpay_order_id || '', paymentId: resp.razorpay_payment_id,
+                couponCode: appliedCoupon?.code,
+              });
+              setIsSuccess(true);
+              setSuccessMessage(`Enrolled successfully in "${courseTitle}"!`);
+              toast.success(`🎉 Payment done — enrolled in "${courseTitle}"!`);
+              onSuccess?.(courseIds);
+              setTimeout(() => { onClose(); navigate(courses.length === 1 && primaryCourse?.id ? `/courses/${primaryCourse.id}?mode=learn` : '/dashboard?enrolled=true'); }, 1200);
+            } catch (e: any) {
+              setErrorMessage(`Payment done but enrollment failed. Contact support with payment ID ${resp.razorpay_payment_id}; do not pay again.`);
+            } finally { setIsLoading(false); }
+          },
+          modal: { ondismiss: () => setIsLoading(false) },
+        };
+        const rzp = new (window as any).Razorpay(options);
+        rzp.on('payment.failed', (r: any) => { setIsLoading(false); setErrorMessage(r.error?.description || 'Payment was unsuccessful. Please try again.'); });
+        rzp.open();
+        return;
+      }
 
       // 1. Authoritative Server Order Creation (Server computes verified price & coupon)
       const response = await fetch(`${API_BASE_URL}/payments/create-order`, {

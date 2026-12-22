@@ -1,5 +1,5 @@
 import { collection, doc, getDoc, getDocs, limit as fsLimit, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED } from '@/config/api';
 import { db } from '@/lib/firebase';
 
 export interface CouponItem {
@@ -89,6 +89,7 @@ class CouponService {
     userId?: string
   ): Promise<CouponValidationResponse> {
     try {
+      if (!API_CONFIGURED) throw new Error('backend not configured');
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
       };

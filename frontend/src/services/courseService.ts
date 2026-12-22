@@ -2049,7 +2049,7 @@ class CourseService {
   async enrollCourse(
     courseId: string,
     userId = 'default_student',
-    userMeta?: { email?: string; name?: string; courseTitle?: string }
+    userMeta?: { email?: string; name?: string; courseTitle?: string; accessType?: 'PAID' | 'FREE'; paymentId?: string }
   ): Promise<{ success: boolean; message: string; isEnrolled: boolean }> {
     const all = this.getStoredEnrollments();
     const userRecords = all[userId] || [];
@@ -2092,6 +2092,8 @@ class CourseService {
             course_slug: target?.slug || courseId,
             course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
             status: 'active',
+            access_type: userMeta?.accessType || 'FREE',
+            payment_id: userMeta?.paymentId || null,
             progress: 10,
             enrolled_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),

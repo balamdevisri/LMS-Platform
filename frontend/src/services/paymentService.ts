@@ -1,4 +1,4 @@
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDocs, orderBy, query, setDoc } from 'firebase/firestore';
 import { API_BASE_URL, API_CONFIGURED, AI_API_BASE_URL, AI_API_CONFIGURED, ensureJsonResponse } from '@/config/api';
 import { db, firebaseAuth, isFirebaseConfigured } from '@/lib/firebase';
 
@@ -269,6 +269,15 @@ export class PaymentService {
 
     const existing = readLocalTransactions().filter((t) => t.id !== record.id);
     writeLocalTransactions([record, ...existing]);
+
+    // Best-effort Firestore record so admin can see the payment. This is a
+    // client claim, NOT server verification: verification field says so.
+    // Requires payments rule: create own uid. Denial is non-fatal.
+    try {
+      if (db && uid !== 'anonymous') {
+        await setDoc(doc(db, 'payments', txId), { ...record, verification: 'client_unverified' }, { merge: true });
+      }
+    } catch (e) { console.warn('[PaymentService] Firestore payment record denied/unavailable:', e); }
 
     return record;
   }
