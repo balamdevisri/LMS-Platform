@@ -42,6 +42,9 @@ export const getFriendlyAuthErrorMessage = (error: any): string => {
   if (code.includes('account-exists-with-different-credential')) {
     return 'An account already exists with the same email under a different sign-in method.';
   }
+  if (code.includes('unauthorized-domain')) {
+    return 'This domain is not yet authorized in Firebase Authentication settings.';
+  }
   if (code.includes('popup-closed-by-user')) {
     return 'Sign-in popup was closed before completing authentication.';
   }

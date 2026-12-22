@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
@@ -288,18 +289,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         getRedirectResult(firebaseAuth)
           .then(async (res) => {
             if (!isMounted || !res?.user) return;
-            const screenName = (res as any)?._tokenResponse?.screenName as string | undefined;
-            await resolveFirebaseUser(res.user, 'student', screenName || res.user.displayName || undefined);
+            const info = getAdditionalUserInfo(res);
+            const ghUsername =
+              info?.username ||
+              ((res as any)?._tokenResponse?.screenName as string | undefined) ||
+              undefined;
+            if (ghUsername) {
+              try {
+                localStorage.setItem(`kaizenq_gh_username_${res.user.uid}`, ghUsername);
+              } catch {}
+            }
+            const ghProfile = (info?.profile || {}) as Record<string, any>;
+            const refCode = (() => {
+              try { return localStorage.getItem('kq_referral_code') || undefined; } catch { return undefined; }
+            })();
+            await resolveFirebaseUser(res.user, 'student', ghUsername, {
+              ...(ghProfile.bio ? { bio: String(ghProfile.bio) } : {}),
+              ...(refCode ? { referredBy: refCode } : {}),
+            } as any);
+            if (refCode) {
+              try { localStorage.removeItem('kq_referral_code'); } catch {}
+            }
           })
-          .catch(() => {});
+          .catch((err: any) => {
+            if (!isMounted) return;
+            const code = String(err?.code || '').toLowerCase();
+            if (code && !code.includes('popup-closed-by-user')) {
+              console.warn('[AuthContext] GitHub redirect notice:', err);
+            }
+          });
 
         const unsubFb = onAuthStateChanged(firebaseAuth, async (fbUser) => {
           if (!isMounted || !fbUser) return;
-          const githubUsername =
-            fbUser.providerData?.find((p) => p.providerId === 'github.com')?.displayName ||
-            fbUser.displayName ||
-            undefined;
-          await resolveFirebaseUser(fbUser, 'student', githubUsername);
+          let cachedGhUsername: string | undefined;
+          try {
+            cachedGhUsername = localStorage.getItem(`kaizenq_gh_username_${fbUser.uid}`) || undefined;
+          } catch {}
+          await resolveFirebaseUser(fbUser, 'student', cachedGhUsername);
         });
         cleanups.push(unsubFb);
       }
@@ -430,8 +456,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     try {
       const result = await signInWithPopup(firebaseAuth, githubAuthProvider);
-      const screenName = (result as any)?._tokenResponse?.screenName as string | undefined;
-      return resolveFirebaseUser(result.user, role, screenName || result.user.displayName || undefined);
+      const info = getAdditionalUserInfo(result);
+      const ghUsername =
+        info?.username ||
+        ((result as any)?._tokenResponse?.screenName as string | undefined) ||
+        undefined;
+      if (ghUsername) {
+        try {
+          localStorage.setItem(`kaizenq_gh_username_${result.user.uid}`, ghUsername);
+        } catch {}
+      }
+      const ghProfile = (info?.profile || {}) as Record<string, any>;
+      const refCode = (() => {
+        try { return localStorage.getItem('kq_referral_code') || undefined; } catch { return undefined; }
+      })();
+      const profile = await resolveFirebaseUser(result.user, role, ghUsername, {
+        ...(ghProfile.bio ? { bio: String(ghProfile.bio) } : {}),
+        ...(refCode ? { referredBy: refCode } : {}),
+      } as any);
+      if (refCode) {
+        try { localStorage.removeItem('kq_referral_code'); } catch {}
+      }
+      return profile;
     } catch (err: any) {
       const code = String(err?.code || '').toLowerCase();
       if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {

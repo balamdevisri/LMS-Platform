@@ -50,4 +50,6 @@ if (firebaseApp && typeof window !== 'undefined' && firebaseConfig.measurementId
 }
 
 export const githubAuthProvider = new GithubAuthProvider();
+githubAuthProvider.addScope('read:user');
 githubAuthProvider.addScope('user:email');
+githubAuthProvider.setCustomParameters({ allow_signup: 'true' });

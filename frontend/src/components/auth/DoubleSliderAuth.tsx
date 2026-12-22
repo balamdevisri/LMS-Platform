@@ -45,6 +45,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
   const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGithubLoading, setIsGithubLoading] = useState(false);
 
   const { login, signup, signInWithGithub, user, userProfile, loading } = useAuth();
   const navigate = useNavigate();
@@ -167,9 +168,16 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
   };
 
   const handleGithubClick = async (mode: 'signin' | 'signup') => {
-    setIsSubmitting(true);
+    setIsGithubLoading(true);
     try {
-      await signInWithGithub(mode === 'signup' ? role : undefined);
+      const refFromUrl = new URLSearchParams(location.search).get('ref')?.trim().toUpperCase();
+      if (refFromUrl) {
+        try { localStorage.setItem('kq_referral_code', refFromUrl); } catch {}
+      }
+      const profile = await signInWithGithub(mode === 'signup' ? role : undefined);
+      if (profile) {
+        toast.success(`Welcome${profile.name ? `, ${profile.name}` : ''}! Signed in with GitHub.`);
+      }
     } catch (err: any) {
       const code = String(err?.code || '').toLowerCase();
       const msg = String(err?.message || '').toLowerCase();
@@ -182,12 +190,12 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
         return;
       }
       if (code.includes('popup-blocked') || msg.includes('popup-blocked')) {
-        toast.error('Please allow popups for this site to sign in with GitHub.');
+        toast.info('Redirecting to GitHub sign-in...');
         return;
       }
       toast.error(err?.code ? getFriendlyAuthErrorMessage(err) : (err?.message || 'Failed to continue with GitHub.'));
     } finally {
-      setIsSubmitting(false);
+      setIsGithubLoading(false);
     }
   };
 
@@ -195,17 +203,21 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     <button
       type="button"
       onClick={() => handleGithubClick(mode)}
-      disabled={isSubmitting}
+      disabled={isSubmitting || isGithubLoading}
       className="w-full h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
     >
-      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-        />
-      </svg>
-      <span>Continue with GitHub</span>
+      {isGithubLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+          />
+        </svg>
+      )}
+      <span>{isGithubLoading ? 'Connecting to GitHub...' : 'Continue with GitHub'}</span>
     </button>
   );
 
