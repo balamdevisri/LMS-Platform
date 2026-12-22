@@ -11,6 +11,7 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
   const pendingExitCallbackRef = useRef<(() => void) | null>(null);
   const isExecutingRef = useRef(false);
   const allowNavigationRef = useRef(false);
+  const dummyPushedRef = useRef(false);
 
   // Request exit with optional custom destination callback
   const requestExit = useCallback((customCallback?: () => void) => {
@@ -52,7 +53,12 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
   const cancelExit = useCallback(() => {
     pendingExitCallbackRef.current = null;
     setIsExitDialogOpen(false);
-  }, []);
+    // Back press consumed the dummy entry; restore it so the next
+    // back press is intercepted again.
+    if (enabled) {
+      window.history.pushState({ kq_learning_session_active: true }, '');
+    }
+  }, [enabled]);
 
   // ── Browser Refresh / Tab Close (Native beforeunload) ─────────────────
   useEffect(() => {
@@ -74,15 +80,20 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
 
     // Push a dummy history state so we can intercept popstate
     const stateKey = 'kq_learning_session_active';
-    window.history.pushState({ [stateKey]: true }, '');
+    if (!dummyPushedRef.current) {
+      dummyPushedRef.current = true;
+      window.history.pushState({ [stateKey]: true }, '');
+    }
 
     const handlePopState = (e: PopStateEvent) => {
       if (allowNavigationRef.current) {
         return;
       }
 
-      // Re-push history state to keep user on learning page while dialog is shown
-      window.history.pushState({ [stateKey]: true }, '');
+      // Do NOT re-push here: the dummy entry was just consumed, so we are
+      // back on the real learning-page entry. Confirming exit calls
+      // history.back() once more to reach the previous page. Re-pushing
+      // trapped the user on the learning page (back appeared broken).
       requestExit(() => {
         allowNavigationRef.current = true;
         window.history.back();
