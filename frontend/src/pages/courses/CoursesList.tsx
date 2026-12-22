@@ -93,6 +93,24 @@ export const CoursesList: React.FC = () => {
 
   const publishedCourses: ICourse[] = useMemo(() => {
     return contextCourses
+      .filter((c: any) => {
+        // Hide courses with no lessons/modules from students.
+        const modules = Array.isArray(c?.modules) ? c.modules : [];
+        const lessonCount = modules.reduce(
+          (sum: number, m: any) =>
+            sum +
+            (Array.isArray(m?.lessons) ? m.lessons.length : 0) +
+            (Array.isArray(m?.topics)
+              ? m.topics.reduce(
+                  (s: number, t: any) =>
+                    s + (Array.isArray(t?.learningUnits) ? t.learningUnits.length : Array.isArray(t?.lessons) ? t.lessons.length : 0),
+                  0
+                )
+              : 0),
+          0
+        );
+        return lessonCount > 0 || (c?.modulesCount ?? 0) > 0 || (Array.isArray(c?.syllabus) && c.syllabus.length > 0);
+      })
       .map((c) => courseService.normalizeCourseToICourse(c))
       .filter((c) => (c.status || '').toLowerCase() === 'published');
   }, [contextCourses]);
