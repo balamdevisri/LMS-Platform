@@ -546,41 +546,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     }
 
+    // Redirect flow (not popup): popup postMessage return hangs in several
+    // browsers with third-party cookie restrictions, leaving users stuck
+    // after selecting their GitHub account. Redirect returns to
+    // /auth/login where getRedirectResult + auto-redirect finish login.
     try {
-      const result = await auth.signInWithPopup(firebaseAuth, githubAuthProvider);
-      const info = auth.getAdditionalUserInfo(result);
-      const ghUsername =
-        info?.username ||
-        ((result as any)?._tokenResponse?.screenName as string | undefined) ||
-        undefined;
-      if (ghUsername) {
-        try {
-          localStorage.setItem(`kaizenq_gh_username_${result.user.uid}`, ghUsername);
-        } catch {}
-      }
-      const ghProfile = (info?.profile || {}) as Record<string, any>;
-      const refCode = (() => {
-        try { return localStorage.getItem('kq_referral_code') || undefined; } catch { return undefined; }
-      })();
-      const profile = await resolveFirebaseUser(result.user, role, ghUsername, {
-        ...(ghProfile.bio ? { bio: String(ghProfile.bio) } : {}),
-        ...(refCode ? { referredBy: refCode } : {}),
-      } as any);
-      if (refCode) {
-        try { localStorage.removeItem('kq_referral_code'); } catch {}
-      }
-      return profile;
-    } catch (err: any) {
-      const code = String(err?.code || '').toLowerCase();
-      if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {
-        return null;
-      }
-      if (code.includes('popup-blocked')) {
-        await auth.signInWithRedirect(firebaseAuth, githubAuthProvider);
-        return null;
-      }
-      throw err;
-    }
+      localStorage.setItem('kaizenq_github_role', role);
+    } catch {}
+    await auth.signInWithRedirect(firebaseAuth, githubAuthProvider);
+    return null;
   };
 
   const logout = async (): Promise<void> => {
