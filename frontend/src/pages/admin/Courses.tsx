@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, FileText, IndianRupee, Layers, Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCourses, type CourseItem } from '@/contexts/CourseContext';
@@ -317,11 +317,11 @@ export const Courses: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto pb-12 space-y-6 text-slate-900 dark:text-slate-100">
+    <div className="max-w-7xl mx-auto pb-10 space-y-4 text-slate-900 dark:text-slate-100">
       {/* Header: Title + One Primary "+ Add Course" Button */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Course Management
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -352,26 +352,20 @@ export const Courses: React.FC = () => {
       </header>
 
 
-      {/* Professional catalog stats */}
-      <section aria-label="Catalog statistics" className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+      {/* Catalog stats: one quiet strip instead of five competing cards */}
+      <section aria-label="Catalog statistics" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3">
         {[
-          { label: 'Total Courses', value: catalogStats.total, icon: BookOpen, tone: 'text-sky-600 bg-sky-500/10' },
-          { label: 'Published', value: catalogStats.published, icon: CheckCircle2, tone: 'text-emerald-600 bg-emerald-500/10' },
-          { label: 'Drafts', value: catalogStats.drafts, icon: FileText, tone: 'text-amber-600 bg-amber-500/10' },
-          { label: 'Total Lessons', value: catalogStats.lessons, icon: Layers, tone: 'text-violet-600 bg-violet-500/10' },
-          { label: 'Catalog Value', value: `₹${catalogStats.value.toLocaleString('en-IN')}`, icon: IndianRupee, tone: 'text-pink-600 bg-pink-500/10' },
-        ].map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <div key={stat.label} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center gap-3 shadow-xs">
-              <span className={`h-10 w-10 shrink-0 rounded-xl inline-flex items-center justify-center ${stat.tone}`}><Icon className="w-5 h-5" /></span>
-              <span className="min-w-0">
-                <span className="block text-lg font-extrabold leading-tight text-slate-900 dark:text-white">{stat.value}</span>
-                <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{stat.label}</span>
-              </span>
-            </div>
-          );
-        })}
+          { label: 'Courses', value: catalogStats.total },
+          { label: 'Published', value: catalogStats.published },
+          { label: 'Drafts', value: catalogStats.drafts },
+          { label: 'Lessons', value: catalogStats.lessons },
+          { label: 'Catalog value', value: `\u20B9${catalogStats.value.toLocaleString('en-IN')}` },
+        ].map((stat) => (
+          <span key={stat.label} className="inline-flex items-baseline gap-1.5">
+            <span className="text-base font-extrabold text-slate-900 dark:text-white">{stat.value}</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{stat.label}</span>
+          </span>
+        ))}
       </section>
 
       {/* Search Box + Status Tabs + Compact Filter/Sort Popover */}

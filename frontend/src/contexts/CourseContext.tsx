@@ -328,8 +328,8 @@ export const sanitizeCourseList = (list: CourseItem[]): CourseItem[] => {
       return;
     }
 
-    const key = id;
-    const existing = map.get(key);
+    const key = slug || id;
+    const existing = map.get(key) || map.get(id);
     if (!existing) {
       map.set(key, item);
     } else {
@@ -338,9 +338,11 @@ export const sanitizeCourseList = (list: CourseItem[]): CourseItem[] => {
       const existingTime = new Date(existing.updatedAt || 0).getTime();
       const incomingTime = new Date(item.updatedAt || 0).getTime();
 
-      // Rule: Newer server revision or timestamp always wins
+      // Rule: Newer server revision or timestamp wins for metadata, but
+      // never let a summary record (no modules) wipe hydrated curriculum.
       if (incomingRev > existingRev || incomingTime > existingTime) {
-        map.set(key, item);
+        const incomingHasModules = item.modules && item.modules.length > 0;
+        map.set(key, incomingHasModules ? item : { ...item, modules: existing.modules });
       } else if (incomingRev === existingRev) {
         const existingHasModules = existing.modules && existing.modules.length > 0;
         const incomingHasModules = item.modules && item.modules.length > 0;
@@ -412,8 +414,23 @@ export const CourseProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const loaded = loadedResult.courses;
       if (Array.isArray(loaded)) {
         const merged = sanitizeCourseList(loaded as any);
-        setCourses(merged);
-        safeSetLocalStorageCourses(merged);
+        // Catalog refresh returns summary docs (often no modules); keep any
+        // curriculum already hydrated in memory so the admin builder tree
+        // does not empty out after loading.
+        setCourses((prev) => {
+          const prevByKey = new Map<string, CourseItem>();
+          prev.forEach((c) => {
+            prevByKey.set(String(c.id).toLowerCase(), c);
+            if ((c as any).slug) prevByKey.set(String((c as any).slug).toLowerCase(), c);
+          });
+          const next = merged.map((c) => {
+            if (c.modules && c.modules.length > 0) return c;
+            const old = prevByKey.get(String(c.id).toLowerCase()) || prevByKey.get(String((c as any).slug || '').toLowerCase());
+            return old?.modules?.length ? { ...c, modules: old.modules } : c;
+          });
+          safeSetLocalStorageCourses(next);
+          return next;
+        });
       }
     } catch (err) {
       console.warn('[CourseContext] Server courses fetch notice in refreshCourses:', err);

@@ -198,12 +198,27 @@ export const AdminContentStudio: React.FC = () => {
   const retryCountRef = useRef<number>(0);
 
   // Find active course record
-  const activeCourse = useMemo(() => {
+  const rawActiveCourse = useMemo(() => {
     return (
       courses.find(c => String(c.id) === String(selectedCourseId) || c.slug === selectedCourseId) ||
       courses[0]
     );
   }, [courses, selectedCourseId]);
+
+  // Curriculum hydrated directly for this course. Catalog refreshes return
+  // summary docs without modules and used to empty the builder tree even
+  // though a lesson was open; keep hydrated modules locally as fallback.
+  const [hydratedModules, setHydratedModules] = useState<{ courseKey: string; modules: ModuleItem[] }>({ courseKey: '', modules: [] });
+  const activeCourse = useMemo(() => {
+    if (!rawActiveCourse) return rawActiveCourse;
+    if (rawActiveCourse.modules && rawActiveCourse.modules.length > 0) return rawActiveCourse;
+    const key = String(rawActiveCourse.id);
+    const slugKey = String((rawActiveCourse as any).slug || '');
+    if (hydratedModules.modules.length > 0 && (hydratedModules.courseKey === key || hydratedModules.courseKey === slugKey)) {
+      return { ...rawActiveCourse, modules: hydratedModules.modules };
+    }
+    return rawActiveCourse;
+  }, [rawActiveCourse, hydratedModules]);
 
   // Sync selected course from URL parameter changes
   useEffect(() => {
@@ -220,11 +235,12 @@ export const AdminContentStudio: React.FC = () => {
     setIsLoadingModules(true);
     setIsHydrated(false);
 
-    getCourseModules(activeCourse.id, true)
+    getCourseModules((activeCourse as any).slug || activeCourse.id, true)
       .then((mods) => {
         setIsHydrated(true);
         setIsLoadingModules(false);
         if (mods && mods.length > 0) {
+          setHydratedModules({ courseKey: String(activeCourse.id), modules: mods as ModuleItem[] });
           const allExpanded: Record<string, boolean> = {};
           mods.forEach((m) => {
             allExpanded[m.id] = true;
@@ -250,6 +266,21 @@ export const AdminContentStudio: React.FC = () => {
         setIsLoadingModules(false);
       });
   }, [activeCourse?.id, getCourseModules]);
+
+  // If the open lesson was selected before curriculum hydrated (e.g. quiz
+  // lesson with 0 questions), refresh it from the loaded modules.
+  useEffect(() => {
+    if (!selectedLesson || !activeCourse?.modules?.length) return;
+    if ((selectedLesson as any).quizQuestions?.length > 0) return;
+    for (const m of activeCourse.modules) {
+      const units = (m.lessons || m.topics?.flatMap(t => t.learningUnits || []) || []) as LearningUnitItem[];
+      const fresh = units.find(u => String(u.id) === String(selectedLesson.id));
+      if (fresh && (fresh as any).quizQuestions?.length > 0) {
+        setSelectedLesson(fresh);
+        break;
+      }
+    }
+  }, [activeCourse?.modules, selectedLesson?.id]);
 
   // Expand all modules by default on load
   useEffect(() => {
@@ -1036,18 +1067,18 @@ export const AdminContentStudio: React.FC = () => {
           
           {/* Status Indicator */}
           <div
-            className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] transition-all ${
+            className={`hidden md:flex items-center gap-1.5 px-2 py-1 text-[11px] transition-all ${
               saveStatus === 'error'
-                ? 'bg-rose-950/60 border-rose-800 text-rose-300'
+                ? 'text-rose-300'
                 : isDirty
-                ? 'bg-amber-950/40 border-amber-800/60 text-amber-300'
-                : 'bg-slate-800/60 border-slate-700/60 text-slate-300'
+                ? 'text-amber-300'
+                : 'text-slate-400'
             }`}
           >
             {saveStatus === 'saving' ? (
               <>
                 <RefreshCw className="w-3 h-3 text-indigo-400 animate-spin" />
-                <span className="text-indigo-300 font-semibold">Saving to Firebase...</span>
+                <span className="text-indigo-300 font-semibold">Saving...</span>
               </>
             ) : saveStatus === 'error' ? (
               <>
@@ -1064,7 +1095,7 @@ export const AdminContentStudio: React.FC = () => {
             ) : isDirty ? (
               <>
                 <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <span>Unsaved Draft (Autosaving...)</span>
+                <span>Unsaved</span>
               </>
             ) : (
               <>
@@ -1083,7 +1114,7 @@ export const AdminContentStudio: React.FC = () => {
             title="Auto-draft full markdown lesson content with AI"
           >
             <Sparkles className={`w-3.5 h-3.5 text-amber-400 ${isAutofillingLesson ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{isAutofillingLesson ? 'Drafting...' : '✨ AI Draft'}</span>
+            <span className="hidden sm:inline">{isAutofillingLesson ? 'Drafting...' : 'AI Draft'}</span>
           </button>
 
           {/* Preview Student View */}
@@ -1107,7 +1138,6 @@ export const AdminContentStudio: React.FC = () => {
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saveStatus === 'saving' ? 'Saving...' : 'Save'}</span>
-            <span className="text-[10px] opacity-70 bg-indigo-700 px-1 py-0.5 rounded font-mono hidden lg:inline">⌘S</span>
           </button>
         </div>
       </header>

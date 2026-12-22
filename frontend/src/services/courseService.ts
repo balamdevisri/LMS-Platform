@@ -4,7 +4,7 @@ import { sanitizeJsonPayload } from '../utils/adminDataSanitizer';
 import { processCanonicalLessonContent } from '../utils/lessonNormalizer';
 export type { ICourse };
 import { API_BASE_URL } from '../config/api';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, firebaseAuth } from '../lib/firebase';
 import { firebaseStorage } from '@/lib/firebaseStorage';
@@ -106,15 +106,49 @@ const fetchJsonCourseBySlug = async (idOrSlug: string): Promise<any | null> => {
       `/courses-json/${rawKey}.json`,
     ].filter(Boolean) as string[];
 
+    let primary: any = null;
     for (const url of candidates) {
-      const res = await fetch(url);
-      if (res.ok) {
-        return await res.json();
-      }
+      try {
+        const res = await fetch(url);
+        if (res.ok) { primary = await res.json(); break; }
+      } catch {}
     }
+    if (!primary) return null;
+    // A stale Storage copy (synced before quiz questions shipped) must not
+    // hide bundled assessment questions: fill missing quizQuestions by
+    // module/lesson position from the bundled JSON.
+    try {
+      const bundledRes = await fetch(`/courses-json/${resolvedSlug}.json`);
+      if (bundledRes.ok) {
+        const bundled = await bundledRes.json();
+        mergeMissingQuizQuestions(primary, bundled);
+      }
+    } catch {}
+    return primary;
   } catch {}
   return null;
 };
+
+
+/** Fill quizQuestions missing in `target` modules/lessons from `source`
+ * (same module/lesson order). Never overwrites existing questions. */
+function mergeMissingQuizQuestions(target: any, source: any): void {
+  const tMods = Array.isArray(target?.modules) ? target.modules : [];
+  const sMods = Array.isArray(source?.modules) ? source.modules : [];
+  tMods.forEach((tm: any, mi: number) => {
+    const sm = sMods[mi];
+    if (!sm) return;
+    const tLessons = tm.lessons || tm.topics?.flatMap((t: any) => t.learningUnits || t.lessons || []) || [];
+    const sLessons = sm.lessons || sm.topics?.flatMap((t: any) => t.learningUnits || t.lessons || []) || [];
+    const sQuiz = sLessons.find((l: any) => Array.isArray(l?.quizQuestions) && l.quizQuestions.length > 0)?.quizQuestions;
+    tLessons.forEach((tl: any, li: number) => {
+      if (Array.isArray(tl?.quizQuestions) && tl.quizQuestions.length > 0) return;
+      const fromSame = sLessons[li]?.quizQuestions;
+      if (Array.isArray(fromSame) && fromSame.length > 0) tl.quizQuestions = fromSame;
+      else if (sQuiz && /quiz/i.test(tl?.title || '')) tl.quizQuestions = sQuiz;
+    });
+  });
+}
 
 export const DEFAULT_COURSES: ICourse[] = [
   {
@@ -789,6 +823,8 @@ export interface XPClaimRecord {
   timestamp: string;
   courseId?: string;
   courseTitle?: string;
+  courseSlug?: string;
+  moduleTitle?: string;
 }
 
 export interface CourseProgressCheckpoint {
@@ -1355,6 +1391,30 @@ class CourseService {
     if (typeof claim.xp === 'number' && claim.xp > 0) {
       this.addXPPoints(claim.xp, userId);
     }
+    // Mirror to Firestore so admin can see student XP. Guests stay local-only.
+    // Doc id = claim id, so retries/re-claims of same record don't duplicate.
+    try {
+      const authUser: any = (firebaseAuth as any)?.currentUser;
+      if (db && authUser?.uid) {
+        const docId = String(claim.id || `claim_${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '_');
+        setDoc(doc(db, 'xpClaims', `${authUser.uid}_${docId}`), {
+          user_id: authUser.uid,
+          uid: authUser.uid,
+          email: authUser.email || '',
+          name: authUser.displayName || (authUser.email ? authUser.email.split('@')[0] : 'Student'),
+          courseId: claim.courseId || '',
+          courseSlug: claim.courseSlug || claim.courseId || '',
+          courseTitle: claim.courseTitle || '',
+          moduleTitle: claim.moduleTitle || claim.title || '',
+          title: claim.title || '',
+          category: claim.category || '',
+          points: claim.xp || 0,
+          xp: claim.xp || 0,
+          timestamp: claim.timestamp || new Date().toISOString(),
+          created_at: serverTimestamp(),
+        }, { merge: true }).catch((e) => console.warn('[XP] Firestore claim save failed', e));
+      }
+    } catch (e) { console.warn('[XP] Firestore claim notice', e); }
     return updated;
   }
 
@@ -1581,7 +1641,27 @@ class CourseService {
       console.warn(`[CourseService] Backend modules fetch notice for ${courseId}:`, err);
     }
 
-    // 2. Static JSON / Supabase bucket fallback when backend API is unreachable
+    // 2. Firestore course doc (admin-synced modules), quiz-filled from JSON
+    if (db) {
+      try {
+        let data: any = null;
+        const byId = await getDoc(doc(db, 'courses', courseId));
+        if (byId.exists()) data = byId.data();
+        if (!data?.modules?.length) {
+          const bySlug = await getDocs(query(collection(db, 'courses'), where('slug', '==', courseId)));
+          if (!bySlug.empty) data = { ...data, ...bySlug.docs[0].data() };
+        }
+        if (data && Array.isArray(data.modules) && data.modules.length > 0) {
+          const jsonCourse = await fetchJsonCourseBySlug(data.slug || courseId);
+          if (jsonCourse) mergeMissingQuizQuestions(data, jsonCourse);
+          return normalizeCourseModulesForDisplay(data.modules);
+        }
+      } catch (err) {
+        console.warn(`[CourseService] Firestore modules notice for ${courseId}:`, err);
+      }
+    }
+
+    // 3. Static JSON fallback when backend/Firestore have no modules
     try {
       const jsonCourse = await fetchJsonCourseBySlug(courseId);
       if (jsonCourse && Array.isArray(jsonCourse.modules) && jsonCourse.modules.length > 0) {

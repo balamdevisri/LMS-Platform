@@ -309,6 +309,30 @@ export function getPresentationLessonTitle(
   return trimmed;
 }
 
+
+/** Normalize quiz questions from either shape:
+ * bundled JSON {question, correctAnswer} or builder {questionText, correctAnswerIndex}.
+ * Output carries both shapes so student quiz + admin builder both work. */
+export function normalizeQuizQuestions(raw: any): any[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(Boolean).map((q: any, i: number) => {
+    const text = q.questionText || q.question || '';
+    const idx = typeof q.correctAnswerIndex === 'number' ? q.correctAnswerIndex
+      : typeof q.correctAnswer === 'number' ? q.correctAnswer : 0;
+    return {
+      ...q,
+      id: String(q.id || `q-${i + 1}`),
+      question: text,
+      questionText: text,
+      options: Array.isArray(q.options) ? q.options.map(String) : [],
+      correctAnswer: idx,
+      correctAnswerIndex: idx,
+      marks: typeof q.marks === 'number' ? q.marks : 5,
+      explanation: q.explanation || '',
+    };
+  }).filter((q: any) => q.questionText && q.options.length > 0);
+}
+
 export function normalizeLearningUnitItem(u: any, fallbackId = 'unit-1'): any {
   if (!u) {
     return {
@@ -345,7 +369,7 @@ export function normalizeLearningUnitItem(u: any, fallbackId = 'unit-1'): any {
     conceptTheory: content,
     content: content,
     videoUrl: u.videoUrl || u.video?.videoUrl || '',
-    quizQuestions: Array.isArray(u.quizQuestions) ? u.quizQuestions : (u.quiz?.questions && Array.isArray(u.quiz.questions) ? u.quiz.questions : []),
+    quizQuestions: normalizeQuizQuestions(u.quizQuestions || u.quiz?.questions),
     quizDifficulty: u.quizDifficulty || 'Medium',
     quizPassingScore: typeof u.quizPassingScore === 'number' ? u.quizPassingScore : 70,
     quizTimer: typeof u.quizTimer === 'number' ? u.quizTimer : 10,
@@ -491,7 +515,7 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
         content: content,
         notes: l.notes || content,
         videoUrl: l.videoUrl || l.video?.videoUrl || '',
-        quizQuestions: Array.isArray(l.quizQuestions) ? l.quizQuestions : (l.quiz?.questions && Array.isArray(l.quiz.questions) ? l.quiz.questions : []),
+        quizQuestions: normalizeQuizQuestions(l.quizQuestions || l.quiz?.questions),
         quizDifficulty: l.quizDifficulty || l.quiz?.difficulty || 'Medium',
         quizPassingScore: typeof l.quizPassingScore === 'number' ? l.quizPassingScore : (typeof l.quiz?.passingScore === 'number' ? l.quiz.passingScore : 70),
         quizTimer: typeof l.quizTimer === 'number' ? l.quizTimer : (typeof l.quiz?.timeLimit === 'number' ? l.quiz.timeLimit : 10),
@@ -512,6 +536,19 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
         themeIcon: l.themeIcon || null,
       };
     });
+
+    // Assessment questions are stored on the module's first (notes) lesson,
+    // while the builder/student expect them on the Quiz lesson. Surface the
+    // module's questions on any quiz lesson that has none of its own.
+    const moduleQuiz = normalizedLessons.find((l: any) => l.quizQuestions?.length > 0)?.quizQuestions || [];
+    if (moduleQuiz.length > 0) {
+      normalizedLessons.forEach((l: any) => {
+        const isQuizLesson = l.type === 'Quiz' || /quiz/i.test(l.title || '');
+        if (isQuizLesson && (!l.quizQuestions || l.quizQuestions.length === 0)) {
+          l.quizQuestions = moduleQuiz;
+        }
+      });
+    }
 
     return {
       ...m,
