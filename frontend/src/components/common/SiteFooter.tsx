@@ -296,29 +296,6 @@ export const SiteFooter: React.FC = () => {
           </nav>
         </div>
 
-        {/* Legal bar */}
-        <div className="mt-14 flex flex-col items-start justify-between gap-4 border-t border-slate-400/15 py-6 text-[13px] text-slate-400 sm:flex-row sm:items-center">
-          <span>
-            &copy; {year} <span className="font-bold text-slate-100">KaizenQ LMS</span> &bull;
-            Powered by{' '}
-            <a
-              href="https://www.shaivikaittechnologies.in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-slate-200 transition-colors hover:text-cyan-300"
-            >
-              Shaivika IT Technologies
-            </a>
-          </span>
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="inline-flex items-center gap-1.5 font-semibold text-slate-200 transition-colors hover:text-cyan-300"
-          >
-            Back to top
-            <ArrowUp className="h-4 w-4" />
-          </button>
-        </div>
       </div>
 
       {/* Giant aurora wordmark band */}
@@ -379,6 +356,32 @@ export const SiteFooter: React.FC = () => {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-1/6 bg-gradient-to-t from-[#04070f]/70 to-transparent"
         />
+      </div>
+
+      {/* Legal bar — complete bottom */}
+      <div className="relative border-t border-slate-400/15 bg-[#03060d]/80">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-3 px-6 py-5 text-[13px] text-slate-400 sm:flex-row sm:items-center sm:px-10">
+          <span>
+            &copy; {year} <span className="font-bold text-slate-100">KaizenQ LMS</span> &bull;
+            Powered by{' '}
+            <a
+              href="https://www.shaivikaittechnologies.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-slate-200 transition-colors hover:text-cyan-300"
+            >
+              Shaivika IT Technologies
+            </a>
+          </span>
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="inline-flex items-center gap-1.5 font-semibold text-slate-200 transition-colors hover:text-cyan-300"
+          >
+            Back to top
+            <ArrowUp className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       <style>{`
