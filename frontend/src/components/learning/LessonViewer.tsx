@@ -1217,7 +1217,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
         return '/assets/images/github_actions_pipeline.webp';
       }
       if (t.includes('branch') || t.includes('merge') || t.includes('rebase') || t.includes('switch') || t.includes('checkout') || t.includes('conflict') || t.includes('stash') || t.includes('cherry')) {
-        return '/assets/images/git_github_flow.webp';
+        return '/assets/images/git_github_flow.png';
       }
       return '/assets/images/git_data_lifecycle.webp';
     }
@@ -1244,7 +1244,7 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
         return '/assets/images/linux_bash_scripting.webp';
       }
       if (t.includes('terminal') || t.includes('cli') || t.includes('navigation') || t.includes('ls') || t.includes('cd') || t.includes('pwd')) {
-        return '/assets/images/linux_terminal_cli.webp';
+        return '/assets/images/linux_terminal_cli.png';
       }
       if (t.includes('editor') || t.includes('vim') || t.includes('nano') || t.includes('vi')) {
         return '/assets/images/topic_text_editors.webp';
