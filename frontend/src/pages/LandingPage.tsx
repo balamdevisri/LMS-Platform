@@ -101,7 +101,7 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setHeroTitleIndex((prev) => (prev + 1) % HERO_SMASH_TITLES.length);
-    }, 3000);
+    }, 3600);
     return () => clearInterval(interval);
   }, []);
 
@@ -187,9 +187,12 @@ export const LandingPage: React.FC = () => {
                                   animationDelay: `${globalIdx * 26}ms`,
                                 } as React.CSSProperties
                               }
-                              className="kq-char-bubble-smash bg-gradient-to-r from-blue-600 via-violet-600 via-pink-500 to-cyan-500 dark:from-blue-400 dark:via-violet-400 dark:to-cyan-300 bg-clip-text text-transparent"
+                              className="kq-char-bubble-smash relative bg-gradient-to-r from-blue-600 via-violet-600 via-pink-500 to-cyan-500 dark:from-blue-400 dark:via-violet-400 dark:to-cyan-300 bg-clip-text text-transparent"
                             >
                               {char}
+                              <span aria-hidden="true" className="kq-char-particle kq-p1" />
+                              <span aria-hidden="true" className="kq-char-particle kq-p2" />
+                              <span aria-hidden="true" className="kq-char-particle kq-p3" />
                             </span>
                           );
                         })}
