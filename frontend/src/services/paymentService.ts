@@ -1,5 +1,5 @@
-import { collection, doc, getDocs, orderBy, query, setDoc } from 'firebase/firestore';
-import { API_BASE_URL } from '@/config/api';
+import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { API_BASE_URL, API_CONFIGURED, AI_API_BASE_URL, AI_API_CONFIGURED, ensureJsonResponse } from '@/config/api';
 import { db, firebaseAuth, isFirebaseConfigured } from '@/lib/firebase';
 
 export interface TransactionRecord {
@@ -67,6 +67,8 @@ export interface PaymentOrderResponse {
 
 export interface PaymentVerifyResponse {
   success: boolean;
+  /** True when only the Razorpay signature was checked; enrollment is NOT confirmed. */
+  signatureVerified?: boolean;
   alreadyEnrolled?: boolean;
   payment?: any;
   enrollment?: any;
@@ -87,6 +89,13 @@ export class PaymentService {
     token?: string,
     couponCode?: string
   ): Promise<PaymentOrderResponse> {
+    if (!API_CONFIGURED) {
+      return {
+        success: false,
+        error:
+          'Payments are not configured on this deployment (backend API URL missing). Please contact support.',
+      };
+    }
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -110,6 +119,7 @@ export class PaymentService {
         }),
       });
 
+      ensureJsonResponse(res, 'Payment API');
       const data = await res.json();
       return data;
     } catch (err: any) {
@@ -137,6 +147,11 @@ export class PaymentService {
     token?: string
   ): Promise<PaymentVerifyResponse> {
     try {
+      if (!API_CONFIGURED) {
+        // No backend to bind payment<->course<->student or create the
+        // enrollment. A signature check alone must never enroll (audit C3).
+        return this.verifySignatureOnly(verificationData);
+      }
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
       };
@@ -154,13 +169,37 @@ export class PaymentService {
       });
 
       if (res.ok) {
+        ensureJsonResponse(res, 'Payment API');
         return await res.json();
       }
 
-      // Fallback to Python AI/Render backend HMAC-SHA256 verification when Java API is offline
-      const aiBaseUrl = (import.meta.env.VITE_AI_API_URL || '').trim().replace(/\/+$/, '');
-      if (aiBaseUrl && verificationData.signature && verificationData.paymentId) {
-        const sigRes = await fetch(`${aiBaseUrl}/payments/verify-signature`, {
+      // Backend rejected/unavailable: a signature check alone does not create
+      // an enrollment, so it is reported as signatureVerified, not success.
+      return this.verifySignatureOnly(verificationData);
+
+    } catch (err: any) {
+      console.error('[PaymentService] verifyPayment error:', err);
+      return {
+        success: false,
+        error: err?.message || 'Payment verification failed',
+      };
+    }
+  }
+
+  /**
+   * Signature-only check against the AI service. This proves the Razorpay
+   * signature is genuine; it does NOT bind the payment to a course/student
+   * and does NOT create an enrollment, so success is always false here.
+   * Enrollment requires the backend /payments/verify (or Razorpay webhook).
+   */
+  private async verifySignatureOnly(verificationData: {
+    orderId: string;
+    paymentId?: string;
+    signature?: string;
+  }): Promise<PaymentVerifyResponse> {
+    if (AI_API_CONFIGURED && verificationData.signature && verificationData.paymentId) {
+      try {
+        const sigRes = await fetch(`${AI_API_BASE_URL}/payments/verify-signature`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -170,25 +209,27 @@ export class PaymentService {
           }),
         });
         if (sigRes.ok) {
-          const sigData = await sigRes.json();
+          const sigData = await sigRes.json().catch(() => ({}));
           if (sigData.configured && !sigData.verified) {
             return { success: false, error: 'Invalid Razorpay payment signature.' };
           }
           if (sigData.verified) {
-            return { success: true };
+            return {
+              success: false,
+              signatureVerified: true,
+              error:
+                'Payment signature verified, but enrollment could not be confirmed by the server yet. ' +
+                'Please contact support with your payment ID; do not pay again.',
+            };
           }
         }
-      }
-
-      const data = await res.json().catch(() => ({ success: false, error: 'Payment verification failed' }));
-      return data;
-    } catch (err: any) {
-      console.error('[PaymentService] verifyPayment error:', err);
-      return {
-        success: false,
-        error: err?.message || 'Payment verification failed',
-      };
+      } catch {}
     }
+    return {
+      success: false,
+      error:
+        'Payment verification server is unavailable. If money was deducted, contact support with your payment ID; do not pay again.',
+    };
   }
 
   /**
@@ -208,7 +249,10 @@ export class PaymentService {
   }
 
   /**
-   * 4. Record a completed course payment to Firestore `payments` (with local cache fallback)
+   * 4. Cache a payment receipt locally for display only.
+   * Audit fix (C3): the browser must NOT write "Completed" payment records to
+   * Firestore — payment truth comes from the server (backend verify + Razorpay
+   * webhook). Firestore rules now deny client creates on `payments`.
    */
   async recordCompletedPayment(
     input: Omit<TransactionRecord, 'id' | 'status' | 'paidAt'> & { paidAt?: string }
@@ -226,14 +270,6 @@ export class PaymentService {
     const existing = readLocalTransactions().filter((t) => t.id !== record.id);
     writeLocalTransactions([record, ...existing]);
 
-    if (isFirebaseConfigured && db && firebaseAuth?.currentUser) {
-      try {
-        await setDoc(doc(db, 'payments', txId), record, { merge: true });
-      } catch (err) {
-        console.warn('[PaymentService] Could not persist payment to Firestore:', err);
-      }
-    }
-
     return record;
   }
 
@@ -241,7 +277,8 @@ export class PaymentService {
    * 5. Fetch all completed course transactions for Admin Transaction History
    */
   async getAllTransactions(): Promise<TransactionRecord[]> {
-    const localList = readLocalTransactions();
+    // Server-written records only. Local receipt caches are not merged in:
+    // admin history must reflect verified payments, not browser claims (C3).
 
     if (isFirebaseConfigured && db) {
       try {
@@ -252,10 +289,7 @@ export class PaymentService {
           .map((d) => ({ id: d.id, ...(d.data() as Omit<TransactionRecord, 'id'>) }))
           .filter((t) => String(t.status || '').toLowerCase() === 'completed' || String(t.status || '').toLowerCase() === 'paid');
 
-        // Merge with any local records not yet synced
-        const seen = new Set(remote.map((r) => r.id));
-        const merged = [...remote, ...localList.filter((l) => !seen.has(l.id))];
-        return merged.sort(
+        return remote.sort(
           (a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime()
         );
       } catch (err) {
@@ -263,9 +297,7 @@ export class PaymentService {
       }
     }
 
-    return localList.sort(
-      (a, b) => new Date(b.paidAt || 0).getTime() - new Date(a.paidAt || 0).getTime()
-    );
+    return [];
   }
 }
 

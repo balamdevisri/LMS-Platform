@@ -1,8 +1,9 @@
 import { apiClient, type ApiResponse } from './apiClient';
 import { collection, deleteDoc, doc, getDoc, getDocs, limit as fsLimit, orderBy, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { db, firebaseAuth, firebaseStorage } from '@/lib/firebase';
+import { db, firebaseAuth } from '@/lib/firebase';
 import { DEFAULT_CAREER_OPENINGS } from './careersService';
+import { firebaseStorage } from '@/lib/firebaseStorage';
 
 const LOCAL_STORAGE_OPPORTUNITIES_KEY = 'kaizenq_custom_opportunities';
 const LOCAL_STORAGE_DELETED_KEY = 'kaizenq_deleted_opportunities';

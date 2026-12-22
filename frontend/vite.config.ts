@@ -51,8 +51,34 @@ export default defineConfig({
             ) {
               return 'vendor-core';
             }
-            if (normalizedId.includes('firebase/')) {
-              return 'vendor-firebase';
+            // Split Firebase per subpackage so anonymous routes that only
+            // need auth (or nothing) don't preload firestore/storage/analytics.
+            if (
+              normalizedId.includes('/@firebase/auth/') ||
+              normalizedId.includes('/firebase/auth')
+            ) {
+              return 'vendor-firebase-auth';
+            }
+            if (
+              normalizedId.includes('/@firebase/firestore/') ||
+              normalizedId.includes('/firebase/firestore')
+            ) {
+              return 'vendor-firebase-firestore';
+            }
+            if (
+              normalizedId.includes('/@firebase/storage/') ||
+              normalizedId.includes('/firebase/storage')
+            ) {
+              return 'vendor-firebase-storage';
+            }
+            if (
+              normalizedId.includes('/@firebase/analytics/') ||
+              normalizedId.includes('/firebase/analytics')
+            ) {
+              return 'vendor-firebase-analytics';
+            }
+            if (normalizedId.includes('firebase/') || normalizedId.includes('/@firebase/')) {
+              return 'vendor-firebase-app';
             }
             if (normalizedId.includes('framer-motion')) {
               return 'vendor-motion';

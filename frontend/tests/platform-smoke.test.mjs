@@ -39,8 +39,47 @@ test('vercel.json includes production HTTP security headers and SPA rewrite', ()
   assert.equal(headerMap['Referrer-Policy'], 'strict-origin-when-cross-origin');
   assert.ok(headerMap['Permissions-Policy'], 'Permissions-Policy header missing');
 
-  const spaRewrite = (vercel.rewrites || []).find((r) => r.source === '/(.*)');
-  assert.equal(spaRewrite?.destination, '/index.html');
+  assert.ok(headerMap['Strict-Transport-Security']?.includes('includeSubDomains'));
+  assert.ok(
+    headerMap['Content-Security-Policy-Report-Only']?.includes("frame-ancestors 'none'"),
+    'CSP report-only header missing'
+  );
+
+  // SPA fallback must exclude /api/* and dotfiles so they return real 404s
+  // instead of the HTML shell with HTTP 200 (audit H3/C1).
+  const spaRewrite = (vercel.rewrites || []).find((r) => r.destination === '/index.html');
+  assert.ok(spaRewrite, 'SPA rewrite missing');
+  assert.match(spaRewrite.source, /\(\?!api\//);
+});
+
+test('audit fixes: no localStorage certificate registry, admin-only money/credential writes', () => {
+  const verifySrc = fs.readFileSync(
+    path.join(frontendRoot, 'src/pages/certificates/VerifyCertificate.tsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(verifySrc, /kaizenq_certificates_registry_v1/);
+
+  const modalSrc = fs.readFileSync(
+    path.join(frontendRoot, 'src/components/courses/CertificatePreviewModal.tsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(modalSrc, /kaizenq_certificates_registry_v1/);
+  assert.doesNotMatch(modalSrc, /certificates\/register/);
+
+  const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
+  for (const coll of ['certificates', 'enrollments', 'payments']) {
+    const block = rules.match(new RegExp(`match /${coll}/\\{[^}]+\\} \\{([\\s\\S]*?)\\n    \\}`));
+    assert.ok(block, `${coll} rules block missing`);
+    assert.match(block[1], /allow create: if isAdmin\(\);/, `${coll} create must be admin/server only`);
+  }
+  assert.match(rules, /match \/coupons\/\{couponId\} \{[\s\S]*?allow list: if isAdmin\(\);/);
+});
+
+test('legal pages are routed', () => {
+  const routesSrc = fs.readFileSync(path.join(frontendRoot, 'src/routes/index.tsx'), 'utf8');
+  for (const p of ['about', 'contact', 'privacy', 'terms', 'refunds']) {
+    assert.match(routesSrc, new RegExp(`path: '${p}'`), `route /${p} missing`);
+  }
 });
 
 test('PortfolioBuilder and PublicPortfolio respect showEmail privacy and omit phone', () => {
