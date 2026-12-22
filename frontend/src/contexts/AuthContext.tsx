@@ -363,9 +363,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           })
           .catch((err: any) => {
             if (!isMounted) return;
-            const code = String(err?.code || '').toLowerCase();
+            const code = String(err?.code || err?.message || 'unknown').toLowerCase();
             if (code && !code.includes('popup-closed-by-user')) {
               console.warn('[AuthContext] GitHub redirect notice:', err);
+              try {
+                sessionStorage.setItem('kaizenq_auth_error', `${err?.code || ''} ${err?.message || ''}`.trim());
+                window.dispatchEvent(new CustomEvent('kaizenq_auth_error'));
+              } catch {}
             }
           });
 
