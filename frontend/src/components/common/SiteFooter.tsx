@@ -356,7 +356,7 @@ export const SiteFooter: React.FC = () => {
         </span>
         <span
           aria-hidden="true"
-          className="kq-footer-wordmark pointer-events-none absolute bottom-[-0.05em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent"
+          className="kq-footer-wordmark pointer-events-none absolute bottom-[-0.02em] z-10 whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent"
           style={{
             backgroundImage:
               'linear-gradient(100deg, #a5f3fc 0%, #22d3ee 18%, #3b82f6 42%, #8b5cf6 68%, #e879f9 88%, #a5f3fc 100%)',
@@ -371,13 +371,13 @@ export const SiteFooter: React.FC = () => {
             Q
             <span
               aria-hidden="true"
-              className="absolute bottom-[0.16em] right-[-0.04em] h-[0.13em] w-[0.55em] rotate-[42deg] rounded-full bg-gradient-to-r from-fuchsia-300 via-fuchsia-400 to-cyan-300 shadow-[0_0_26px_rgba(232,121,249,1)]"
+              className="absolute bottom-[0.20em] right-[-0.10em] z-20 h-[0.15em] w-[0.62em] rotate-[45deg] rounded-full bg-gradient-to-r from-fuchsia-200 via-fuchsia-400 to-cyan-300 shadow-[0_0_30px_rgba(232,121,249,1)]"
             />
           </span>
         </span>
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#04070f] to-transparent"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-1/6 bg-gradient-to-t from-[#04070f]/70 to-transparent"
         />
       </div>
 
