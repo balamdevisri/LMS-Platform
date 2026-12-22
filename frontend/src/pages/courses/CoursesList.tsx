@@ -394,6 +394,19 @@ export const CoursesList: React.FC = () => {
 
             return (
               <div key={courseId} className={`kq-dash-card ${cardTheme}`}>
+                <Link
+                  to={courseUrl}
+                  aria-label={`View ${course.title} syllabus`}
+                  className="relative z-[1] block px-4 pt-4"
+                >
+                  <img
+                    src={getOptimizedImageUrl(getCourseImage(course), { width: 900 })}
+                    alt={`${course.title} course thumbnail`}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-40 w-full rounded-2xl object-cover"
+                  />
+                </Link>
                 <div className="kq-dash-card-header">
                   <div className="kq-dash-card-date">
                     {course.category || 'Engineering'}{course.duration ? <> &bull; {course.duration}</> : null}
