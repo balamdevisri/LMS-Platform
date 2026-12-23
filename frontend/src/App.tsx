@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AppRouter } from './routes';
 import { AuthProvider } from './contexts/AuthContext';
 import { CourseProvider } from './contexts/CourseContext';
@@ -5,7 +6,36 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Toaster } from 'sonner';
 
+declare global {
+  interface Window {
+    __kqSplashStart?: number;
+  }
+}
+
+/**
+ * Dismiss the inline splash from index.html (hero orbital logo animation).
+ * It paints before the JS bundle, so we only hold it long enough for the
+ * logo draw-in to read (min ~1s from first paint), then fade/scale out.
+ * The 5s failsafe in index.html covers a failed bundle.
+ */
+function useSplashDismiss() {
+  useEffect(() => {
+    const splash = document.getElementById('kq-splash');
+    if (!splash) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const minShow = reduced ? 250 : 1050;
+    const elapsed = performance.now() - (window.__kqSplashStart ?? performance.now());
+    const wait = Math.min(1800, Math.max(0, minShow - elapsed));
+    const exitTimer = setTimeout(() => {
+      splash.classList.add('kq-splash-exit');
+      setTimeout(() => splash.remove(), 650);
+    }, wait);
+    return () => clearTimeout(exitTimer);
+  }, []);
+}
+
 function App() {
+  useSplashDismiss();
   return (
     <ErrorBoundary>
       <ThemeProvider>
