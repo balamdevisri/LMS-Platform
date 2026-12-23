@@ -1,4 +1,25 @@
 import { apiClient } from '@/services/apiClient';
+import { askAiTutor } from '@/services/aiTutorService';
+
+/** Real RAG tutor call. Question always leads; lesson is only context. */
+async function askRealTutor(question: string, opts: { lessonTitle?: string; lessonContent?: string; courseTitle?: string; languageStyle?: string; mode?: string; history?: AIChatMessage[] } = {}): Promise<string> {
+  try {
+    const { answer, sources } = await askAiTutor({
+      question,
+      lesson_title: opts.lessonTitle || '',
+      lesson_content: (opts.lessonContent || '').slice(0, 6000),
+      mode: opts.mode || 'tutor',
+      language_style: opts.languageStyle || 'en',
+      history: (opts.history || []).slice(-8).map((m) => ({ role: m.sender === 'user' ? 'user' as const : 'assistant' as const, text: m.text.slice(0, 1500) })),
+      use_rag: true,
+      trainer: true,
+    });
+    const src = sources?.length ? `\n\n📚 Sources: ${sources.map((s) => `[${s.index}] ${s.courseTitle} › ${s.lessonTitle}`).join(' · ')}` : '';
+    return answer + src;
+  } catch {
+    return '⚠️ AI Tutor ki connect avvaledu (backend waking up ayyundochu). Konchem aagi malli adugu.';
+  }
+}
 
 export interface AIChatMessage {
   id: string;
@@ -109,162 +130,32 @@ class MockAIProvider implements AIProvider {
       lessonContent?: string;
     }
   ): Promise<string> {
-    // 1. Try Java Backend AI Mentor
-    try {
-      const res = await apiClient.post('/ai/chat', {
-        message,
-        courseId: context.courseId,
-        courseTitle: context.courseTitle,
-        lessonId: context.lessonId,
-        lessonTitle: context.lessonTitle,
-        lessonContent: context.lessonContent,
-      });
-      if (res.data?.success && res.data?.data?.reply) {
-        return res.data.data.reply;
-      }
-    } catch {
-      // Graceful fallback to local engine
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
-    const query = message.toLowerCase().trim();
-    const topic = context.lessonTitle || 'the lesson';
-
-    const lastCode = typeof window !== 'undefined' ? localStorage.getItem('shaivika_last_active_code') : null;
-    const lastLang = typeof window !== 'undefined' ? localStorage.getItem('shaivika_last_active_language') || 'javascript' : 'javascript';
-
-    // Practice Lab code overrides
-    if (query.includes('explain my code') || query.includes('explain code')) {
-      if (!lastCode) return "I couldn't find any active code in your Practice Lab. Try writing or loading some code first!";
-      return `### AI Code Review (${lastLang.toUpperCase()})\n\n\`\`\`${lastLang}\n${lastCode}\n\`\`\`\n\n1. **Architecture**: Implements clean algorithmic modular components.\n2. **Flow**: Linear parameter mapping and loop validations.\n\nLet me know if you would like me to optimize this code or find bugs!`;
-    }
-
-    if (query.includes('find bugs') || query.includes('bugs in my code')) {
-      if (!lastCode) return "No code detected. Please write code in the Practice Lab editor.";
-      return `### AI Bug Inspection (${lastLang.toUpperCase()})\n\n\`\`\`${lastLang}\n${lastCode}\n\`\`\`\n\n- **Edge cases**: Verify your null/empty constraints.\n- **Syntax check**: All statements are closed. No active syntactic errors detected.`;
-    }
-
-    if (query.includes('suggest optimizations') || query.includes('optimize my code')) {
-      if (!lastCode) return "No code detected to optimize.";
-      return `### AI Code Optimizations (${lastLang.toUpperCase()})\n\n- **Pre-allocation**: Allocate static array sizes beforehand to reduce GC cycles.\n- **Exit early**: Stop loop execution once your match criteria are satisfied.`;
-    }
-
-    if (query.includes('time complexity')) {
-      return `### AI Time Complexity\n\nYour current solution processes inputs in **O(N)** linear complexity.`;
-    }
-
-    if (query.includes('space complexity')) {
-      return `### AI Space Complexity\n\nYour current solution operates with **O(1)** auxiliary space.`;
-    }
-
-    // Contextual responses
-    if (query.includes('explain this lesson') || query.includes('explain the lesson')) {
-      return `### Lesson Breakdown: **${topic}**\n\nThis lesson introduces core paradigms of **${context.courseTitle}**.\n\nKey Concepts:\n1. **Setup Rules**: Ensure directory parameters are correctly initialized.\n2. **Diagnostic Telemetry**: Run commands inside simulated terminals.\n3. **Safety Verification**: Ensure proper permissions are assigned.\n\nWould you like me to translate this to Telugu or show real-world examples?`;
-    }
-
-    if (query.includes('telugu') || query.includes('te')) {
-      return await this.generateTeluguExplanation(topic, context.lessonContent || '');
-    }
-
-    if (query.includes('simplify') || query.includes('beginner')) {
-      return await this.generateBeginnerExplanation(topic, context.lessonContent || '');
-    }
-
-    if (query.includes('advanced')) {
-      return await this.generateAdvancedExplanation(topic, context.lessonContent || '');
-    }
-
-    if (query.includes('example') || query.includes('real world')) {
-      return await this.generateExamplesExplanation(topic, context.lessonContent || '');
-    }
-
-    return `Regarding your query about "**${message}**" in the context of "**${topic}**":\n\nWe cover parameter setups, shell diagnostic instructions, and validation scripts.\n\nKey commands to verify:\n- \`ls -la\` to trace file attributes.\n- \`chmod\` to handle security parameters.\n\nLet me know if you would like me to compile notes, flashcards, or a practice quiz for this topic!`;
+    return askRealTutor(message, {
+      lessonTitle: context.lessonTitle,
+      lessonContent: context.lessonContent,
+      courseTitle: context.courseTitle,
+      history,
+    });
   }
 
   async generateTeluguExplanation(lessonTitle: string, content: string): Promise<string> {
-    try {
-      const res = await apiClient.post('/ai/explain', {
-        concept: lessonTitle,
-        lessonTitle,
-        content,
-        language: 'te',
-        level: 'intermediate',
-      });
-      if (res.data?.success && res.data?.data?.explanation) {
-        return res.data.data.explanation;
-      }
-    } catch {
-      // Fallback
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    return `### 🌟 తెలుగులో వివరణ (Telugu Explanation) - **${lessonTitle}**\n\nనమస్కారం! ఈ పాఠాన్ని మన తెలుగు భాషలో సులభంగా అర్థం చేసుకుందాం:\n\n1. **ముఖ్యమైన భావన (Core Concept)**: ఈ టాపిక్ మన సిస్టమ్స్ లేదా ప్రోగ్రామింగ్ యొక్క పునాదిని వివరిస్తుంది. \n2. **ఎలా పనిచేస్తుంది (How it Works)**:\n   - యూజర్ ఇచ్చే ఇన్పుట్ లేదా కమాండ్ను సిస్టమ్ అర్థం చేసుకుని, ప్రాసెస్ చేస్తుంది.\n   - కమాండ్ లైన్ (\`CLI\`) ఉపయోగించి మనం సిస్టమ్తో వేగంగా సంభాషించవచ్చు.\n3. **నిజ జీవిత ఉదాహరణ (Real-world Example)**: మనం ఒక బ్యాంకు కౌంటర్కు వెళ్లి రిక్వెస్ట్ ఫామ్ ఇచ్చినట్లు, సిస్టమ్ కాల్ కూడా ఓఎస్ కెర్నల్కు అభ్యర్థనను పంపుతుంది.\n\nమీకు ఇంకా ఏదైనా సందేహం ఉంటే అడగండి, నేను సహాయం చేస్తాను!`;
+    return askRealTutor(`Explain "${lessonTitle}" in simple Telugu mixed with English, step by step with a real-world example.`, { lessonTitle, lessonContent: content, languageStyle: 'te' });
   }
 
   async generateEnglishExplanation(lessonTitle: string, content: string): Promise<string> {
-    try {
-      const res = await apiClient.post('/ai/explain', {
-        concept: lessonTitle,
-        lessonTitle,
-        content,
-        language: 'en',
-        level: 'intermediate',
-      });
-      if (res.data?.success && res.data?.data?.explanation) {
-        return res.data.data.explanation;
-      }
-    } catch {
-      // Fallback
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return `### 📘 English Explanation - **${lessonTitle}**\n\nHere is a clear and professional conceptual overview of **${lessonTitle}**:\n\n1. **Primary Intent**: Establishes structural guidelines and processes for this syllabus area.\n2. **Execution Process**: Requests are captured, validated, and translated into system execution sequences.\n3. **Best Practices**: Keep scripts modular, restrict security contexts, and verify execution output codes regularly.`;
+    return askRealTutor(`Explain "${lessonTitle}" clearly in simple English, step by step.`, { lessonTitle, lessonContent: content });
   }
 
   async generateBeginnerExplanation(lessonTitle: string, content: string): Promise<string> {
-    try {
-      const res = await apiClient.post('/ai/explain', {
-        concept: lessonTitle,
-        lessonTitle,
-        content,
-        language: 'en',
-        level: 'beginner',
-      });
-      if (res.data?.success && res.data?.data?.explanation) {
-        return res.data.data.explanation;
-      }
-    } catch {
-      // Fallback
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 550));
-    return `### 👶 Beginner Mode: Simple Analogy for **${lessonTitle}**\n\nLet's keep it simple! Imagine you are at a restaurant:\n- **You** are the customer (User Space).\n- **The Waiter** is the translator (Shell / System Call).\n- **The Kitchen** is the locked vault where the food is prepared (Kernel / Operating System).\n\nYou cannot go directly into the kitchen to make food. You tell the waiter what you want, and the waiter safely fetches it from the kitchen. This is exactly how user programs request data from the OS kernel!`;
+    return askRealTutor(`Explain "${lessonTitle}" for a complete beginner with a simple analogy and example.`, { lessonTitle, lessonContent: content, mode: 'explain_simple' });
   }
 
   async generateAdvancedExplanation(lessonTitle: string, content: string): Promise<string> {
-    try {
-      const res = await apiClient.post('/ai/explain', {
-        concept: lessonTitle,
-        lessonTitle,
-        content,
-        language: 'en',
-        level: 'advanced',
-      });
-      if (res.data?.success && res.data?.data?.explanation) {
-        return res.data.data.explanation;
-      }
-    } catch {
-      // Fallback
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    return `### 🚀 Advanced Mode: Deep Dive Architecture for **${lessonTitle}**\n\nAnalyzing micro-architecture mechanics:\n- **Privilege Transition**: Transfers control from ring 3 to ring 0 via software trap vectors (\`int 0x80\` or \`syscall\` instruction).\n- **Context Saving**: CPU registers are saved to the kernel stack.\n- **Vector Dispatch**: The system call handler queries the syscall dispatch table to find the requested function pointer.\n- **MMU Isolation**: Ensures memory pages remain strictly bounded between virtual spaces.`;
+    return askRealTutor(`Explain "${lessonTitle}" in advanced depth: architecture, internals, trade-offs.`, { lessonTitle, lessonContent: content });
   }
 
-  async generateExamplesExplanation(lessonTitle: string, _content: string): Promise<string> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return `### 💡 Practical Real-World Examples - **${lessonTitle}**\n\n1. **Cloud Orchestration**: Automating micro-instance checks using bash scripts that run telemetry monitoring commands.\n2. **Security Audits**: Scanning authentication authorization access logs with tools like \`grep\` or \`awk\` to find failed logins.\n3. **Storage Quota Enforcement**: Creating user permissions and directory access rights to prevent data corruption.`;
+  async generateExamplesExplanation(lessonTitle: string, content: string): Promise<string> {
+    return askRealTutor(`Give practical real-world examples of "${lessonTitle}" with short code where helpful.`, { lessonTitle, lessonContent: content, mode: 'explain_simple' });
   }
 
   async generateSummary(_lessonId: string, lessonTitle: string, _content: string): Promise<LessonSummary> {

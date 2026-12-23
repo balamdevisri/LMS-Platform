@@ -288,7 +288,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       const { answer, provider: prov, sources: srcs, followups: fups, cached: wasCached } = await askAiTutor(
         {
           question: trainerMode ? `Act as my personal trainer/teacher. Teach step by step, ask me one check question at the end, correct my mistakes gently, keep it conversational and suitable for voice. Student said: ${cleanPrompt}` : cleanPrompt,
-          course_slug: courseTitle,
+          course_slug: courseSlug || courseTitle,
           lesson_title: lessonTitle,
           lesson_content: (lessonContent || '').slice(0, 6000),
           mode: activeMode,
