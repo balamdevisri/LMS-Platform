@@ -13,9 +13,9 @@ declare global {
 }
 
 /**
- * Dismiss the inline splash from index.html (logo drawn stroke by stroke).
+ * Dismiss the inline splash from index.html (actual 3D logo building reveal).
  * It paints before the JS bundle, so we only hold it long enough for the
- * logo to finish drawing (min ~2.6s from first paint: every stroke/fill/node completes (~2.1s), completed logo holds with glow, then fade), then fade out.
+ * logo to finish building (min ~2.6s from first paint: reveal completes ~1.75s, completed logo holds with glow, then fade), then fade out.
  * The 6s failsafe in index.html covers a failed bundle.
  */
 function useSplashDismiss() {
