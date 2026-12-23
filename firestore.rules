@@ -224,6 +224,11 @@ service cloud.firestore {
 
     // RAG tutor chunks + embeddings: backend (Admin SDK) only.
     // Clients never read/write; admin can inspect in console via isAdmin.
+    // AI Tutor student memory: own session only
+    match /tutorSessions/{userId} {
+      allow read, create, update, delete: if isOwner(userId) || isAdmin();
+    }
+
     match /ragChunks/{chunkId} {
       allow read, write: if isAdmin();
     }

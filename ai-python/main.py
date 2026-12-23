@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from rag_tutor import rag_answer, rag_configured
+from rag_tutor import rag_answer, rag_configured, student_context_text, trainer_system_prompt
 from course_generator import (
     LessonAction,
     clean_markdown_text,
@@ -61,6 +61,16 @@ class TutorHistoryTurn(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
 
 
+class StudentContext(BaseModel):
+    xp: int | None = None
+    level: int | None = None
+    streak_days: int | None = None
+    weak_topics: list[str] = Field(default_factory=list, max_length=8)
+    recent_quiz_summary: str = Field(default="", max_length=500)
+    current_lesson: str = Field(default="", max_length=300)
+    progress_summary: str = Field(default="", max_length=500)
+
+
 class TutorRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
     course_slug: str | None = None
@@ -72,6 +82,7 @@ class TutorRequest(BaseModel):
     history: list[TutorHistoryTurn] = Field(default_factory=list)
     use_rag: bool = True
     trainer: bool = False
+    student_context: StudentContext | None = None
 
 
 class RecommendRequest(BaseModel):
@@ -175,7 +186,8 @@ def ai_tutor(req: TutorRequest, request: Request) -> dict[str, Any]:
 
             client = genai.Client(api_key=GEMINI_API_KEY)
             prompt_parts = [
-                "You are KaizenQ's advanced engineering AI Tutor.",
+                trainer_system_prompt(req),
+                student_context_text(req),
                 f"Mode ({req.mode}): {mode_instructions[req.mode]}",
                 f"Language style: {lang_instruction}",
                 f"Course: {req.course_slug or 'General'} | Lesson: {req.lesson_title or 'General'}",

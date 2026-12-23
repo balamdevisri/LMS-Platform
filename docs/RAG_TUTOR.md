@@ -91,3 +91,12 @@ Deleted lessons: stale chunks remain until manually cleaned (Phase 6 task).
 - **Phase 6 Safety/cost**: Firebase ID-token verification on /ai/tutor
   (currently rate-limit only), per-user daily quota, answer cache for common
   questions, admin usage dashboard, stale-chunk cleanup job.
+
+## Phase 3+4 (2026-12-23)
+- Trainer brain: step-by-step, one check question, gentle correction, voice-friendly,
+  Telugu-mix, citations, honest partial-index behaviour (upload was 1000/1947,
+  rate-limited; resume upload next day — tutor falls back gracefully meanwhile).
+- Student memory: frontend sends own XP/level/streak, weak topics + recent quiz
+  summary (local + own quizAttempts), current lesson; backend personalizes.
+- Sessions: `tutorSessions/{uid}` own-uid only (publish updated firestore.rules);
+  recent turns loaded as context on next tutor use.

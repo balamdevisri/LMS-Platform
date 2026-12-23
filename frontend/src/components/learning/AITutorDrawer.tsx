@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { askAiTutor, warmUpAiTutor, type TutorSource } from '@/services/aiTutorService';
+import { askAiTutor, warmUpAiTutor, collectStudentContext, saveTutorSession, loadTutorSession, type TutorSource } from '@/services/aiTutorService';
 import {
   Bot,
   X,
@@ -259,6 +259,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     setIsTyping(true);
 
     try {
+      const [studentContext, priorSession] = await Promise.all([collectStudentContext(lessonTitle), loadTutorSession()]);
       const { answer, provider: prov, sources: srcs } = await askAiTutor(
         {
           question: trainerMode ? `Act as my personal trainer/teacher. Teach step by step, ask me one check question at the end, correct my mistakes gently, keep it conversational and suitable for voice. Student said: ${cleanPrompt}` : cleanPrompt,
@@ -267,7 +268,8 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
           lesson_content: (lessonContent || '').slice(0, 6000),
           mode: activeMode,
           language_style: languageStyle,
-          history: historySnapshot,
+          history: [...priorSession, ...historySnapshot].slice(-8),
+          student_context: studentContext,
           use_rag: true,
           trainer: trainerMode,
         },
@@ -303,6 +305,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     };
 
     setMessages((prev) => [...prev, aiReply]);
+    void saveTutorSession([...historySnapshot, { role: 'user' as const, text: cleanPrompt }, { role: 'assistant' as const, text: aiText }], lessonTitle);
     setIsTyping(false);
     if (voiceOnRef.current) speak(aiText);
   };
