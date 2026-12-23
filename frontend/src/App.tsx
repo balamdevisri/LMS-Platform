@@ -15,7 +15,7 @@ declare global {
 /**
  * Dismiss the inline splash from index.html (actual 3D logo building reveal).
  * It paints before the JS bundle, so we only hold it long enough for the
- * logo to finish building (min ~2.6s from first paint: reveal completes ~1.75s, completed logo holds with glow, then fade), then fade out.
+ * logo to finish building (min ~4.35s from first paint: reveal completes ~1.75s, completed logo holds with glow, then fade), then fade out.
  * The 6s failsafe in index.html covers a failed bundle.
  */
 function useSplashDismiss() {
@@ -23,7 +23,7 @@ function useSplashDismiss() {
     const splash = document.getElementById('kq-splash');
     if (!splash) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const minShow = reduced ? 250 : 3200;
+    const minShow = reduced ? 250 : 4350;
     const elapsed = performance.now() - (window.__kqSplashStart ?? performance.now());
     const wait = Math.max(0, minShow - elapsed);
     const exitTimer = setTimeout(() => {

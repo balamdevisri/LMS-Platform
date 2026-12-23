@@ -6,16 +6,16 @@ import React, { useEffect } from 'react';
  * Circuit nodes -> Q ring -> K -> arrow -> tail -> full logo + flare.
  */
 const PARTICLES: Array<[number, number, number]> = [
-  [-260, -120, 0.05], [-210, 90, 0.18], [-150, -170, 0.3], [240, -140, 0.1],
-  [280, 70, 0.24], [180, 170, 0.36], [-300, 10, 0.42], [310, -30, 0.5],
-  [-110, 200, 0.55], [120, -210, 0.62], [-240, -60, 0.7], [220, 130, 0.78],
+  [-260, -120, 0.15], [-210, 90, 0.35], [-150, -170, 0.95], [240, -140, 1.15],
+  [280, 70, 1.85], [180, 170, 2.05], [-300, 10, 2.65], [310, -30, 2.8],
+  [-110, 200, 3.1], [120, -210, 3.25], [-240, -60, 0.55], [220, 130, 1.45],
 ];
 
 export const LoadingScreen: React.FC<{ onComplete?: () => void }> = ({ onComplete }) => {
   useEffect(() => {
     if (!onComplete) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t = setTimeout(onComplete, reduced ? 250 : 3200);
+    const t = setTimeout(onComplete, reduced ? 250 : 4350);
     return () => clearTimeout(t);
   }, [onComplete]);
 
@@ -30,10 +30,15 @@ export const LoadingScreen: React.FC<{ onComplete?: () => void }> = ({ onComplet
             ))}
           </span>
           <img className="kq-piece kq-p-circuit" src="/brand/kaizenq-logo.webp" alt="" />
+          <img className="kq-edge kq-e-circuit" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-piece kq-p-ring" src="/brand/kaizenq-logo.webp" alt="" />
+          <img className="kq-edge kq-e-ring" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-piece kq-p-k" src="/brand/kaizenq-logo.webp" alt="" />
+          <img className="kq-edge kq-e-k" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-piece kq-p-arrow" src="/brand/kaizenq-logo.webp" alt="" />
+          <img className="kq-edge kq-e-arrow" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-piece kq-p-tail" src="/brand/kaizenq-logo.webp" alt="" />
+          <img className="kq-edge kq-e-tail" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-logo-final" src="/brand/kaizenq-logo.webp" alt="" />
           <img className="kq-logo-reflect" src="/brand/kaizenq-logo.webp" alt="" />
           <span className="kq-flare" />
