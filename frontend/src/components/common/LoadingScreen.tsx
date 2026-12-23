@@ -15,7 +15,7 @@ export const LoadingScreen: React.FC<{ onComplete?: () => void }> = ({ onComplet
   useEffect(() => {
     if (!onComplete) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t = setTimeout(onComplete, reduced ? 250 : 4350);
+    const t = setTimeout(onComplete, reduced ? 250 : 2950);
     return () => clearTimeout(t);
   }, [onComplete]);
 
