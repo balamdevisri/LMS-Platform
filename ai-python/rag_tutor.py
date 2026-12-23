@@ -15,12 +15,13 @@ Env:
   FIREBASE_SERVICE_ACCOUNT_PATH   service-account JSON path (Render secret file)
   FIREBASE_SERVICE_ACCOUNT_JSON   alternative: raw JSON in env var
   RAG_TOP_K                       default 5
-  RAG_MAX_DISTANCE                cosine distance cutoff, default 0.65
+  RAG_MAX_DISTANCE                cosine distance cutoff, default 0.45 (strict)
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 _db = None
@@ -75,6 +76,23 @@ def _embed_query(client: Any, question: str) -> list[float]:
     return list(resp.embeddings[0].values)
 
 
+
+_STOP={"what","is","a","an","the","explain","simply","with","example","how","why","when","where","which","give","tell","about","in","of","to","for","and","or","please","me","i","do","does","can","you"}
+def _terms(q):
+    return {w for w in re.findall(r"[a-z0-9+#.]{3,}",q.lower()) if w not in _STOP}
+def _relevant(question,data):
+    """Guard against loose vector hits (e.g. React question -> AWS chunk when
+    React chunks are not uploaded yet). Very strong vector hits pass alone;
+    otherwise a question keyword must appear in chunk title/text."""
+    dist=float(data.get("distance",1.0))
+    if dist<=0.30:
+        return True
+    terms=_terms(question)
+    if not terms:
+        return True
+    hay=" ".join(str(data.get(k,"")) for k in ("courseSlug","courseTitle","moduleTitle","lessonTitle","text")).lower()
+    return any(term in hay for term in terms)
+
 def retrieve(question: str, course_slug: str | None = None) -> list[dict[str, Any]]:
     """Top-k course chunks for the question; [] if RAG unavailable."""
     db = _firestore()
@@ -99,13 +117,14 @@ def retrieve(question: str, course_slug: str | None = None) -> list[dict[str, An
                 distance_result_field="distance",
             ).get()
             hits = []
-            max_dist = float(os.getenv("RAG_MAX_DISTANCE", "0.65"))
+            max_dist = float(os.getenv("RAG_MAX_DISTANCE", "0.45"))
             for d in docs:
                 data = d.to_dict() or {}
-                if float(data.get("distance", 1.0)) <= max_dist:
+                if float(data.get("distance", 1.0)) <= max_dist and _relevant(question, data):
                     hits.append(data)
             if hits:
-                return hits
+                best=min(float(h.get("distance",1.0)) for h in hits)
+                return [h for h in hits if float(h.get("distance",1.0)) <= best+0.15]
         return []
     except Exception:
         return []  # index not ready / quota / etc. -> caller falls back

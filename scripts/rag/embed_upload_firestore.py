@@ -30,10 +30,14 @@ def main() -> None:
     ap.add_argument("--apply", action="store_true", help="actually embed + upload (default dry-run)")
     ap.add_argument("--chunks", default=str(HERE / "chunks.json"))
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--course", default="", help="only this courseSlug (e.g. react-js-complete-course)")
     ap.add_argument("--batch", type=int, default=50, help="Firestore batch size (max 500)")
     args = ap.parse_args()
 
     chunks = json.loads(Path(args.chunks).read_text(encoding="utf-8"))
+    if args.course:
+        chunks = [c for c in chunks if c.get("courseSlug") == args.course]
+        print(f"Course filter {args.course}: {len(chunks)} chunks")
     if args.limit:
         chunks = chunks[: args.limit]
     model = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
@@ -70,28 +74,26 @@ def main() -> None:
         if existing.get(c["id"]) != h:
             todo.append(c)
     print(f"Already uploaded: {len(chunks)-len(todo)}  To embed/upload: {len(todo)}")
+    # Interleave courses: a rate-limited partial upload then covers ALL courses
+    # (alphabetical order left React/TypeScript/etc. with zero chunks uploaded).
+    from collections import defaultdict, deque
+    by_course = defaultdict(deque)
+    for c in todo: by_course[c.get("courseSlug","")].append(c)
+    interleaved = []
+    while by_course:
+        for slug in list(by_course):
+            interleaved.append(by_course[slug].popleft())
+            if not by_course[slug]: del by_course[slug]
+    todo = interleaved
 
     done = 0
     for start in range(0, len(todo), args.batch):
         group = todo[start:start + args.batch]
         texts = [f"{c['courseTitle']} > {c['moduleTitle']} > {c['lessonTitle']}\n{c['text']}" for c in group]
-        resp = None
-        for attempt in range(1, 6):
-            try:
-                resp = client.models.embed_content(
-                    model=model, contents=texts,
-                    config=types.EmbedContentConfig(task_type="RETRIEVAL_DOCUMENT", output_dimensionality=dim),
-                )
-                break
-            except Exception as exc:
-                if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
-                    wait_s = 62
-                    print(f"  rate limit hit (attempt {attempt}/5), waiting {wait_s}s...")
-                    time.sleep(wait_s)
-                else:
-                    raise
-        if resp is None:
-            sys.exit("Failed after 5 rate-limit retries. Re-run to resume.")
+        resp = client.models.embed_content(
+            model=model, contents=texts,
+            config=types.EmbedContentConfig(task_type="RETRIEVAL_DOCUMENT", output_dimensionality=dim),
+        )
         batch = db.batch()
         for c, emb in zip(group, resp.embeddings):
             batch.set(col.document(c["id"]), {**c, "embedding": Vector(list(emb.values)),

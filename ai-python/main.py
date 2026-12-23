@@ -209,10 +209,12 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
         for h in req.history[-8:]
     )
 
+    rag_no_context = False
     if req.use_rag:
         rag = rag_answer(req, mode_instructions[req.mode], lang_instruction)
         if rag:
             return rag
+        rag_no_context = True  # no relevant KaizenQ chunks (index may be partial)
 
     if GEMINI_API_KEY:
         try:
@@ -226,6 +228,8 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
                 f"Language style: {lang_instruction}",
                 f"Course: {req.course_slug or 'General'} | Lesson: {req.lesson_title or 'General'}",
             ]
+            if rag_no_context and not lesson_excerpt:
+                prompt_parts.append("No relevant KaizenQ course context was retrieved for this question (the course index may still be uploading). Teach general basics only, clearly labelled as general, do NOT cite sources or invent KaizenQ lesson content, and stay strictly on the student's question topic.")
             if lesson_excerpt:
                 prompt_parts.append(f"Lesson Content Reference:\n{lesson_excerpt}")
             if req.student_code.strip():

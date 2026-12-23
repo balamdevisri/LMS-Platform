@@ -55,7 +55,7 @@ Fallback: any RAG failure -> existing non-RAG Gemini tutor (nothing breaks).
    `FIREBASE_SERVICE_ACCOUNT_JSON` = full service-account JSON as one env var
    (or secret file + `FIREBASE_SERVICE_ACCOUNT_PATH`), optional
    `EMBEDDING_MODEL=gemini-embedding-001`, `EMBEDDING_DIM=768`,
-   `RAG_TOP_K=5`, `RAG_MAX_DISTANCE=0.65`. Redeploy Render.
+   `RAG_TOP_K=5`, `RAG_MAX_DISTANCE=0.45`. Redeploy Render.
 7. **Verify**: `GET /health` -> `"rag_configured": true`; ask tutor a lesson
    question -> answer with [1] citations + Sources list in drawer.
 
@@ -68,7 +68,7 @@ Fallback: any RAG failure -> existing non-RAG Gemini tutor (nothing breaks).
 | EMBEDDING_MODEL | both | gemini-embedding-001 |
 | EMBEDDING_DIM | both (must match index) | 768 |
 | GEMINI_MODEL | Render | gemini-3.8-flash |
-| RAG_TOP_K / RAG_MAX_DISTANCE | Render | 5 / 0.65 |
+| RAG_TOP_K / RAG_MAX_DISTANCE | Render | 5 / 0.45 (strict; keyword relevance guard also applied) |
 
 ## Costs (approx)
 - Embeddings one-time: 1,947 chunks ~ 1.6M chars (~400k tokens) — well under
@@ -115,3 +115,7 @@ Deleted lessons: stale chunks remain until manually cleaned (Phase 6 task).
   summary (local + own quizAttempts), current lesson; backend personalizes.
 - Sessions: `tutorSessions/{uid}` own-uid only (publish updated firestore.rules);
   recent turns loaded as context on next tutor use.
+
+
+## Wrong-topic answer fix (2026-12-23)
+First 1,000 uploaded chunks covered only aws/c/DSA/DBMS/docker/git/java(partial) — React chunks start at position 1,526, so React questions retrieved loose AWS/Linux hits (distance cutoff 0.65) and the wrong answer was cached. Fixes: cutoff 0.45 + keyword relevance guard + relative-distance filter, cache version v2 (old entries ignored), only grounded RAG answers with sources are cached, no-context fallback teaches labelled general basics on-topic, upload script interleaves courses and supports `--course react-js-complete-course` to prioritise a course.

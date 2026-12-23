@@ -27,6 +27,7 @@ from rag_tutor import firestore_db
 _mem_quota: dict[str, int] = {}
 _mem_cache: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
 _MEM_CACHE_MAX = 200
+CACHE_VERSION = "v2"  # bump to invalidate wrong/partial-index cached answers
 
 
 def require_auth() -> bool:
@@ -124,7 +125,7 @@ def cache_key(req: Any) -> str | None:
     q = re.sub(r"\s+", " ", (req.question or "").strip().lower())
     if len(q) < 8:
         return None
-    raw = "|".join([q, str(req.course_slug or ""), str(req.lesson_title or ""),
+    raw = "|".join([CACHE_VERSION, q, str(req.course_slug or ""), str(req.lesson_title or ""),
                     str(req.mode), str(req.language_style), str(bool(req.trainer))])
     return hashlib.sha256(raw.encode()).hexdigest()[:40]
 
@@ -168,7 +169,7 @@ def _mem_put(key: str, value: dict[str, Any]) -> None:
 
 
 def cache_put(key: str, result: dict[str, Any]) -> None:
-    if not result.get("answer") or result.get("provider") in ("fallback", "local-heuristic"):
+    if not result.get("answer") or result.get("provider") != "gemini-rag" or not result.get("sources"):  # never cache generic/fallback: partial index answers must not stick for 14 days
         return
     value = {"answer": result["answer"], "provider": result.get("provider", ""),
              "sources": result.get("sources", []), "followups": result.get("followups", [])}
@@ -178,7 +179,7 @@ def cache_put(key: str, result: dict[str, Any]) -> None:
         return
     try:
         db.collection("tutorCache").document(key).set({
-            **value, "hits": 0, "createdAt": datetime.now(timezone.utc),
+            **value, "cacheVersion": CACHE_VERSION, "hits": 0, "createdAt": datetime.now(timezone.utc),
         }, merge=True)
     except Exception:
         pass
