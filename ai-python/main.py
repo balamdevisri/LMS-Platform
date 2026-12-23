@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from rag_tutor import rag_answer, rag_configured
 from course_generator import (
     LessonAction,
     clean_markdown_text,
@@ -69,6 +70,8 @@ class TutorRequest(BaseModel):
     mode: Literal["tutor", "explain_simple", "debug", "quiz", "interview"] = "tutor"
     language_style: Literal["english", "simple_telugu_mix"] = "english"
     history: list[TutorHistoryTurn] = Field(default_factory=list)
+    use_rag: bool = True
+    trainer: bool = False
 
 
 class RecommendRequest(BaseModel):
@@ -91,6 +94,7 @@ def health() -> dict[str, Any]:
         "service": "kaizenq-ai-python",
         "courses_loaded": len(load_course_index()),
         "gemini_configured": bool(GEMINI_API_KEY),
+        "rag_configured": rag_configured(),
         "razorpay_configured": bool(RAZORPAY_KEY_SECRET),
     }
 
@@ -159,6 +163,11 @@ def ai_tutor(req: TutorRequest, request: Request) -> dict[str, Any]:
         f"{'Student' if h.role == 'user' else 'Tutor'}: {h.text.strip()}"
         for h in req.history[-8:]
     )
+
+    if req.use_rag:
+        rag = rag_answer(req, mode_instructions[req.mode], lang_instruction)
+        if rag:
+            return rag
 
     if GEMINI_API_KEY:
         try:

@@ -10,6 +10,17 @@ export interface TutorPayload {
   mode?: string;
   language_style?: string;
   history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  use_rag?: boolean;
+  trainer?: boolean;
+}
+
+export interface TutorSource {
+  index: number;
+  courseSlug: string;
+  courseTitle: string;
+  moduleTitle: string;
+  lessonTitle: string;
+  lessonId: string;
 }
 
 let warmed = false;
@@ -25,7 +36,7 @@ export function warmUpAiTutor(): void {
 export async function askAiTutor(
   payload: TutorPayload,
   onSlow?: () => void
-): Promise<{ answer: string; provider: string }> {
+): Promise<{ answer: string; provider: string; sources: TutorSource[] }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
     const token = await firebaseAuth?.currentUser?.getIdToken();
@@ -50,7 +61,11 @@ export async function askAiTutor(
     if (res.status === 429) throw new Error('rate-limit');
     if (!res.ok) throw new Error(`http-${res.status}`);
     if (!data?.answer) throw new Error('empty');
-    return { answer: String(data.answer), provider: String(data.provider || 'gemini') };
+    return {
+      answer: String(data.answer),
+      provider: String(data.provider || 'gemini'),
+      sources: Array.isArray(data.sources) ? data.sources : [],
+    };
   } finally {
     if (slowTimer) window.clearTimeout(slowTimer);
   }

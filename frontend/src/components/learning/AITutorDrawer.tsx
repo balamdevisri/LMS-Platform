@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { askAiTutor, warmUpAiTutor } from '@/services/aiTutorService';
+import { askAiTutor, warmUpAiTutor, type TutorSource } from '@/services/aiTutorService';
 import {
   Bot,
   X,
@@ -35,6 +35,7 @@ interface Message {
   text: string;
   timestamp: string;
   provider?: string;
+  sources?: TutorSource[];
 }
 
 interface AITutorDrawerProps {
@@ -252,12 +253,13 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
 
     let aiText = '';
     let provider: string | undefined;
+    let aiSources: TutorSource[] | undefined;
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
 
     try {
-      const { answer, provider: prov } = await askAiTutor(
+      const { answer, provider: prov, sources: srcs } = await askAiTutor(
         {
           question: trainerMode ? `Act as my personal trainer/teacher. Teach step by step, ask me one check question at the end, correct my mistakes gently, keep it conversational and suitable for voice. Student said: ${cleanPrompt}` : cleanPrompt,
           course_slug: courseTitle,
@@ -266,11 +268,14 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
           mode: activeMode,
           language_style: languageStyle,
           history: historySnapshot,
+          use_rag: true,
+          trainer: trainerMode,
         },
         () => setIsWaking(true)
       );
       aiText = answer;
       provider = prov;
+      aiSources = srcs;
       setLastFailed(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -294,6 +299,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       text: aiText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       provider,
+      sources: aiSources,
     };
 
     setMessages((prev) => [...prev, aiReply]);
@@ -481,6 +487,16 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                       </div>
                     ) : (
                       <p className="whitespace-pre-wrap text-xs">{msg.text}</p>
+                    )}
+                    {msg.sender === 'ai' && msg.sources && msg.sources.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-800">
+                        <p className="text-[10px] font-bold text-cyan-400 mb-1">📚 Sources from KaizenQ lessons</p>
+                        {msg.sources.map((src) => (
+                          <p key={src.index} className="text-[10px] text-slate-400 leading-snug">
+                            [{src.index}] {src.courseTitle} › {src.moduleTitle} › {src.lessonTitle}
+                          </p>
+                        ))}
+                      </div>
                     )}
                     <div className="flex items-center justify-between gap-2 mt-1.5">
                       {msg.sender === 'ai' ? (

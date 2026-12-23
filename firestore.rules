@@ -222,6 +222,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // RAG tutor chunks + embeddings: backend (Admin SDK) only.
+    // Clients never read/write; admin can inspect in console via isAdmin.
+    match /ragChunks/{chunkId} {
+      allow read, write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
