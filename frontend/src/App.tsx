@@ -23,7 +23,7 @@ function useSplashDismiss() {
     const splash = document.getElementById('kq-splash');
     if (!splash) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const minShow = reduced ? 250 : 2600;
+    const minShow = reduced ? 250 : 3200;
     const elapsed = performance.now() - (window.__kqSplashStart ?? performance.now());
     const wait = Math.max(0, minShow - elapsed);
     const exitTimer = setTimeout(() => {

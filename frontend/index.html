@@ -120,40 +120,88 @@
     />
   </noscript>
 
-  <!-- KaizenQ splash: the actual 3D KaizenQ logo, revealed as it builds. Inline so it paints before the JS bundle. -->
+  <!-- KaizenQ cinematic splash: actual 3D logo builds piece by piece. Inline so it paints before the JS bundle. -->
   <style>
-    #kq-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(90% 70% at 50% 46%,#0a1228 0%,#050914 58%,#03050c 100%);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .5s cubic-bezier(.22,1,.36,1),visibility .5s}
-    #kq-splash.kq-light{background:radial-gradient(90% 70% at 50% 46%,#ffffff 0%,#f4f8ff 60%,#eaf1fe 100%);color:#0f172a}
+    #kq-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 42%,#0b1736 0%,#050914 52%,#01030a 100%);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .65s cubic-bezier(.22,1,.36,1),visibility .65s}
+    #kq-splash::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg at 50% 46%,transparent 0deg,rgba(56,189,248,.07) 18deg,transparent 42deg,rgba(0,119,255,.06) 80deg,transparent 118deg,rgba(34,211,238,.07) 170deg,transparent 205deg,rgba(59,130,246,.05) 260deg,transparent 300deg,rgba(56,189,248,.07) 340deg,transparent 360deg);-webkit-mask-image:radial-gradient(circle at 50% 46%,#000 0,transparent 62%);mask-image:radial-gradient(circle at 50% 46%,#000 0,transparent 62%);animation:kqRays 9s linear both;pointer-events:none}
+    #kq-splash::after{content:"";position:absolute;inset:0;background:radial-gradient(85% 70% at 50% 46%,transparent 42%,rgba(0,0,0,.62) 100%);pointer-events:none}
+    #kq-splash.kq-light{background:radial-gradient(120% 90% at 50% 42%,#ffffff 0%,#eef5ff 55%,#dbeafe 100%);color:#0f172a}
+    #kq-splash.kq-light::after{background:radial-gradient(85% 70% at 50% 46%,transparent 50%,rgba(37,99,235,.16) 100%)}
     #kq-splash.kq-splash-exit{opacity:0;visibility:hidden;pointer-events:none}
-    #kq-splash.kq-splash-exit .kq-splash-stage{transform:scale(.985);opacity:0}
-    .kq-splash-stage{display:flex;flex-direction:column;align-items:center;gap:20px;transition:transform .5s cubic-bezier(.22,1,.36,1),opacity .4s ease}
-    .kq-logo-real{position:relative;width:min(68vw,288px);aspect-ratio:360/239;animation:kqLogoSettle 1.75s cubic-bezier(.22,1,.36,1) both}
-    .kq-logo-real img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
-    .kq-logo-ghost{opacity:.10;filter:grayscale(1) brightness(2.4) blur(1px)}
-    .kq-logo-main{-webkit-mask-image:linear-gradient(100deg,#000 0 42%,transparent 58%);mask-image:linear-gradient(100deg,#000 0 42%,transparent 58%);-webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:kqLogoBuild 1.65s cubic-bezier(.65,0,.25,1) .08s both}
+    #kq-splash.kq-splash-exit .kq-splash-stage{transform:scale(1.04);opacity:0;filter:blur(6px)}
+    .kq-splash-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:26px;animation:kqCamera 3.1s cubic-bezier(.22,1,.36,1) both;transition:transform .65s cubic-bezier(.22,1,.36,1),opacity .55s ease,filter .65s ease;will-change:transform,opacity}
+    .kq-bloom{position:absolute;left:50%;top:42%;width:min(92vw,560px);aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(0,160,255,.34) 0%,rgba(0,110,255,.16) 34%,transparent 68%);filter:blur(10px);opacity:0;animation:kqBloom 3s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+    .kq-logo-real{position:relative;width:min(74vw,340px);aspect-ratio:360/239}
+    .kq-logo-real img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;will-change:transform,opacity,filter}
+    .kq-piece{opacity:0}
+    .kq-p-circuit{clip-path:inset(32% 62% 26% 0);animation:kqPieceL .75s cubic-bezier(.22,1,.36,1) .15s both}
+    .kq-p-ring{-webkit-mask-image:radial-gradient(circle at 57% 47%,transparent 0 30.5%,#000 32% 45%,transparent 46.5%);mask-image:radial-gradient(circle at 57% 47%,transparent 0 30.5%,#000 32% 45%,transparent 46.5%);animation:kqPieceRing 1s cubic-bezier(.22,1,.36,1) .5s both}
+    .kq-p-k{clip-path:inset(23% 25% 9% 35%);animation:kqPieceK .8s cubic-bezier(.22,1,.36,1) 1.05s both}
+    .kq-p-arrow{clip-path:inset(38% 26% 30% 59%);animation:kqPieceArrow .65s cubic-bezier(.34,1.4,.4,1) 1.5s both}
+    .kq-p-tail{clip-path:polygon(62% 67%,95% 93%,81% 93%,63% 75%);animation:kqPieceTail .7s cubic-bezier(.22,1,.36,1) 1.75s both}
+    .kq-logo-final{opacity:0;animation:kqFinal 1s cubic-bezier(.22,1,.36,1) 2.05s both}
+    .kq-logo-reflect{transform:scaleY(-1);top:102%;opacity:0;-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.20),transparent 55%);mask-image:linear-gradient(to top,rgba(0,0,0,.20),transparent 55%);filter:blur(3px);animation:kqReflect .9s ease 2.25s both}
+    .kq-flare{position:absolute;left:67%;top:38%;width:180px;height:180px;transform:translate(-50%,-50%) scale(.2);background:radial-gradient(circle,#fff 0%,rgba(165,231,255,.85) 8%,rgba(56,189,248,.35) 26%,transparent 65%);mix-blend-mode:screen;opacity:0;pointer-events:none;animation:kqFlare .9s cubic-bezier(.22,1,.36,1) 2.12s both}
+    .kq-flare::before,.kq-flare::after{content:"";position:absolute;left:50%;top:50%;background:linear-gradient(90deg,transparent,rgba(190,240,255,.9),transparent);transform:translate(-50%,-50%)}
+    .kq-flare::before{width:260px;height:2px}
+    .kq-flare::after{width:2px;height:150px;background:linear-gradient(180deg,transparent,rgba(190,240,255,.8),transparent)}
     .kq-logo-shine{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-    .kq-logo-shine::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:38%;background:linear-gradient(100deg,transparent,rgba(160,225,255,.28),transparent);transform:translateX(-160%) skewX(-14deg);animation:kqLogoShine .85s ease 1.28s both}
-    .kq-splash-word{font-size:15px;font-weight:800;letter-spacing:.52em;text-indent:.52em;text-transform:uppercase;opacity:0;animation:kqWordIn .55s cubic-bezier(.22,1,.36,1) 1.55s forwards}
+    .kq-logo-shine::after{content:"";position:absolute;top:-25%;bottom:-25%;left:0;width:34%;background:linear-gradient(100deg,transparent,rgba(190,235,255,.34),transparent);transform:translateX(-180%) skewX(-16deg);animation:kqLogoShine .95s cubic-bezier(.65,0,.25,1) 2.18s both}
+    .kq-particles{position:absolute;inset:-38% -30%;pointer-events:none}
+    .kq-particles i{position:absolute;left:50%;top:48%;width:5px;height:5px;border-radius:50%;background:#7dd3fc;box-shadow:0 0 12px 3px rgba(56,189,248,.75);opacity:0;animation:kqParticle 1.9s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d)}
+    .kq-splash-word{display:flex;font-size:16px;font-weight:800;letter-spacing:.52em;text-indent:.52em;text-transform:uppercase}
+    .kq-splash-word span{opacity:0;animation:kqLetter .6s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(2.28s + var(--i)*55ms)}
     .kq-splash-word b{color:#00b7ff;font-weight:800}
-    @keyframes kqLogoBuild{0%{-webkit-mask-position:105% 0;mask-position:105% 0;filter:blur(7px) saturate(.55) brightness(1.25)}55%{filter:blur(2px) saturate(.9) brightness(1.12)}100%{-webkit-mask-position:0% 0;mask-position:0% 0;filter:blur(0) saturate(1.08) brightness(1) drop-shadow(0 12px 28px rgba(0,140,255,.38))}}
-    @keyframes kqLogoSettle{0%{transform:scale(.93) translateY(8px)}70%{transform:scale(1.012) translateY(0)}100%{transform:scale(1)}}
-    @keyframes kqLogoShine{to{transform:translateX(340%) skewX(-14deg)}}
-    @keyframes kqWordIn{from{opacity:0;transform:translateY(8px);letter-spacing:.72em}to{opacity:1;transform:none;letter-spacing:.52em}}
-    @media (prefers-reduced-motion:reduce){#kq-splash *{animation:none!important}.kq-logo-main{-webkit-mask-position:0 0;mask-position:0 0;filter:drop-shadow(0 12px 28px rgba(0,140,255,.38))}.kq-logo-ghost,.kq-logo-shine{display:none}.kq-splash-word{opacity:1}}
+    @keyframes kqCamera{0%{transform:scale(1.09) translateY(10px)}55%{transform:scale(1.025) translateY(0)}100%{transform:scale(1)}}
+    @keyframes kqRays{from{transform:rotate(-7deg) scale(1.05);opacity:0}25%{opacity:1}to{transform:rotate(9deg) scale(1);opacity:.75}}
+    @keyframes kqBloom{0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}45%{opacity:.75}72%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}100%{opacity:.82;transform:translate(-50%,-50%) scale(1)}}
+    @keyframes kqPieceL{0%{opacity:0;transform:translateX(-34px) scale(.94);filter:blur(9px) brightness(1.9)}60%{opacity:1;filter:blur(2px) brightness(1.35)}100%{opacity:1;transform:none;filter:blur(0) brightness(1.06)}}
+    @keyframes kqPieceRing{0%{opacity:0;transform:scale(.82) rotate(-14deg);filter:blur(11px) brightness(1.8)}60%{opacity:1;filter:blur(2px) brightness(1.3)}100%{opacity:1;transform:none;filter:blur(0) brightness(1.05)}}
+    @keyframes kqPieceK{0%{opacity:0;transform:translateY(26px) scale(.92);filter:blur(10px) brightness(1.9)}60%{opacity:1;filter:blur(2px) brightness(1.35)}100%{opacity:1;transform:none;filter:blur(0) brightness(1.06)}}
+    @keyframes kqPieceArrow{0%{opacity:0;transform:translateY(30px) scale(.8);filter:blur(8px) brightness(2.1)}65%{opacity:1;transform:translateY(-4px) scale(1.04);filter:blur(1px) brightness(1.45)}100%{opacity:1;transform:none;filter:blur(0) brightness(1.08)}}
+    @keyframes kqPieceTail{0%{opacity:0;transform:translate(-22px,-14px) scale(.94);filter:blur(9px) brightness(1.9)}60%{opacity:1;filter:blur(2px) brightness(1.35)}100%{opacity:1;transform:none;filter:blur(0) brightness(1.06)}}
+    @keyframes kqFinal{0%{opacity:0;filter:blur(5px) brightness(1.5)}55%{opacity:1;filter:blur(0) brightness(1.16) drop-shadow(0 0 26px rgba(0,160,255,.75))}100%{opacity:1;filter:blur(0) brightness(1) drop-shadow(0 14px 34px rgba(0,140,255,.42))}}
+    @keyframes kqReflect{to{opacity:.55}}
+    @keyframes kqFlare{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(0deg)}35%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.55) rotate(18deg)}}
+    @keyframes kqLogoShine{to{transform:translateX(380%) skewX(-16deg)}}
+    @keyframes kqParticle{0%{opacity:0;transform:translate(var(--x),var(--y)) scale(.4)}22%{opacity:1}78%{opacity:.9}100%{opacity:0;transform:translate(0,0) scale(1.25)}}
+    @keyframes kqLetter{from{opacity:0;transform:translateY(12px);filter:blur(5px)}to{opacity:1;transform:none;filter:blur(0)}}
+    @media (prefers-reduced-motion:reduce){#kq-splash *{animation:none!important}#kq-splash::before{display:none}.kq-piece,.kq-particles,.kq-flare,.kq-logo-shine,.kq-logo-reflect{display:none}.kq-logo-final{opacity:1;filter:drop-shadow(0 14px 34px rgba(0,140,255,.42))}.kq-bloom{opacity:.7}.kq-splash-word span{opacity:1}}
   </style>
 </head>
 
 <body class="bg-white text-slate-900 font-sans antialiased selection:bg-sky-500 selection:text-white">
   
-  <!-- KaizenQ splash: actual logo building reveal -->
+  <!-- KaizenQ cinematic splash: actual logo builds piece by piece -->
   <div id="kq-splash" role="status" aria-label="Loading KaizenQ">
     <div class="kq-splash-stage">
+      <span class="kq-bloom"></span>
       <div class="kq-logo-real" aria-hidden="true">
-        <img class="kq-logo-ghost" src="/brand/kaizenq-logo.webp" alt="" />
-        <img class="kq-logo-main" src="/brand/kaizenq-logo.webp" alt="" fetchpriority="high" />
+        <span class="kq-particles">
+          <i style="--x:-260px;--y:-120px;--d:0.05s"></i>
+          <i style="--x:-210px;--y:90px;--d:0.18s"></i>
+          <i style="--x:-150px;--y:-170px;--d:0.3s"></i>
+          <i style="--x:240px;--y:-140px;--d:0.1s"></i>
+          <i style="--x:280px;--y:70px;--d:0.24s"></i>
+          <i style="--x:180px;--y:170px;--d:0.36s"></i>
+          <i style="--x:-300px;--y:10px;--d:0.42s"></i>
+          <i style="--x:310px;--y:-30px;--d:0.5s"></i>
+          <i style="--x:-110px;--y:200px;--d:0.55s"></i>
+          <i style="--x:120px;--y:-210px;--d:0.62s"></i>
+          <i style="--x:-240px;--y:-60px;--d:0.7s"></i>
+          <i style="--x:220px;--y:130px;--d:0.78s"></i>
+        </span>
+        <img class="kq-piece kq-p-circuit" src="/brand/kaizenq-logo.webp" alt="" />
+        <img class="kq-piece kq-p-ring" src="/brand/kaizenq-logo.webp" alt="" />
+        <img class="kq-piece kq-p-k" src="/brand/kaizenq-logo.webp" alt="" fetchpriority="high" />
+        <img class="kq-piece kq-p-arrow" src="/brand/kaizenq-logo.webp" alt="" />
+        <img class="kq-piece kq-p-tail" src="/brand/kaizenq-logo.webp" alt="" />
+        <img class="kq-logo-final" src="/brand/kaizenq-logo.webp" alt="" />
+        <img class="kq-logo-reflect" src="/brand/kaizenq-logo.webp" alt="" />
+        <span class="kq-flare"></span>
         <span class="kq-logo-shine"></span>
       </div>
-      <div class="kq-splash-word">Kaizen<b>Q</b></div>
+      <div class="kq-splash-word"><span style="--i:0">K</span><span style="--i:1">a</span><span style="--i:2">i</span><span style="--i:3">z</span><span style="--i:4">e</span><span style="--i:5">n</span><span style="--i:6"><b>Q</b></span></div>
     </div>
   </div>
   <script>
