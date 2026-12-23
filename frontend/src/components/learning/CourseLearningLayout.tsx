@@ -279,6 +279,12 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   // ── Selected lesson state ──────────────────────────────────────────────
   const [selectedLessonId, setSelectedLessonId] = useState<string | number>(() => {
     try {
+      const lessonParam = new URLSearchParams(window.location.search).get('lesson');
+      if (lessonParam && allLessons.some((l) => String(l.id) === String(lessonParam))) {
+        return lessonParam;
+      }
+    } catch {}
+    try {
       const lastActive = localStorage.getItem(`shaivika_last_active_${courseId}`);
       if (lastActive && allLessons.some((l) => String(l.id) === String(lastActive))) {
         return lastActive;
@@ -314,6 +320,14 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       }
     }
   }, [courseId, allLessons, selectedLessonId]);
+
+  useEffect(() => {
+    const lessonParam = new URLSearchParams(window.location.search).get('lesson');
+    if (lessonParam && allLessons.some((l) => String(l.id) === String(lessonParam))) {
+      setSelectedLessonId((prev) => (String(prev) === String(lessonParam) ? prev : lessonParam));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allLessons.length]);
 
   // ── Sidebar state ──────────────────────────────────────────────────────
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -1011,6 +1025,13 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
           lessonTitle={activeLessonFull.title}
           courseTitle={courseTitle}
           lessonContent={activeLessonFull.content}
+          courseSlug={String(courseId)}
+          onOpenLesson={(lessonId) => {
+            if (allLessons.some((l) => String(l.id) === String(lessonId))) {
+              setSelectedLessonId(lessonId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
         />
       </Suspense>
 

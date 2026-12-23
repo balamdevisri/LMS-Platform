@@ -106,7 +106,7 @@ export function warmUpAiTutor(): void {
 export async function askAiTutor(
   payload: TutorPayload,
   onSlow?: () => void
-): Promise<{ answer: string; provider: string; sources: TutorSource[] }> {
+): Promise<{ answer: string; provider: string; sources: TutorSource[]; followups: string[]; cached: boolean; quotaRemaining?: number }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
     const token = await firebaseAuth?.currentUser?.getIdToken();
@@ -128,13 +128,17 @@ export async function askAiTutor(
       window.clearTimeout(timeout);
     }
     const data = await res.json().catch(() => ({}));
-    if (res.status === 429) throw new Error('rate-limit');
+    if (res.status === 429) throw new Error(String(data?.detail || '').includes('Daily') ? 'daily-quota' : 'rate-limit');
+    if (res.status === 401) throw new Error('sign-in-required');
     if (!res.ok) throw new Error(`http-${res.status}`);
     if (!data?.answer) throw new Error('empty');
     return {
       answer: String(data.answer),
       provider: String(data.provider || 'gemini'),
       sources: Array.isArray(data.sources) ? data.sources : [],
+      followups: Array.isArray(data.followups) ? data.followups.filter((f: unknown) => typeof f === 'string').slice(0, 3) : [],
+      cached: Boolean(data.cached),
+      quotaRemaining: typeof data.quota_remaining === 'number' ? data.quota_remaining : undefined,
     };
   } finally {
     if (slowTimer) window.clearTimeout(slowTimer);

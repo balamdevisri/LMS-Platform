@@ -52,6 +52,11 @@ def _firestore():
     return _db
 
 
+def firestore_db():
+    """Shared Firestore client (or None) for tutor_guard cache/quota."""
+    return _firestore()
+
+
 def rag_configured() -> bool:
     return bool(os.getenv("GEMINI_API_KEY", "").strip()) and _firestore() is not None
 

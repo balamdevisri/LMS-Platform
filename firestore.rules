@@ -233,6 +233,15 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Phase 6 tutor cache + usage: backend (Admin SDK) writes; admin reads.
+    match /tutorCache/{cacheId} {
+      allow read, write: if isAdmin();
+    }
+    match /tutorUsage/{usageId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

@@ -81,16 +81,31 @@ Fallback: any RAG failure -> existing non-RAG Gemini tutor (nothing breaks).
 Re-run chunk + upload `--apply`; changed chunks re-embed, unchanged skip.
 Deleted lessons: stale chunks remain until manually cleaned (Phase 6 task).
 
-## Phase 3-6 plan
-- **Phase 3 Trainer brain**: stronger system prompt, check-question loop,
-  weak-topic detection from quizAttempts, Telugu-mix voice tuning.
-- **Phase 4 Student memory**: progress/XP/quiz context per student in prompt;
-  `tutorSessions` collection for conversation memory (own-uid rules).
-- **Phase 5 Voice/UI polish**: citation tap -> open lesson, follow-up chips,
-  streaming answers.
-- **Phase 6 Safety/cost**: Firebase ID-token verification on /ai/tutor
-  (currently rate-limit only), per-user daily quota, answer cache for common
-  questions, admin usage dashboard, stale-chunk cleanup job.
+## Phase 3-6 (done)
+- **Phase 3 Trainer brain** ✅ step-by-step, check question, gentle correction,
+  Telugu-mix, citations, honest no-context handling.
+- **Phase 4 Student memory** ✅ XP/level/streak/weak topics + `tutorSessions`.
+- **Phase 5 Voice/UI polish** ✅ citation tap opens the lesson (same course
+  in-place; other course via `/courses/:slug?mode=learn&lesson=:id`),
+  follow-up suggestion chips, typing reveal, voice speed (0.85/0.96/1.15x),
+  Stop/interrupt, cached-answer badge.
+- **Phase 6 Safety/cost** ✅ `ai-python/tutor_guard.py`:
+  - Firebase ID-token verification on /ai/tutor. Frontend already sends the
+    token when signed in. **Enforcement is OFF by default** so signed-out
+    students keep working; set Render env `TUTOR_REQUIRE_AUTH=true` to
+    require sign-in (needs `FIREBASE_SERVICE_ACCOUNT_JSON` on Render).
+  - Daily quota: `TUTOR_DAILY_LIMIT_USER` (default 100/user),
+    `TUTOR_DAILY_LIMIT_ANON` (default 20/IP). Firestore `tutorUsage`
+    (in-memory fallback), 429 with friendly message past the limit.
+  - Answer cache: context-free common questions cached in Firestore
+    `tutorCache` (+ in-memory), `TUTOR_CACHE_TTL_DAYS` default 14.
+    Personalized/history/code questions are never cached.
+  - Admin usage view: `/admin/tutor-usage` (questions/RAG/cache hits today,
+    most reused cached answers).
+  - Stale cleanup: `python scripts/rag/cleanup_stale_chunks.py`
+    (dry-run default, `--apply` deletes stale ragChunks + expired cache).
+  - Rules: `tutorCache`/`tutorUsage` admin-read, backend writes via Admin SDK.
+    **Publish updated firestore.rules after pulling.**
 
 ## Phase 3+4 (2026-12-23)
 - Trainer brain: step-by-step, one check question, gentle correction, voice-friendly,

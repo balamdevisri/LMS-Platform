@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -36,6 +37,8 @@ interface Message {
   timestamp: string;
   provider?: string;
   sources?: TutorSource[];
+  followups?: string[];
+  cached?: boolean;
 }
 
 interface AITutorDrawerProps {
@@ -44,6 +47,8 @@ interface AITutorDrawerProps {
   lessonTitle: string;
   courseTitle?: string;
   lessonContent?: string;
+  courseSlug?: string;
+  onOpenLesson?: (lessonId: string) => void;
 }
 
 const generateAIResponse = (userPrompt: string, courseTitle: string, lessonTitle: string, lessonContent: string): string => {
@@ -139,8 +144,11 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   onClose,
   lessonTitle,
   courseTitle = 'General Course',
-  lessonContent = ''
+  lessonContent = '',
+  courseSlug,
+  onOpenLesson
 }) => {
+  const navigate = useNavigate();
   const buildWelcomeMessage = (title: string): Message => ({
     id: `welcome_${title}`,
     sender: 'ai',
@@ -163,6 +171,8 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   const [speaking, setSpeaking] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const [trainerMode, setTrainerMode] = useState(false);
+  const [voiceRate, setVoiceRate] = useState(0.96);
+  const [revealed, setRevealed] = useState<Record<string, number>>({});
   const recognitionRef = useRef<any>(null);
   const voiceOnRef = useRef(false);
   voiceOnRef.current = voiceOn;
@@ -176,7 +186,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = languageStyle === 'simple_telugu_mix' ? 'en-IN' : 'en-IN';
-    u.rate = 0.96;
+    u.rate = voiceRate;
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     setSpeaking(true);
@@ -232,6 +242,19 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     }
   }, [messages, isTyping]);
 
+  const openSource = (src: TutorSource) => {
+    stopSpeaking();
+    if (onOpenLesson && src.lessonId && (!src.courseSlug || src.courseSlug === courseSlug)) {
+      onOpenLesson(String(src.lessonId));
+      onClose();
+      return;
+    }
+    if (src.courseSlug) {
+      onClose();
+      navigate(`/courses/${encodeURIComponent(src.courseSlug)}?mode=learn${src.lessonId ? `&lesson=${encodeURIComponent(String(src.lessonId))}` : ''}`);
+    }
+  };
+
   const sendPrompt = async (rawPrompt: string, overrideMode?: TutorMode) => {
     const cleanPrompt = rawPrompt.trim();
     if (!cleanPrompt || isTyping) return;
@@ -254,13 +277,15 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     let aiText = '';
     let provider: string | undefined;
     let aiSources: TutorSource[] | undefined;
+    let aiFollowups: string[] | undefined;
+    let aiCached = false;
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
 
     try {
       const [studentContext, priorSession] = await Promise.all([collectStudentContext(lessonTitle), loadTutorSession()]);
-      const { answer, provider: prov, sources: srcs } = await askAiTutor(
+      const { answer, provider: prov, sources: srcs, followups: fups, cached: wasCached } = await askAiTutor(
         {
           question: trainerMode ? `Act as my personal trainer/teacher. Teach step by step, ask me one check question at the end, correct my mistakes gently, keep it conversational and suitable for voice. Student said: ${cleanPrompt}` : cleanPrompt,
           course_slug: courseTitle,
@@ -278,11 +303,19 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       aiText = answer;
       provider = prov;
       aiSources = srcs;
+      aiFollowups = fups;
+      aiCached = wasCached;
       setLastFailed(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setLastFailed({ prompt: cleanPrompt, mode: activeMode });
-      if (msg === 'rate-limit') {
+      if (msg === 'daily-quota') {
+        aiText = '🌙 Daily AI Tutor limit reached for today. Please try again tomorrow.';
+        provider = 'quota';
+      } else if (msg === 'sign-in-required') {
+        aiText = '🔐 Please sign in to use the AI Tutor.';
+        provider = 'auth';
+      } else if (msg === 'rate-limit') {
         aiText = '⏳ AI Tutor rate limit reached. Please wait a minute and tap Retry.';
         provider = 'rate-limited';
       } else {
@@ -302,9 +335,22 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       provider,
       sources: aiSources,
+      followups: aiFollowups,
+      cached: aiCached,
     };
 
     setMessages((prev) => [...prev, aiReply]);
+    // Typing reveal (client-side; full text already saved/spoken)
+    setRevealed((prev) => ({ ...prev, [aiReply.id]: 0 }));
+    const total = aiText.length;
+    const step = Math.max(24, Math.ceil(total / 40));
+    const timer = window.setInterval(() => {
+      setRevealed((prev) => {
+        const next = Math.min(total, (prev[aiReply.id] || 0) + step);
+        if (next >= total) window.clearInterval(timer);
+        return { ...prev, [aiReply.id]: next };
+      });
+    }, 30);
     void saveTutorSession([...historySnapshot, { role: 'user' as const, text: cleanPrompt }, { role: 'assistant' as const, text: aiText }], lessonTitle);
     setIsTyping(false);
     if (voiceOnRef.current) speak(aiText);
@@ -382,6 +428,10 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <button type="button" onClick={() => { if (voiceOn) stopSpeaking(); setVoiceOn(!voiceOn); }} className={`p-1.5 rounded-lg border transition-all cursor-pointer ${voiceOn ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'}`} title={speechSupported ? 'Voice replies on/off' : 'Voice replies not supported in this browser'}>
                   {voiceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+                <button type="button" onClick={() => setVoiceRate((r) => (r < 0.9 ? 0.96 : r < 1.05 ? 1.15 : 0.85))}
+                  className="px-1.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold cursor-pointer" title="Voice speed">
+                  {voiceRate.toFixed(2).replace(/0$/, '')}x
                 </button>
                 <button
                   type="button"
@@ -486,18 +536,29 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                   >
                     {msg.sender === 'ai' ? (
                       <div className="prose prose-invert prose-xs max-w-none text-xs leading-relaxed [&_pre]:bg-slate-950 [&_pre]:p-2.5 [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-slate-800 [&_pre]:overflow-x-auto [&_code]:text-cyan-300 [&_p]:my-1.5 [&_ul]:my-1.5 [&_ol]:my-1.5">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.text}</ReactMarkdown>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{revealed[msg.id] !== undefined && revealed[msg.id] < msg.text.length ? msg.text.slice(0, revealed[msg.id]) + '▍' : msg.text}</ReactMarkdown>
                       </div>
                     ) : (
                       <p className="whitespace-pre-wrap text-xs">{msg.text}</p>
                     )}
                     {msg.sender === 'ai' && msg.sources && msg.sources.length > 0 && (
                       <div className="mt-2 pt-2 border-t border-slate-800">
-                        <p className="text-[10px] font-bold text-cyan-400 mb-1">📚 Sources from KaizenQ lessons</p>
+                        <p className="text-[10px] font-bold text-cyan-400 mb-1">📚 Sources from KaizenQ lessons{msg.cached ? ' · ⚡ instant (cached)' : ''}</p>
                         {msg.sources.map((src) => (
-                          <p key={src.index} className="text-[10px] text-slate-400 leading-snug">
-                            [{src.index}] {src.courseTitle} › {src.moduleTitle} › {src.lessonTitle}
-                          </p>
+                          <button key={src.index} type="button" onClick={() => openSource(src)} title="Open this lesson"
+                            className="block w-full text-left text-[10px] leading-snug px-2 py-1.5 mb-1 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300 hover:border-cyan-500/60 hover:text-cyan-200 cursor-pointer transition-colors">
+                            <span className="text-cyan-400 font-bold">[{src.index}]</span> {src.courseTitle} › {src.moduleTitle} › <span className="font-semibold">{src.lessonTitle}</span> <span className="text-cyan-400">↗ open lesson</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {msg.sender === 'ai' && msg.followups && msg.followups.length > 0 && msg.id === messages[messages.length - 1]?.id && !isTyping && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {msg.followups.map((f) => (
+                          <button key={f} type="button" onClick={() => void sendPrompt(f)}
+                            className="px-2.5 py-1 rounded-full bg-cyan-500/10 hover:bg-cyan-500/25 text-[10px] font-semibold text-cyan-300 border border-cyan-500/40 cursor-pointer transition-colors">
+                            {f}
+                          </button>
                         ))}
                       </div>
                     )}

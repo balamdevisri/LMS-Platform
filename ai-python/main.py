@@ -21,6 +21,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from rag_tutor import rag_answer, rag_configured, student_context_text, trainer_system_prompt
+from tutor_guard import (cache_get, cache_key, cache_put, check_and_count_quota,
+                         client_ip, followups_for, record_usage, require_auth, verify_token)
 from course_generator import (
     LessonAction,
     clean_markdown_text,
@@ -106,6 +108,7 @@ def health() -> dict[str, Any]:
         "courses_loaded": len(load_course_index()),
         "gemini_configured": bool(GEMINI_API_KEY),
         "rag_configured": rag_configured(),
+        "tutor_auth_required": require_auth(),
         "razorpay_configured": bool(RAZORPAY_KEY_SECRET),
     }
 
@@ -157,6 +160,37 @@ def check_tutor_rate_limit(request: Request) -> None:
 @app.post("/ai/tutor")
 def ai_tutor(req: TutorRequest, request: Request) -> dict[str, Any]:
     check_tutor_rate_limit(request)
+    # Phase 6: optional Firebase auth (enforce only if TUTOR_REQUIRE_AUTH=true,
+    # so signed-out students keep working until the owner flips it on).
+    user = verify_token(request)
+    if require_auth() and not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Please sign in to use the AI Tutor.")
+    identity = f"uid:{user['uid']}" if user and user.get("uid") else f"ip:{client_ip(request)}"
+    allowed, quota_remaining = check_and_count_quota(identity, bool(user))
+    if not allowed:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Daily AI Tutor limit reached. Please try again tomorrow.")
+    ckey = cache_key(req)
+    if ckey:
+        hit = cache_get(ckey)
+        if hit:
+            record_usage(identity, cached=True, provider=hit.get("provider", ""))
+            return {"success": True, "answer": hit["answer"], "provider": hit.get("provider", "gemini-rag"),
+                    "mode": req.mode, "sources": hit.get("sources", []),
+                    "followups": hit.get("followups") or followups_for(req, hit.get("sources")),
+                    "cached": True, "quota_remaining": quota_remaining}
+    result = _tutor_answer(req)
+    result.setdefault("followups", followups_for(req, result.get("sources")))
+    result["cached"] = False
+    result["quota_remaining"] = quota_remaining
+    if ckey:
+        cache_put(ckey, result)
+    record_usage(identity, cached=False, provider=str(result.get("provider", "")))
+    return result
+
+
+def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
     mode_instructions = {
         "tutor": "Give a clear, structured, practical explanation with short code examples when helpful.",
         "explain_simple": "Explain like I'm a beginner using a crystal-clear real-world analogy and simple language.",

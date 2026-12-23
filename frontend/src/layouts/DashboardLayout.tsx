@@ -188,6 +188,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Internships', href: '/admin/careers', icon: Briefcase },
         { name: 'Students', href: '/admin/students', icon: UserCheck },
         { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
+        { name: 'AI Tutor Usage', href: '/admin/tutor-usage', icon: ClipboardList },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
         { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
       ],
