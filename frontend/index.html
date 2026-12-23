@@ -177,7 +177,7 @@
     window.__kqSplashStart = performance.now();
     try { if (localStorage.getItem('kq_appearance') === 'day') document.getElementById('kq-splash').classList.add('kq-light'); } catch (e) {}
     // Failsafe: never trap the user behind the splash if the app bundle fails.
-    setTimeout(function () { var s = document.getElementById('kq-splash'); if (s) { s.classList.add('kq-splash-exit'); setTimeout(function () { s.remove(); }, 650); } }, 5000);
+    setTimeout(function () { var s = document.getElementById('kq-splash'); if (s) { s.classList.add('kq-splash-exit'); setTimeout(function () { s.remove(); }, 650); } }, 6000);
   </script>
   <noscript><style>#kq-splash{display:none}</style></noscript>
   <div id="root"></div>

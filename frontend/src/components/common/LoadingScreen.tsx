@@ -7,7 +7,7 @@ import React, { useEffect } from 'react';
 export const LoadingScreen: React.FC<{ onComplete?: () => void }> = ({ onComplete }) => {
   useEffect(() => {
     if (!onComplete) return;
-    const t = setTimeout(onComplete, 1750);
+    const t = setTimeout(onComplete, 2600);
     return () => clearTimeout(t);
   }, [onComplete]);
 
