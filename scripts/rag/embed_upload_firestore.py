@@ -75,10 +75,23 @@ def main() -> None:
     for start in range(0, len(todo), args.batch):
         group = todo[start:start + args.batch]
         texts = [f"{c['courseTitle']} > {c['moduleTitle']} > {c['lessonTitle']}\n{c['text']}" for c in group]
-        resp = client.models.embed_content(
-            model=model, contents=texts,
-            config=types.EmbedContentConfig(task_type="RETRIEVAL_DOCUMENT", output_dimensionality=dim),
-        )
+        resp = None
+        for attempt in range(1, 6):
+            try:
+                resp = client.models.embed_content(
+                    model=model, contents=texts,
+                    config=types.EmbedContentConfig(task_type="RETRIEVAL_DOCUMENT", output_dimensionality=dim),
+                )
+                break
+            except Exception as exc:
+                if "429" in str(exc) or "RESOURCE_EXHAUSTED" in str(exc):
+                    wait_s = 62
+                    print(f"  rate limit hit (attempt {attempt}/5), waiting {wait_s}s...")
+                    time.sleep(wait_s)
+                else:
+                    raise
+        if resp is None:
+            sys.exit("Failed after 5 rate-limit retries. Re-run to resume.")
         batch = db.batch()
         for c, emb in zip(group, resp.embeddings):
             batch.set(col.document(c["id"]), {**c, "embedding": Vector(list(emb.values)),
