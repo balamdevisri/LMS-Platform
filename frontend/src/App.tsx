@@ -13,9 +13,9 @@ declare global {
 }
 
 /**
- * Dismiss the inline splash from index.html (hero orbital logo animation).
+ * Dismiss the inline splash from index.html (logo drawn stroke by stroke).
  * It paints before the JS bundle, so we only hold it long enough for the
- * logo draw-in to read (min ~1s from first paint), then fade/scale out.
+ * logo to finish drawing (min ~1.75s from first paint), then fade out.
  * The 5s failsafe in index.html covers a failed bundle.
  */
 function useSplashDismiss() {
@@ -23,9 +23,9 @@ function useSplashDismiss() {
     const splash = document.getElementById('kq-splash');
     if (!splash) return;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const minShow = reduced ? 250 : 1050;
+    const minShow = reduced ? 250 : 1750;
     const elapsed = performance.now() - (window.__kqSplashStart ?? performance.now());
-    const wait = Math.min(1800, Math.max(0, minShow - elapsed));
+    const wait = Math.max(0, minShow - elapsed);
     const exitTimer = setTimeout(() => {
       splash.classList.add('kq-splash-exit');
       setTimeout(() => splash.remove(), 650);
