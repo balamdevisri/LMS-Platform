@@ -995,12 +995,22 @@ export const AdminStudents: React.FC = () => {
           setInspectStudent(null);
           setEmailStudent(st);
         }}
+        onViewGithub={(st) => {
+          setInspectStudent(null);
+          setInspectGithubStudent(st);
+        }}
       />
 
       {/* GitHub Portfolio Drawer */}
       <GitHubPortfolioDrawer
         student={inspectGithubStudent}
         onClose={() => setInspectGithubStudent(null)}
+        onUsernameSaved={(id, username) => {
+          setStudents((prev) => prev.map((st) => (st.id === id || st.uid === id)
+            ? { ...st, githubUsername: username, githubUrl: `https://github.com/${username}` }
+            : st));
+          setInspectGithubStudent((prev) => prev ? { ...prev, githubUsername: username, githubUrl: `https://github.com/${username}` } : prev);
+        }}
       />
 
       {/* Edit Student Modal */}

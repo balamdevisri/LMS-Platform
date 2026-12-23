@@ -123,6 +123,7 @@ interface AuthContextType {
   ) => Promise<void>;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<UserProfile | null>;
   signInWithGithub: (role?: UserRole, localDetails?: { email?: string; name?: string }) => Promise<UserProfile | null>;
+  connectGithubRepos: () => Promise<string>;
   preloadAuth: () => void;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -562,6 +563,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return resolveFirebaseUser(result.user, role, ghUsername);
   };
 
+  // Student explicitly connects GitHub with `repo` scope so admin can see
+  // their private repositories/projects. Token is stored ONLY in
+  // profiles/{uid}/private/github (owner write, admin read via rules);
+  // the public profile doc only gets githubConnected=true. NOTE: client-side
+  // token storage is a stopgap — move to a backend vault later.
+  const connectGithubRepos = async (): Promise<string> => {
+    if (!isFirebaseConfigured) throw new Error('Firebase is not configured.');
+    const { auth, firebaseAuth } = await loadAuth();
+    if (!firebaseAuth?.currentUser) throw new Error('Please sign in first, then connect GitHub.');
+    const provider = new auth.GithubAuthProvider();
+    provider.addScope('read:user');
+    provider.addScope('user:email');
+    provider.addScope('repo');
+    const current = firebaseAuth.currentUser;
+    const alreadyGithub = current.providerData.some((p) => p.providerId === 'github.com');
+    const result = alreadyGithub
+      ? await auth.reauthenticateWithPopup(current, provider)
+      : await auth.linkWithPopup(current, provider);
+    const credential = auth.GithubAuthProvider.credentialFromResult(result);
+    const accessToken = credential?.accessToken;
+    if (!accessToken) throw new Error('GitHub did not return an access token. Please try again.');
+    const ghUsername = (auth.getAdditionalUserInfo(result)?.username as string) || undefined;
+    const { db, firestore } = await loadFirebase();
+    if (db) {
+      await firestore.setDoc(
+        firestore.doc(db, 'profiles', current.uid, 'private', 'github'),
+        { accessToken, username: ghUsername || '', scopes: ['read:user', 'user:email', 'repo'], connectedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      await firestore.setDoc(
+        firestore.doc(db, 'profiles', current.uid),
+        {
+          githubConnected: true,
+          ...(ghUsername ? { githubUsername: ghUsername, githubUrl: `https://github.com/${ghUsername}` } : {}),
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    }
+    if (ghUsername) {
+      try { localStorage.setItem(`kaizenq_gh_username_${current.uid}`, ghUsername); } catch {}
+      await updateUserProfile({ githubUsername: ghUsername, githubUrl: `https://github.com/${ghUsername}`, githubConnected: true } as Partial<UserProfile>);
+    }
+    return ghUsername || '';
+  };
+
   const logout = async (): Promise<void> => {
     if (isFirebaseConfigured) {
       try {
@@ -700,6 +747,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signup,
         login,
         signInWithGithub,
+        connectGithubRepos,
         preloadAuth,
         logout,
         resetPassword,

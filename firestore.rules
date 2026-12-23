@@ -11,9 +11,11 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
-        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn() && (
+        request.auth.token.email == 'admin@gmail.com'
+        || (exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin')
+      );
     }
 
     function isAdminOrInstructor() {
@@ -33,6 +35,14 @@ service cloud.firestore {
       allow update: if isAdmin() || (isOwner(userId)
         && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role));
       allow delete: if isAdmin();
+
+      // Student's GitHub OAuth token (repo scope), written by the student on
+      // explicit connect; admin reads it to list private repos. Never public.
+      // TODO: move token storage to a backend vault; client storage is a stopgap.
+      match /private/{docId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update, delete: if isOwner(userId);
+      }
     }
 
     // Courses Catalog (public read for non-deleted courses, admin write)

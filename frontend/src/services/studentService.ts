@@ -133,7 +133,8 @@ class StudentService {
       Boolean(rawGithubUser) ||
       (typeof data.photoURL === 'string' && data.photoURL.includes('github'));
 
-    const calculatedUsername = rawGithubUser || (isGithub && email.includes('@') ? email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') : undefined);
+    // Never guess a GitHub username from the email prefix — it may be a different person.
+    const calculatedUsername = rawGithubUser || undefined;
 
     const name =
       (data.fullName && data.fullName !== 'Student User' ? data.fullName : '') ||
@@ -179,6 +180,7 @@ class StudentService {
       xp: calculatedXp,
       provider: isGithub ? 'github.com' : (data.provider || 'password'),
       githubUsername: calculatedUsername,
+      githubConnected: Boolean(data.githubConnected),
       branch: data.branch || 'AI & Computer Science',
       year: data.year || '1st Year',
       college: data.college || 'Shaivika AI Foundation Institute',

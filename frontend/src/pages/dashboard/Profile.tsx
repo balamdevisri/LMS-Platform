@@ -28,7 +28,8 @@ import { BrandLogo } from '@/components/common/BrandLogo';
 import { SEOHead } from '@/components/seo/SEOHead';
 
 export const Profile: React.FC = () => {
-  const { user, userProfile, updateUserProfile } = useAuth();
+  const { user, userProfile, updateUserProfile, connectGithubRepos } = useAuth();
+  const [connectingGithub, setConnectingGithub] = useState(false);
   const { courses } = useCourses();
   const navigate = useNavigate();
 
@@ -529,6 +530,29 @@ export const Profile: React.FC = () => {
                   />
                 </div>
               </div>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <p className="text-xs text-slate-500 dark:text-zinc-400 flex-1">
+                {userProfile?.githubConnected
+                  ? '✅ GitHub connected — admin can view your public & private repositories and projects.'
+                  : 'Connect GitHub so your mentors/admin can view your public & private repositories and projects. You approve access on GitHub; you can revoke it anytime in GitHub Settings → Applications.'}
+              </p>
+              <button
+                type="button"
+                disabled={connectingGithub}
+                onClick={async () => {
+                  setConnectingGithub(true);
+                  try {
+                    const u = await connectGithubRepos();
+                    toast.success(u ? `GitHub connected as @${u}` : 'GitHub connected');
+                  } catch (e: any) {
+                    toast.error(e?.message || 'GitHub connect failed. Please try again.');
+                  } finally { setConnectingGithub(false); }
+                }}
+                className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {connectingGithub ? 'Connecting…' : userProfile?.githubConnected ? 'Reconnect GitHub' : 'Connect GitHub (private repos)'}
+              </button>
             </div>
           </div>
         </form>

@@ -30,6 +30,7 @@ interface StudentProfileDrawerProps {
   onToggleStatus?: (id: string) => void;
   onResetPassword?: (email: string) => void;
   onSendEmail?: (student: StudentUser) => void;
+  onViewGithub?: (student: StudentUser) => void;
 }
 
 export const StudentProfileDrawer: React.FC<StudentProfileDrawerProps> = ({
@@ -39,6 +40,7 @@ export const StudentProfileDrawer: React.FC<StudentProfileDrawerProps> = ({
   onToggleStatus,
   onResetPassword,
   onSendEmail,
+  onViewGithub,
 }) => {
   const leaderboardService = React.useMemo(() => new LeaderboardService(), []);
   const studentRank = React.useMemo(() => {
@@ -175,6 +177,16 @@ export const StudentProfileDrawer: React.FC<StudentProfileDrawerProps> = ({
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>Reset Password</span>
+                </button>
+              )}
+
+              {onViewGithub && (
+                <button
+                  onClick={() => onViewGithub(student)}
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-cyan-300 border border-slate-700 font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+                >
+                  <Terminal className="w-3.5 h-3.5" />
+                  <span>GitHub Repos &amp; Projects</span>
                 </button>
               )}
 

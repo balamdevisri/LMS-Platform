@@ -65,6 +65,8 @@ export interface UserProfile {
   overallAIScore?: number;
   githubUsername?: string;
   githubUrl?: string;
+  /** True once student connected GitHub with repo scope (token in profiles/{uid}/private/github). */
+  githubConnected?: boolean;
   github?: any;
   linkedin?: string;
   portfolio?: string;
