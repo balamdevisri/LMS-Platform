@@ -18,6 +18,12 @@ import {
   HelpCircle,
   Briefcase,
   Lightbulb,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Square,
+  GraduationCap,
 } from 'lucide-react';
 
 type TutorMode = 'tutor' | 'explain_simple' | 'debug' | 'quiz' | 'interview';
@@ -151,6 +157,65 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   const [isWaking, setIsWaking] = useState(false);
   const [lastFailed, setLastFailed] = useState<{prompt:string; mode:TutorMode}|null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [trainerMode, setTrainerMode] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const voiceOnRef = useRef(false);
+  voiceOnRef.current = voiceOn;
+  const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const recognitionSupported = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+
+  const speak = (text: string) => {
+    if (!speechSupported) return;
+    const clean = text.replace(/```[\s\S]*?```/g, ' code example on screen. ').replace(/[#*_>`\[\]()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 900);
+    if (!clean) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = languageStyle === 'simple_telugu_mix' ? 'en-IN' : 'en-IN';
+    u.rate = 0.96;
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(u);
+  };
+  const stopSpeaking = () => { if (speechSupported) window.speechSynthesis.cancel(); setSpeaking(false); };
+
+  const toggleListening = () => {
+    if (!recognitionSupported) { setVoiceError('Voice input is not supported in this browser. Try Chrome, or type your question.'); return; }
+    if (listening) { recognitionRef.current?.stop(); return; }
+    stopSpeaking();
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const rec = new SR();
+    rec.lang = languageStyle === 'simple_telugu_mix' ? 'en-IN' : 'en-IN';
+    rec.interimResults = true;
+    rec.continuous = false;
+    let finalText = '';
+    rec.onresult = (e: any) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      setInput((finalText + interim).trim());
+    };
+    rec.onerror = (e: any) => { setListening(false); setVoiceError(e?.error === 'not-allowed' ? 'Microphone permission denied. Allow mic access and try again.' : 'Could not hear clearly. Try again or type.'); };
+    rec.onend = () => {
+      setListening(false);
+      const spoken = finalText.trim();
+      if (spoken) { setVoiceOn(true); void sendPrompt(spoken); }
+    };
+    recognitionRef.current = rec;
+    setVoiceError('');
+    setListening(true);
+    try { rec.start(); } catch { setListening(false); }
+  };
+
+  useEffect(() => () => { stopSpeaking(); recognitionRef.current?.stop?.(); }, []);
+  useEffect(() => { if (!isOpen) { stopSpeaking(); recognitionRef.current?.stop?.(); } }, [isOpen]);
+
 
   useEffect(() => {
     setMessages([buildWelcomeMessage(lessonTitle)]);
@@ -185,6 +250,8 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
         text: m.text.slice(0, 1500),
       }));
 
+    let aiText = '';
+    let provider: string | undefined;
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
@@ -192,7 +259,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
     try {
       const { answer, provider: prov } = await askAiTutor(
         {
-          question: cleanPrompt,
+          question: trainerMode ? `Act as my personal trainer/teacher. Teach step by step, ask me one check question at the end, correct my mistakes gently, keep it conversational and suitable for voice. Student said: ${cleanPrompt}` : cleanPrompt,
           course_slug: courseTitle,
           lesson_title: lessonTitle,
           lesson_content: (lessonContent || '').slice(0, 6000),
@@ -231,6 +298,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
 
     setMessages((prev) => [...prev, aiReply]);
     setIsTyping(false);
+    if (voiceOnRef.current) speak(aiText);
   };
 
   const handleSend = (e: React.FormEvent) => {
@@ -303,6 +371,9 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                <button type="button" onClick={() => { if (voiceOn) stopSpeaking(); setVoiceOn(!voiceOn); }} className={`p-1.5 rounded-lg border transition-all cursor-pointer ${voiceOn ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'}`} title={speechSupported ? 'Voice replies on/off' : 'Voice replies not supported in this browser'}>
+                  {voiceOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -372,7 +443,17 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                   </button>
                 );
               })}
+              <button type="button" onClick={() => setTrainerMode(!trainerMode)} className={`ml-auto px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer border ${trainerMode ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'text-slate-400 bg-slate-900 border-slate-800'}`} title="Trainer mode: step-by-step teaching with check questions">
+                <GraduationCap className="w-3 h-3" /><span>Trainer {trainerMode ? 'ON' : 'OFF'}</span>
+              </button>
             </div>
+            {(listening || speaking || voiceError) && (
+              <div className="px-4 py-2 bg-slate-900 border-b border-slate-800 text-[11px] flex items-center gap-2 shrink-0">
+                {listening && <span className="text-rose-300 animate-pulse font-bold">● Listening… speak now</span>}
+                {speaking && <><span className="text-cyan-300 font-bold">AI is speaking…</span><button type="button" onClick={stopSpeaking} className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 text-slate-200 cursor-pointer"><Square className="w-3 h-3" />Stop</button></>}
+                {voiceError && !listening && <span className="text-amber-300">{voiceError}</span>}
+              </div>
+            )}
 
             {/* Chat Messages */}
             <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto space-y-4 font-sans text-xs sm:text-sm bg-slate-950/90 scrollbar-thin scrollbar-thumb-slate-800">
@@ -403,6 +484,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                     )}
                     <div className="flex items-center justify-between gap-2 mt-1.5">
                       {msg.sender === 'ai' ? (
+                        <span className="inline-flex items-center">
                         <button
                           type="button"
                           onClick={() => handleCopyMessage(msg.id, msg.text)}
@@ -411,6 +493,8 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                           {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
                         </button>
+                        <button type="button" onClick={() => speak(msg.text)} className="text-[10px] text-slate-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer ml-2"><Volume2 className="w-3 h-3" /><span>Listen</span></button>
+                        </span>
                       ) : (
                         <span />
                       )}
@@ -469,9 +553,12 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask AI Tutor anything about this lesson..."
+                placeholder={listening ? "Listening…" : "Ask, or tap mic and speak…"}
                 className="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-500/60"
               />
+              <button type="button" onClick={toggleListening} disabled={isTyping} className={`p-2.5 rounded-xl border font-bold transition-all cursor-pointer disabled:opacity-40 ${listening ? 'bg-rose-500 text-white border-rose-400 animate-pulse' : 'bg-slate-950 text-cyan-300 border-slate-700 hover:border-cyan-500/60'}`} title={recognitionSupported ? 'Speak your question' : 'Voice input needs Chrome/Edge'}>
+                {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </button>
               <button
                 type="submit"
                 disabled={!input.trim() || isTyping}
