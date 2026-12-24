@@ -392,7 +392,7 @@ export const Dashboard: React.FC = () => {
     const uid = userProfile?.uid || user.uid;
     const studentEmail = user.email;
     const studentId = uid;
-    const apiBase = API_BASE_URL;
+    const apiBase = '/api'; // certificate automation: same-origin Vercel functions
 
     const fetchAndSyncFromBackend = async () => {
       try {
@@ -490,7 +490,7 @@ export const Dashboard: React.FC = () => {
             return h;
           };
 
-          const apiBase = API_BASE_URL;
+          const apiBase = '/api'; // certificate automation: same-origin Vercel functions
           const safeFetchJson = async (url: string, options: RequestInit) => {
             try {
               const res = await fetch(url, options);
@@ -603,7 +603,7 @@ export const Dashboard: React.FC = () => {
       const studentEmail = user?.email || userProfile?.email || 'shaivikagroups@gmail.com';
       const studentId = uid;
 
-      const apiBase = API_BASE_URL;
+      const apiBase = '/api'; // certificate automation: same-origin Vercel functions
 
       const safeFetchJson = async (url: string, options: RequestInit) => {
         try {
@@ -711,6 +711,26 @@ export const Dashboard: React.FC = () => {
       toast.error('Network error. Failed to retrieve official certificate.', { id: toastId });
     } finally {
       setLoadingCertId(null);
+    }
+  };
+
+  const handleDownloadCertificate = async (cert: Certificate) => {
+    try {
+      const token = user ? await (user as any).getIdToken() : '';
+      const res = await fetch(`/api/certificates/download?certificateId=${encodeURIComponent(cert.verificationId)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `KaizenQ-Certificate-${cert.verificationId}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      toast.error('Certificate PDF download failed. Please try View Certificate first.');
     }
   };
 
@@ -1358,15 +1378,14 @@ export const Dashboard: React.FC = () => {
                         </button>
 
                         <div className="grid grid-cols-2 gap-2">
-                          <a
-                            href={`${API_BASE_URL}/certificates/download?certificateId=${cert.verificationId}&studentId=${cert.studentId}&studentName=${encodeURIComponent(cert.studentName)}&courseTitle=${encodeURIComponent(cert.courseTitle)}&completionDate=${encodeURIComponent(cert.completionDate)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="py-2 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5"
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadCertificate(cert)}
+                            className="py-2 px-3 rounded-lg border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>PDF</span>
-                          </a>
+                          </button>
                           <a
                             href={`/verify-certificate/${cert.verificationId}`}
                             target="_blank"
