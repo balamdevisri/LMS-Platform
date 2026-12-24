@@ -26,6 +26,16 @@ function formatCertificateId(year, seq) {
   return `KQ-${year}-${String(seq).padStart(4, '0')}`;
 }
 
+// pdf-lib standard fonts only support WinAnsi; strip anything else so a
+// Telugu/emoji name can never crash PDF generation after issuance.
+function sanitizePdfText(value, fallback = '') {
+  const cleaned = String(value ?? '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  return cleaned || fallback;
+}
+
 function verifyUrl(certificateId) {
   return `https://kaizenq.in/verify-certificate/${certificateId}`;
 }
@@ -84,12 +94,12 @@ async function generateCertificatePdf({ studentName, courseTitle, date, certific
   centered(page, serifB, 'OF COMPLETION', H - 140, 25, GOLD, 6);
   centered(page, sans, 'PROUDLY PRESENTED TO', H - 172, 13, GREY, 4);
 
-  const student = String(studentName || 'Student');
+  const student = sanitizePdfText(studentName, 'Student');
   centered(page, serifI, student, H - 218, fitSize(serifI, student, 38, 560, 18), NAVY);
   page.drawLine({ start: { x: W / 2 - 190, y: H - 232 }, end: { x: W / 2 + 190, y: H - 232 }, thickness: 1.2, color: GOLD });
 
   centered(page, sans, 'Has successfully completed the', H - 260, 15, GREY);
-  const course = String(courseTitle || 'Course').toUpperCase();
+  const course = sanitizePdfText(courseTitle, 'Course').toUpperCase();
   centered(page, serifB, course, H - 300, fitSize(serifB, course, 34, 700, 16), NAVY);
   centered(page, sans, 'including all modules, hands-on exercises, projects and assessments of this course.', H - 326, 11.5, GREY);
   centered(page, sansB, 'We congratulate you for your dedication and achievement.', H - 350, 13, NAVY2);
@@ -108,7 +118,7 @@ async function generateCertificatePdf({ studentName, courseTitle, date, certific
   page.drawCircle({ x: W / 2, y: 118, size: 45, borderColor: GOLD_L, borderWidth: 1 });
   centeredAt(page, sansB, 'KAIZENQ', W / 2, 124, 13, GOLD_L);
   centeredAt(page, sansB, 'CERTIFIED', W / 2, 106, 10, GOLD_L);
-  centeredAt(page, sansB, String(date), W / 2, 50, 14, NAVY);
+  centeredAt(page, sansB, sanitizePdfText(date, '-'), W / 2, 50, 14, NAVY);
   centeredAt(page, sans, 'DATE OF COMPLETION', W / 2, 36, 9, GREY);
 
   // Bottom right: QR + ID
@@ -118,7 +128,7 @@ async function generateCertificatePdf({ studentName, courseTitle, date, certific
   page.drawRectangle({ x: qrX - 7, y: 74, width: 106, height: 106, color: WHITE, borderColor: GOLD, borderWidth: 1.2 });
   page.drawImage(qr, { x: qrX, y: 81, width: 92, height: 92 });
   centeredAt(page, sansB, 'VERIFY CERTIFICATE', W - 168, 190, 10.5, GREY);
-  centeredAt(page, sansB, `Certificate ID: ${certificateId}`, W - 168, 56, 10.5, NAVY);
+  centeredAt(page, sansB, `Certificate ID: ${sanitizePdfText(certificateId)}`, W - 168, 56, 10.5, NAVY);
   centeredAt(page, sans, 'Scan QR or visit kaizenq.in', W - 168, 42, 9.5, GREY);
 
   return doc.save();
@@ -135,7 +145,13 @@ function getAdmin() {
   const admin = require('firebase-admin');
   let credential;
   if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    credential = admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
+    try {
+      credential = admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON));
+    } catch {
+      const err = new Error('FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON. Re-paste the full service-account file in Vercel.');
+      err.statusCode = 503;
+      throw err;
+    }
   } else if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
     credential = admin.credential.cert({
       projectId: process.env.FIREBASE_PROJECT_ID,
@@ -161,7 +177,8 @@ async function verifyBearerToken(req) {
   }
   try {
     return await getAdmin().auth().verifyIdToken(token);
-  } catch {
+  } catch (e) {
+    if (e && e.statusCode) throw e; // e.g. 503 credentials not configured
     const err = new Error('Invalid or expired Firebase ID token');
     err.statusCode = 401;
     throw err;
@@ -193,4 +210,5 @@ module.exports = {
   getAdmin,
   verifyBearerToken,
   sendCertificateEmail,
+  sanitizePdfText,
 };

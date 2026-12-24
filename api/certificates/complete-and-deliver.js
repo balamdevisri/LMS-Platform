@@ -18,14 +18,25 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method not allowed' });
   try {
     const decoded = await verifyBearerToken(req);
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    let body = req.body || {};
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body || '{}'); }
+      catch { return res.status(400).json({ success: false, error: 'Invalid JSON body' }); }
+    }
     const courseId = String(body.courseId || '');
     if (!courseId) return res.status(400).json({ success: false, error: 'courseId is required' });
 
     const db = getAdmin().firestore();
     const uid = decoded.uid;
-    const studentEmail = decoded.email || body.studentEmail || '';
-    const studentName = body.studentName || decoded.name || 'Student';
+    // Never trust client-sent identity: email/name come from the verified
+    // token and the student's Firestore profile, not the request body.
+    const studentEmail = decoded.email || '';
+    let studentName = decoded.name || '';
+    try {
+      const profile = await db.collection('profiles').doc(uid).get();
+      if (profile.exists) studentName = profile.data().name || profile.data().displayName || studentName;
+    } catch { /* profile is best-effort */ }
+    studentName = studentName || body.studentName || 'Student';
 
     // --- Confirm enrollment + completion from Firestore (source of truth) ---
     let enrollment = null;
@@ -50,18 +61,32 @@ module.exports = async (req, res) => {
       });
     }
 
-    const courseTitle = enrollment.course_title || body.courseTitle || 'Course';
+    let courseTitle = enrollment.course_title || enrollment.courseTitle || '';
+    if (!courseTitle) {
+      try {
+        const courseDoc = await db.collection('courses').doc(courseId).get();
+        if (courseDoc.exists) courseTitle = courseDoc.data().title || courseDoc.data().name || '';
+      } catch { /* fall through */ }
+    }
+    courseTitle = courseTitle || body.courseTitle || 'Course';
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
 
     // --- Idempotent issuance: deterministic doc id per student+course ---
-    const certDocRef = db.collection('certificates').doc(`${uid}_${courseId}`);
+    const certDocRef = db.collection('certificates').doc(`${uid}_${courseId.replace(/\//g, '_')}`);
     let certificateId;
     let alreadyIssued = false;
+    let issuedName = studentName;
+    let issuedTitle = courseTitle;
+    let issuedDate = dateStr;
     await db.runTransaction(async (tx) => {
       const existing = await tx.get(certDocRef);
       if (existing.exists && existing.data().certificateId) {
-        certificateId = existing.data().certificateId;
+        const prev = existing.data();
+        certificateId = prev.certificateId;
+        issuedName = prev.studentName || issuedName;
+        issuedTitle = prev.courseTitle || prev.courseName || issuedTitle;
+        issuedDate = prev.completionDate || issuedDate;
         alreadyIssued = true;
         return;
       }
@@ -89,14 +114,14 @@ module.exports = async (req, res) => {
       });
     });
 
-    const pdfBytes = await generateCertificatePdf({ studentName, courseTitle, date: dateStr, certificateId });
+    const pdfBytes = await generateCertificatePdf({ studentName: issuedName, courseTitle: issuedTitle, date: issuedDate, certificateId });
 
     // Email only on first issuance (or explicit forceRegenerate), and only
     // when RESEND_API_KEY is configured; never block issuance on email.
     let email = { sent: false, reason: 'already issued' };
     if ((!alreadyIssued || body.forceRegenerate) && studentEmail) {
       try {
-        email = await sendCertificateEmail({ to: studentEmail, studentName, courseTitle, certificateId, pdfBytes });
+        email = await sendCertificateEmail({ to: studentEmail, studentName: issuedName, courseTitle: issuedTitle, certificateId, pdfBytes });
       } catch (e) {
         email = { sent: false, reason: String(e && e.message || e) };
       }
