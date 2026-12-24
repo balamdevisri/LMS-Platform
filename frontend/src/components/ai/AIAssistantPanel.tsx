@@ -54,19 +54,11 @@ interface AIAssistantPanelProps {
 
 function getPageSuggestedPrompts(pathname: string, hasLessonContext: boolean): string[] {
   const path = pathname.toLowerCase();
-  if (path.startsWith('/pricing')) {
-    return [
-      'Compare Free vs VIP Pro Pass',
-      'What is included in VIP Pro Pass?',
-      'How do coupon codes work?',
-      'Which course should I buy first?',
-    ];
-  }
-  if (path.startsWith('/talent') || path.startsWith('/portfolio')) {
+  if (path.startsWith('/portfolio')) {
     return [
       'How to make my portfolio stand out?',
       'Best projects to showcase for jobs',
-      'How do recruiters find me on /talent?',
+      'How to share my live portfolio URL?',
       'Optimize my developer bio',
     ];
   }

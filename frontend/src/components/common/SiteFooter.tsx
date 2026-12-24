@@ -8,8 +8,6 @@ const COLUMNS: { heading: string; links: { label: string; to: string }[] }[] = [
     links: [
       { label: 'Courses', to: '/courses' },
       { label: 'Internships', to: '/careers' },
-      { label: 'Talent', to: '/talent' },
-      { label: 'Pricing', to: '/pricing' },
     ],
   },
   {

@@ -8,8 +8,6 @@ import {
   Menu,
   X,
   LogOut,
-  Users,
-  Sparkles,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SiteFooter } from '@/components/common/SiteFooter';
@@ -34,8 +32,6 @@ const TOP_NAV: {
   { label: 'Home', href: '/', icon: Home },
   { label: 'Courses', href: '/courses', icon: BookOpen },
   { label: 'Internships', href: '/careers', icon: Briefcase, hasDot: true },
-  { label: 'Talent', href: '/talent', icon: Users },
-  { label: 'Pricing', href: '/pricing', icon: Sparkles },
 ];
 
 export const PublicLayout: React.FC = () => {
