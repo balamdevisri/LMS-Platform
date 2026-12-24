@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { isAdminUserEmail } from '@/utils/adminAuth';
-import { courseService } from '@/services/courseService';
+import { courseService, clampProgressPercent } from '@/services/courseService';
 import { enrollmentService } from '@/services/enrollmentService';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -202,14 +202,25 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   }, [modules, isAdmin]);
 
   // ── Completion state ───────────────────────────────────────────────────
-  const [completedLessonIds, setCompletedLessonIds] = useState<(string | number)[]>(() => {
+  // Completed lessons are per-student: the old unscoped key leaked one
+  // student's progress to the next student on the same device. Legacy key
+  // is read once as a migration fallback, writes go to the scoped key.
+  const completedKey = `shaivika_completed_${studentUid}_${courseId}`;
+  const lastActiveKey = `shaivika_last_active_${studentUid}_${courseId}`;
+  const readCompletedLocal = (): (string | number)[] => {
     try {
-      const saved = localStorage.getItem(`shaivika_completed_${courseId}`);
-      return saved ? JSON.parse(saved) : [];
+      const saved = localStorage.getItem(completedKey)
+        || localStorage.getItem(`shaivika_completed_${courseId}`);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
-  });
+  };
+  const [completedLessonIds, setCompletedLessonIds] = useState<(string | number)[]>(readCompletedLocal);
+  // Persist effects stay off until remote progress has loaded, otherwise
+  // the mount-time (possibly empty, new-device) state overwrites 50% -> 0%.
+  const [isProgressLoaded, setIsProgressLoaded] = useState(false);
 
   // ── Sync progress from backend API and Firestore on load ───────────────
   useEffect(() => {
@@ -217,16 +228,16 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
     async function loadProgress() {
       if (!courseId) return;
+      // Union every source (local + backend + Firestore): progress only
+      // moves forward, a stale source must never erase completed lessons.
+      const merged = new Map<string, string | number>();
+      const addAll = (ids: unknown) => {
+        if (Array.isArray(ids)) ids.forEach((id) => merged.set(String(id), id as any));
+      };
+      addAll(readCompletedLocal());
+      let resumeLessonId: string | null = null;
 
-      // 1. Try local storage for immediate render
-      try {
-        const saved = localStorage.getItem(`shaivika_completed_${courseId}`);
-        if (saved && isMounted) {
-          setCompletedLessonIds(JSON.parse(saved));
-        }
-      } catch {}
-
-      // 2. Fetch from backend progress endpoint
+      // Backend progress endpoint (best-effort; may not be deployed)
       try {
         const apiBase = import.meta.env.VITE_API_URL || '/api';
         let token: string | null = null;
@@ -234,46 +245,76 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
           try { token = await user.getIdToken(); } catch {}
         }
         if (!token) {
-          token = localStorage.getItem('token') || localStorage.getItem('shaivika_auth_token');
+          try { token = localStorage.getItem('shaivika_auth_token') || localStorage.getItem('token'); } catch {}
         }
-
         const res = await fetch(`${apiBase}/enrollments/${courseId}/progress`, {
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
             'x-user-id': studentUid,
           },
         });
-
         if (res.ok) {
           const data = await res.json();
-          if (data.success && Array.isArray(data.completedLessons) && isMounted) {
-            setCompletedLessonIds(data.completedLessons);
-            localStorage.setItem(`shaivika_completed_${courseId}`, JSON.stringify(data.completedLessons));
-            return;
+          if (data.success && Array.isArray(data.completedLessons)) {
+            addAll(data.completedLessons);
+            if (data.lastLessonId) resumeLessonId = String(data.lastLessonId);
           }
         }
       } catch (err) {
         console.warn('[CourseLearningLayout] Backend progress fetch notice:', err);
       }
 
-      // 3. Fallback to Cloud Firestore learning_progress directly if available
+      // Firestore: learning_progress + enrollment checkpoint (new device)
       try {
-        if (db && studentUid) {
+        if (db && studentUid && studentUid !== 'default_student') {
           const snap = await getDoc(doc(db, 'learning_progress', `${studentUid}_${courseId}`));
           const data = snap.exists() ? (snap.data() as any) : null;
-          if (data && Array.isArray(data.completed_lessons) && isMounted) {
-            setCompletedLessonIds(data.completed_lessons);
-            localStorage.setItem(`shaivika_completed_${courseId}`, JSON.stringify(data.completed_lessons));
+          if (data) {
+            addAll(data.completed_lessons);
+            if (data.last_lesson_id) resumeLessonId = String(data.last_lesson_id);
           }
         }
       } catch (err) {
         console.warn('[CourseLearningLayout] Firestore progress fetch notice:', err);
       }
+      try {
+        const checkpoint = await courseService.hydrateCourseCheckpointFromFirestore(
+          String(courseId), studentUid
+        );
+        if (checkpoint) {
+          addAll(checkpoint.completedSubtopics);
+          if (!resumeLessonId && checkpoint.lastLessonId) {
+            resumeLessonId = String(checkpoint.lastLessonId);
+          }
+        }
+      } catch {}
+
+      if (!isMounted) return;
+      const mergedIds = [...merged.values()];
+      setCompletedLessonIds(mergedIds);
+      try { localStorage.setItem(completedKey, JSON.stringify(mergedIds)); } catch {}
+
+      // Resume where the student left off: saved lesson first, else the
+      // first uncompleted lesson (50% done -> lesson after the halfway
+      // point, not lesson 1). An explicit ?lesson= link still wins.
+      try {
+        const lessonParam = new URLSearchParams(window.location.search).get('lesson');
+        if (!lessonParam && allLessons.length > 0) {
+          const savedLesson = resumeLessonId
+            || localStorage.getItem(lastActiveKey)
+            || localStorage.getItem(`shaivika_last_active_${courseId}`);
+          const target = (savedLesson && allLessons.find((l) => String(l.id) === String(savedLesson)))
+            || allLessons.find((l) => !merged.has(String(l.id)));
+          if (target) setSelectedLessonId((prev) => (String(prev) === String(target.id) ? prev : target.id));
+        }
+      } catch {}
+      setIsProgressLoaded(true);
     }
 
     loadProgress();
-
     return () => { isMounted = false; };
+    // allLessons is derived from the modules prop for this mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId, studentUid, user]);
 
   // ── Selected lesson state ──────────────────────────────────────────────
@@ -285,16 +326,16 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       }
     } catch {}
     try {
-      const lastActive = localStorage.getItem(`shaivika_last_active_${courseId}`);
+      const lastActive = localStorage.getItem(lastActiveKey)
+        || localStorage.getItem(`shaivika_last_active_${courseId}`);
       if (lastActive && allLessons.some((l) => String(l.id) === String(lastActive))) {
         return lastActive;
       }
     } catch {}
 
     try {
-      const saved = localStorage.getItem(`shaivika_completed_${courseId}`);
-      const completedIds: (string | number)[] = saved ? JSON.parse(saved) : [];
-      const firstUncompleted = allLessons.find((l) => !completedIds.includes(l.id));
+      const completedIds = readCompletedLocal().map(String);
+      const firstUncompleted = allLessons.find((l) => !completedIds.includes(String(l.id)));
       if (firstUncompleted) return firstUncompleted.id;
     } catch {}
 
@@ -306,14 +347,13 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
     if (allLessons.length > 0) {
       const isValidCurrent = allLessons.some((l) => String(l.id) === String(selectedLessonId));
       if (!isValidCurrent) {
-        const lastActive = localStorage.getItem(`shaivika_last_active_${courseId}`);
+        const lastActive = localStorage.getItem(lastActiveKey)
+          || localStorage.getItem(`shaivika_last_active_${courseId}`);
         if (lastActive && allLessons.some((l) => String(l.id) === String(lastActive))) {
           setSelectedLessonId((prev) => (String(prev) === String(lastActive) ? prev : lastActive));
         } else {
-          const saved = localStorage.getItem(`shaivika_completed_${courseId}`);
-          let completedIds: (string | number)[] = [];
-          try { completedIds = saved ? JSON.parse(saved) : []; } catch {}
-          const firstUncompleted = allLessons.find((l) => !completedIds.includes(l.id));
+          const completedIds = readCompletedLocal().map(String);
+          const firstUncompleted = allLessons.find((l) => !completedIds.includes(String(l.id)));
           const targetId = firstUncompleted ? firstUncompleted.id : allLessons[0].id;
           setSelectedLessonId((prev) => (String(prev) === String(targetId) ? prev : targetId));
         }
@@ -530,7 +570,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   useEffect(() => {
     if (selectedLessonId) {
       try {
-        localStorage.setItem(`shaivika_last_active_${courseId}`, String(selectedLessonId));
+        localStorage.setItem(lastActiveKey, String(selectedLessonId));
       } catch {}
     }
     // Scroll content to top immediately on lesson change
@@ -545,26 +585,35 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
   // ── Persist completion state ───────────────────────────────────────────
   useEffect(() => {
+    if (!isProgressLoaded || allLessons.length === 0) return;
     try {
-      localStorage.setItem(`shaivika_completed_${courseId}`, JSON.stringify(completedLessonIds));
-      const totalCount = allLessons.length || 15;
-      const pct = Math.min(100, Math.round((completedLessonIds.length / totalCount) * 100));
+      localStorage.setItem(completedKey, JSON.stringify(completedLessonIds));
+      // Only lessons that still exist count; no fake "/15" denominator.
+      const validCompleted = completedLessonIds.filter((id) =>
+        allLessons.some((l) => String(l.id) === String(id))
+      );
+      const pct = clampProgressPercent((validCompleted.length / allLessons.length) * 100);
+      const existing = courseService.getCourseCheckpoint(String(courseId), studentUid);
+      const current = allLessons.find((l) => String(l.id) === String(selectedLessonId));
       courseService.saveCourseCheckpoint(String(courseId), {
         courseId: String(courseId),
         progressPercent: pct,
-        lastModuleIdx: 0,
-        lastLessonIdx: 0,
-        lastSubtopicIdx: 0,
-        lastSubtopicTitle: 'Course Learning View',
+        // Preserve the player's resume position instead of resetting to 0,0,0.
+        lastModuleIdx: existing?.lastModuleIdx || 0,
+        lastLessonIdx: existing?.lastLessonIdx || 0,
+        lastSubtopicIdx: existing?.lastSubtopicIdx || 0,
+        lastSubtopicTitle: current?.title || existing?.lastSubtopicTitle || 'Course Learning View',
+        lastLessonId: selectedLessonId ? String(selectedLessonId) : existing?.lastLessonId,
         completedSubtopics: completedLessonIds.map(String),
-        completedModules: [],
-        inProgressSubtopics: [],
+        completedModules: existing?.completedModules || [],
+        inProgressSubtopics: existing?.inProgressSubtopics || [],
         lastUpdated: new Date().toISOString(),
       }, studentUid);
     } catch (err) {
       console.error('Failed to save completion state', err);
     }
-  }, [completedLessonIds, courseId, allLessons.length, studentUid]);
+    // selectedLessonId included so closing mid-lesson saves the resume point.
+  }, [isProgressLoaded, completedLessonIds, selectedLessonId, courseId, allLessons, studentUid, completedKey]);
 
   // ── Lock body scroll ───────────────────────────────────────────────────
   useEffect(() => {
@@ -741,7 +790,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       toast.success('🎉 +50 XP Claimed! Unit marked as complete!');
 
       try {
-        localStorage.setItem(`shaivika_completed_${courseId}`, JSON.stringify(updated));
+        localStorage.setItem(completedKey, JSON.stringify(updated));
       } catch {}
 
       // 1. Sync to backend API
@@ -776,7 +825,12 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       // 2. Direct Cloud Firestore Sync
       try {
         if (db && studentUid) {
-          const progressPercentage = Math.min(100, Math.round((updated.length / Math.max(1, allLessons.length)) * 100));
+          const validUpdated = updated.filter((id) =>
+            allLessons.some((l) => String(l.id) === String(id))
+          );
+          const progressPercentage = allLessons.length > 0
+            ? clampProgressPercent((validUpdated.length / allLessons.length) * 100)
+            : 0;
           await setDoc(
             doc(db, 'learning_progress', `${studentUid}_${courseId}`),
             {
@@ -784,8 +838,15 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
               user_id: studentUid,
               course_id: String(courseId),
               completed_lessons: updated.map(String),
+              // All aliases: dashboard/server read progress/progressPercentage,
+              // older code read progress_percentage - keep them in sync.
+              progress: progressPercentage,
+              progressPercentage,
               progress_percentage: progressPercentage,
+              completed: progressPercentage >= 100,
+              last_lesson_id: String(selectedLessonId),
               last_accessed: new Date().toISOString(),
+              progress_updated_at: new Date().toISOString(),
             },
             { merge: true }
           );
@@ -795,7 +856,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       }
 
       // Check if this completes the entire course
-      const allDone = allLessons.every((l) =>
+      const allDone = allLessons.length > 0 && allLessons.every((l) =>
         updated.some((cId) => String(cId) === String(l.id))
       );
       if (allDone) {

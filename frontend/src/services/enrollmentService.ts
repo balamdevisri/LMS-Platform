@@ -77,15 +77,15 @@ export class EnrollmentService {
       let row: any = direct.exists() ? direct.data() : null;
       if (!row) {
         const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', studentId)));
-        const hit = snap.docs.map((d) => d.data() as any).find((r) => r.course_id === courseId || r.course_slug === courseId);
+        const hit = snap.docs.map((d) => d.data() as any).find((r) => String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId));
         row = hit || null;
       }
       if (row && String(row.status || 'active').toLowerCase() !== 'cancelled') {
         return { isEnrolled: true, serverVerified: true, enrollment: {
           id: `${studentId}_${row.course_id || courseId}`, studentId, courseId: row.course_id || courseId,
           courseTitle: row.course_title, paymentId: row.payment_id || undefined,
-          status: 'ACTIVE' as const, accessType: row.access_type === 'PAID' ? 'PAID' as const : 'FREE' as const,
-          enrolledAt: row.enrolled_at || new Date().toISOString(), progressPercentage: row.progress,
+          status: (row.completed === true || Number(row.progress ?? row.progressPercentage ?? row.progress_percentage ?? 0) >= 100 ? 'COMPLETED' : 'ACTIVE') as 'ACTIVE' | 'COMPLETED', accessType: row.access_type === 'PAID' ? 'PAID' as const : 'FREE' as const,
+          enrolledAt: row.enrolled_at || new Date().toISOString(), progressPercentage: Number(row.progress ?? row.progressPercentage ?? row.progress_percentage ?? 0) || 0,
         }};
       }
       return { isEnrolled: false, serverVerified: true };
@@ -98,9 +98,9 @@ export class EnrollmentService {
       const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', studentId)));
       return snap.docs.map((d) => { const r = d.data() as any; return {
         id: d.id, studentId, courseId: r.course_id || r.course_slug, courseTitle: r.course_title,
-        paymentId: r.payment_id || undefined, status: 'ACTIVE' as const,
+        paymentId: r.payment_id || undefined, status: (r.completed === true || Number(r.progress ?? r.progressPercentage ?? r.progress_percentage ?? 0) >= 100 ? 'COMPLETED' : 'ACTIVE') as 'ACTIVE' | 'COMPLETED',
         accessType: r.access_type === 'PAID' ? 'PAID' as const : 'FREE' as const,
-        enrolledAt: r.enrolled_at || new Date().toISOString(), progressPercentage: r.progress,
+        enrolledAt: r.enrolled_at || new Date().toISOString(), progressPercentage: Number(r.progress ?? r.progressPercentage ?? r.progress_percentage ?? 0) || 0,
       };}).filter((r) => r.courseId);
     } catch { return []; }
   }
