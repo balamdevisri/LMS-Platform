@@ -1430,6 +1430,40 @@ class CourseService {
 
   saveCourseCheckpoint(courseId: string, checkpoint: CourseProgressCheckpoint, userId = 'default_student'): void {
     localStorage.setItem(`${this.checkpointKey}_${courseId}_${userId}`, JSON.stringify(checkpoint));
+    // Certificate automation: mirror progress to Firestore enrollments so the
+    // server can confirm 100% completion before issuing a certificate.
+    // localStorage stays as offline fallback/cache. Enrollment creation is
+    // admin/server-only in firestore.rules, so this only updates an existing
+    // enrollment doc (direct id first, then query by user_id).
+    if (db && userId && userId !== 'default_student') {
+      const progressFields = {
+        progress: checkpoint.progressPercent,
+        progressPercentage: checkpoint.progressPercent,
+        completed: checkpoint.progressPercent >= 100,
+        completed_subtopics: checkpoint.completedSubtopics || [],
+        last_module_idx: checkpoint.lastModuleIdx,
+        last_lesson_idx: checkpoint.lastLessonIdx,
+        progress_updated_at: new Date().toISOString(),
+      };
+      (async () => {
+        try {
+          const directRef = doc(db, 'enrollments', `${userId}_${courseId}`);
+          const direct = await getDoc(directRef);
+          if (direct.exists()) {
+            await updateDoc(directRef, progressFields);
+            return;
+          }
+          const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+          const hit = snap.docs.find((d) => {
+            const r = d.data() as any;
+            return String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId);
+          });
+          if (hit) await updateDoc(hit.ref, progressFields);
+        } catch (e) {
+          console.warn('[Progress] Firestore enrollment sync failed', e);
+        }
+      })();
+    }
 
     const enrollments = this.getStoredEnrollments();
     const userRecs = enrollments[userId] || [];
