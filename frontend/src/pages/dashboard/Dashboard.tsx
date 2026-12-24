@@ -590,7 +590,7 @@ export const Dashboard: React.FC = () => {
 
   const handleViewCertificate = async (cert: Certificate) => {
     if (loadingCertId) return;
-    const isMock = String(cert.verificationId).startsWith('KQ-') || cert.verificationId === 'KQ-CERT-MOCK-ID';
+    const isMock = String(cert.verificationId).includes('MOCK'); // real IDs look like KQ-2026-0001
     if (!isMock) {
       setActivePreviewCert(cert);
       return;
@@ -629,7 +629,10 @@ export const Dashboard: React.FC = () => {
         }
       };
 
-      const verifyRes = await fetch(`${apiBase}/certificates/student/${studentEmail}`);
+      const verifyToken = user ? await (user as any).getIdToken().catch(() => '') : '';
+      const verifyRes = await fetch(`${apiBase}/certificates/student/${encodeURIComponent(studentEmail)}`, {
+        headers: verifyToken ? { Authorization: `Bearer ${verifyToken}` } : {},
+      });
       if (verifyRes.ok) {
         const contentType = verifyRes.headers.get('content-type');
         if (contentType && contentType.includes('application/json')) {
