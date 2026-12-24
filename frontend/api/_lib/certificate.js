@@ -13,6 +13,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import * as assets from './certificateAssets.js';
 import admin from 'firebase-admin';
+import { emailShell, emailButton, emailParagraph, emailProgressBar, escapeHtml } from './email.js';
 
 const NAVY = rgb(10 / 255, 26 / 255, 63 / 255);
 const NAVY2 = rgb(16 / 255, 42 / 255, 110 / 255);
@@ -184,17 +185,49 @@ async function verifyBearerToken(req) {
   }
 }
 
+/** Attractive, phone-responsive certificate email (HTML + plain-text fallback). */
+function buildCertificateEmail({ studentName, courseTitle, certificateId }) {
+  const verify = verifyUrl(certificateId);
+  const bodyHtml =
+    emailParagraph(`Congratulations, <strong>${escapeHtml(studentName)}</strong>!`)
+    + emailParagraph(
+        `You have successfully completed<br><strong style="color:#0a1a3f;font-size:18px;">${escapeHtml(courseTitle)}</strong><br>on KaizenQ.`
+      )
+    + emailProgressBar(100)
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#fdfbf4;border:1px solid #deb860;border-radius:12px;">`
+    + `<tr><td align="center" style="padding:16px 12px;">`
+    + `<div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;letter-spacing:2px;color:#8a91a3;">CERTIFICATE ID</div>`
+    + `<div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:bold;color:#0a1a3f;margin-top:4px;">${escapeHtml(certificateId)}</div>`
+    + `</td></tr></table>`
+    + emailParagraph('Your certificate PDF is attached to this email. Keep it safe &mdash; you can also download it anytime from your KaizenQ dashboard.')
+    + `<div style="margin:20px 0 8px;">${emailButton(verify, 'Verify Certificate')}</div>`
+    + emailParagraph(
+        `<a href="https://kaizenq.in/dashboard" target="_blank" style="color:#0a1a3f;font-weight:bold;">Open my dashboard to download</a>`,
+      );
+  return {
+    subject: `Your KaizenQ Certificate - ${courseTitle}`,
+    html: emailShell({
+      preheader: `You completed ${courseTitle}. Certificate ${certificateId} is attached.`,
+      heading: 'Certificate Earned!',
+      bodyHtml,
+    }),
+    text: `Congratulations ${studentName}!\n\nYou have successfully completed ${courseTitle} on KaizenQ.\nCertificate ID: ${certificateId}\nVerify anytime: ${verify}\nDownload from your dashboard: https://kaizenq.in/dashboard\n\nYour certificate PDF is attached.`,
+  };
+}
+
 /** Send certificate PDF by email via Resend free tier. Skips silently without key. */
 async function sendCertificateEmail({ to, studentName, courseTitle, certificateId, pdfBytes }) {
   if (!process.env.RESEND_API_KEY) return { sent: false, reason: 'RESEND_API_KEY not set' };
+  const email = buildCertificateEmail({ studentName, courseTitle, certificateId });
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: process.env.CERTIFICATE_FROM_EMAIL || 'KaizenQ <onboarding@resend.dev>',
       to: [to],
-      subject: `Your KaizenQ Certificate - ${courseTitle}`,
-      text: `Congratulations ${studentName}!\n\nYou have successfully completed ${courseTitle} on KaizenQ.\nCertificate ID: ${certificateId}\nVerify anytime: ${verifyUrl(certificateId)}\n\nYour certificate PDF is attached.`,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
       attachments: [{ filename: `KaizenQ-Certificate-${certificateId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
     }),
   });
@@ -209,5 +242,6 @@ export {
   getAdmin,
   verifyBearerToken,
   sendCertificateEmail,
+  buildCertificateEmail,
   sanitizePdfText,
 };

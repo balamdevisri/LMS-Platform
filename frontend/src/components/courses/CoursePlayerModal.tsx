@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import type { ICourse } from '../../../../shared/types/course';
-import { courseService } from '../../services/courseService';
+import { courseService, clampProgressPercent } from '../../services/courseService';
 import { InteractiveTerminalModal } from './InteractiveTerminalModal';
 import { MODULE_1_FULL_CURRICULUM } from '../../data/linuxModuleContent';
 import { MODULE_2_FULL_CURRICULUM } from '../../data/linuxModule2Content';
@@ -515,7 +515,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
   const [activeModuleIdx, setActiveModuleIdx] = useState(0);
   const [activeTab, setActiveTab] = useState<'content' | 'commands' | 'slides' | 'lab' | 'discussions' | 'practice-lab'>('content');
   const [currentSlideIdx, setCurrentSlideIdx] = useState(0);
-  const [completedModules, setCompletedModules] = useState<number[]>([0]);
+  const [completedModules, setCompletedModules] = useState<number[]>([]);
 
   const [unreadDiscussions, setUnreadDiscussions] = useState(0);
   const [forceOpenCreateQuestion, setForceOpenCreateQuestion] = useState(false);
@@ -533,7 +533,8 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
   // Sequential Subtopic Stepper State
   const [currentLessonIdx, setCurrentLessonIdx] = useState(0);
   const [currentSubtopicIdx, setCurrentSubtopicIdx] = useState(0);
-  const [completedSubtopics, setCompletedSubtopics] = useState<string[]>(['1.1.1', '2.1.1', '3.1.1']);
+  // Start empty: fake pre-completed subtopics inflated every new student.
+  const [completedSubtopics, setCompletedSubtopics] = useState<string[]>([]);
 
   // Modals & Drawers State
   const [activeTerminalCmd, setActiveTerminalCmd] = useState<string | null>(null);
@@ -636,42 +637,64 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
 
 
 
-  // Restore saved checkpoint or initial overrides on mount
+  // Restore saved checkpoint or initial overrides on mount.
+  // Local checkpoint first, then Firestore hydration so a student at 50%
+  // on one device resumes at the same lesson/progress on a new device.
   useEffect(() => {
-    // 1. Initial values from props overrides (such as Quick Open or Quick Action notes)
-    if (initialSubtopicId) {
-      const path = allLessons.find((l) => l.subtopicId === initialSubtopicId);
-      if (path) {
-        setActiveModuleIdx(path.moduleIdx);
-        setCurrentLessonIdx(path.lessonIdx);
-        setCurrentSubtopicIdx(path.subtopicIdx);
-        
-        const saved = courseService.getCourseCheckpoint(course.id, user?.uid || 'default_student');
-        if (saved) {
-          if (saved.completedSubtopics?.length) setCompletedSubtopics(saved.completedSubtopics);
-          if (saved.completedModules?.length) setCompletedModules(saved.completedModules);
-          if (saved.inProgressSubtopics?.length) setInProgressSubtopics(saved.inProgressSubtopics);
-        }
-        
-        setIsCheckpointLoaded(true);
-        toast.info(`📍 Opened bookmarked lesson: ${path.subtopicTitle}`);
-        return;
+    let cancelled = false;
+    const uid = user?.uid || 'default_student';
+    const applyCheckpoint = (saved: any, keepPosition: boolean) => {
+      if (!saved || cancelled) return;
+      if (keepPosition) {
+        // Clamp saved indices to the current syllabus so a stale checkpoint
+        // can never point past the end of the course.
+        const moduleIdx = Math.min(
+          Math.max(0, Number(saved.lastModuleIdx) || 0),
+          Math.max(0, syllabus.length - 1)
+        );
+        setActiveModuleIdx(moduleIdx);
+        setCurrentLessonIdx(Math.max(0, Number(saved.lastLessonIdx) || 0));
+        setCurrentSubtopicIdx(Math.max(0, Number(saved.lastSubtopicIdx) || 0));
       }
-    }
+      if (Array.isArray(saved.completedSubtopics)) setCompletedSubtopics(saved.completedSubtopics);
+      if (Array.isArray(saved.completedModules)) setCompletedModules(saved.completedModules);
+      if (Array.isArray(saved.inProgressSubtopics)) setInProgressSubtopics(saved.inProgressSubtopics);
+    };
 
-    // 2. Normal checkpoint restoration
-    const saved = courseService.getCourseCheckpoint(course.id, user?.uid || 'default_student');
-    if (saved) {
-      if (typeof saved.lastModuleIdx === 'number') setActiveModuleIdx(saved.lastModuleIdx);
-      if (typeof saved.lastLessonIdx === 'number') setCurrentLessonIdx(saved.lastLessonIdx);
-      if (typeof saved.lastSubtopicIdx === 'number') setCurrentSubtopicIdx(saved.lastSubtopicIdx);
-      if (saved.completedSubtopics?.length) setCompletedSubtopics(saved.completedSubtopics);
-      if (saved.completedModules?.length) setCompletedModules(saved.completedModules);
-      if (saved.inProgressSubtopics?.length) setInProgressSubtopics(saved.inProgressSubtopics);
-      toast.info(`📍 Resumed track from Module ${saved.lastModuleIdx + 1}, Lesson ${saved.lastLessonIdx + 1}`);
+    const initialPath = initialSubtopicId
+      ? allLessons.find((l) => l.subtopicId === initialSubtopicId)
+      : undefined;
+    if (initialPath) {
+      setActiveModuleIdx(initialPath.moduleIdx);
+      setCurrentLessonIdx(initialPath.lessonIdx);
+      setCurrentSubtopicIdx(initialPath.subtopicIdx);
     }
-    setIsCheckpointLoaded(true);
-  }, [course.id, initialSubtopicId]);
+    const local = courseService.getCourseCheckpoint(course.id, uid);
+    applyCheckpoint(local, !initialPath);
+    if (local && !initialPath) {
+      toast.info(`📍 Resumed track from Module ${(local.lastModuleIdx || 0) + 1}, Lesson ${(local.lastLessonIdx || 0) + 1}`);
+    } else if (initialPath) {
+      toast.info(`📍 Opened bookmarked lesson: ${initialPath.subtopicTitle}`);
+    }
+    // Auto-save stays off until hydration finishes, otherwise the initial
+    // empty state would overwrite the saved 50% checkpoint on mount.
+    courseService.hydrateCourseCheckpointFromFirestore(course.id, uid)
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote && remote.progressPercent > (local?.progressPercent || 0)) {
+          applyCheckpoint(remote, !initialPath);
+        } else if (remote) {
+          applyCheckpoint(remote, false);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsCheckpointLoaded(true);
+      });
+    return () => { cancelled = true; };
+    // allLessons/syllabus are derived from the course prop for this mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [course.id, initialSubtopicId, user?.uid]);
 
   // Load notes/bookmarks panel state on mount
   useEffect(() => {
@@ -707,7 +730,12 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
   };
 
   const activeSlide = ARCHITECTURE_SLIDES[currentSlideIdx];
-  const progressPercent = Math.round((completedSubtopics.length / allLessons.length) * 100);
+  // Count only subtopics that still exist in this course (stale/duplicate
+  // ids from another layout must not push progress past 100 or to NaN).
+  const completedLessonsCount = allLessons.filter((l) => completedSubtopics.includes(l.subtopicId)).length;
+  const progressPercent = allLessons.length > 0
+    ? clampProgressPercent((completedLessonsCount / allLessons.length) * 100)
+    : 0;
   const activeCommands = MODULE_COMMAND_TABLES[activeModuleIdx] || MODULE_COMMAND_TABLES[0];
 
   const currentLesson = activeCurriculum[currentLessonIdx] || activeCurriculum[0];
@@ -746,9 +774,8 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
     return 'Not Started';
   };
 
-  const completedLessonsCount = allLessons.filter((l) => completedSubtopics.includes(l.subtopicId)).length;
   const courseStatus: 'Completed' | 'In Progress' | 'Not Started' =
-    completedLessonsCount === allLessons.length
+    allLessons.length > 0 && completedLessonsCount === allLessons.length
       ? 'Completed'
       : completedLessonsCount > 0 || inProgressSubtopics.length > 0
       ? 'In Progress'
@@ -1174,30 +1201,35 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
 
   // Auto-save checkpoint continuously whenever position or completion changes
   useEffect(() => {
+    // Never save before the saved checkpoint has been restored/hydrated:
+    // the mount-time empty state would erase real progress (e.g. 50% -> 0%).
+    if (!isCheckpointLoaded) return;
     if (course.id && currentLesson && currentSubtopic) {
       courseService.saveCourseCheckpoint(course.id, {
         courseId: course.id,
-        progressPercent: Math.min(100, Math.max(5, progressPercent)),
+        progressPercent,
         lastModuleIdx: activeModuleIdx,
         lastLessonIdx: currentLessonIdx,
         lastSubtopicIdx: currentSubtopicIdx,
         lastSubtopicTitle: currentSubtopic.title,
+        lastSubtopicId: currentSubtopic.id,
         completedSubtopics,
         completedModules,
         inProgressSubtopics,
         lastUpdated: new Date().toISOString(),
       }, user?.uid || 'default_student');
       if (onProgressUpdate) {
-        onProgressUpdate(Math.min(100, Math.max(5, progressPercent)));
+        onProgressUpdate(progressPercent);
       }
     }
-  }, [course.id, activeModuleIdx, currentLessonIdx, currentSubtopicIdx, completedSubtopics, completedModules, inProgressSubtopics, progressPercent, currentLesson, currentSubtopic, onProgressUpdate, user?.uid]);
+  }, [isCheckpointLoaded, course.id, activeModuleIdx, currentLessonIdx, currentSubtopicIdx, completedSubtopics, completedModules, inProgressSubtopics, progressPercent, currentLesson, currentSubtopic, onProgressUpdate, user?.uid]);
 
 
   const handleForceCompleteCourse = async () => {
     const confirmApprove = window.confirm("Are you sure you want to mark this course track as 100% completed?");
     if (!confirmApprove) return;
 
+    if (allLessons.length === 0) return;
     const allIds = allLessons.map((l) => l.subtopicId);
     setCompletedSubtopics(allIds);
 
@@ -1401,9 +1433,11 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
       setCompletedModules(updatedCompleted);
     }
 
-    const newProgress = Math.round((updatedCompleted.length / syllabus.length) * 100);
-    await courseService.updateCourseProgress(course.id, newProgress);
-    if (onProgressUpdate) onProgressUpdate(newProgress);
+    // Course progress is completed subtopics / all subtopics - claiming a
+    // module must not overwrite it with a modules-based percentage, and it
+    // must be saved for the signed-in student, not 'default_student'.
+    await courseService.updateCourseProgress(course.id, progressPercent, user?.uid || 'default_student');
+    if (onProgressUpdate) onProgressUpdate(progressPercent);
 
     if (activeModuleIdx < syllabus.length - 1) {
       setActiveModuleIdx(activeModuleIdx + 1);

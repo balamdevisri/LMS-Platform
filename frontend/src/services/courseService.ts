@@ -834,10 +834,30 @@ export interface CourseProgressCheckpoint {
   lastLessonIdx: number;
   lastSubtopicIdx: number;
   lastSubtopicTitle?: string;
+  /** Lesson/unit id in CourseLearningLayout, so resume works on a new device. */
+  lastLessonId?: string;
+  lastSubtopicId?: string;
   completedSubtopics: string[];
   completedModules: number[];
   inProgressSubtopics?: string[];
   lastUpdated: string;
+}
+
+/** Progress is always a finite 0-100 number (never NaN, never >100). */
+export function clampProgressPercent(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
+function uniqStrings(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map((v) => String(v)).filter(Boolean))];
+}
+
+function uniqNumbers(values: unknown): number[] {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0))];
 }
 
 function normalizeCourseToICourse(c: any): ICourse {
@@ -1422,56 +1442,209 @@ class CourseService {
     const data = localStorage.getItem(`${this.checkpointKey}_${courseId}_${userId}`);
     if (data) {
       try {
-        return JSON.parse(data);
+        const parsed = JSON.parse(data);
+        if (!parsed || typeof parsed !== 'object') return null;
+        return {
+          ...parsed,
+          courseId: String(parsed.courseId || courseId),
+          progressPercent: clampProgressPercent(parsed.progressPercent),
+          lastModuleIdx: Math.max(0, Number(parsed.lastModuleIdx) || 0),
+          lastLessonIdx: Math.max(0, Number(parsed.lastLessonIdx) || 0),
+          lastSubtopicIdx: Math.max(0, Number(parsed.lastSubtopicIdx) || 0),
+          completedSubtopics: uniqStrings(parsed.completedSubtopics),
+          completedModules: uniqNumbers(parsed.completedModules),
+          inProgressSubtopics: uniqStrings(parsed.inProgressSubtopics),
+        };
       } catch (e) {}
     }
     return null;
   }
 
+  // Firestore checkpoint writes are chained per student+course so a slow,
+  // stale save can never land after (and overwrite) a newer, higher save.
+  private checkpointSyncChains: Map<string, Promise<void>> = new Map();
+
   saveCourseCheckpoint(courseId: string, checkpoint: CourseProgressCheckpoint, userId = 'default_student'): void {
-    localStorage.setItem(`${this.checkpointKey}_${courseId}_${userId}`, JSON.stringify(checkpoint));
+    // Merge with what is already saved: progress and completed items only
+    // ever move forward. A stale tab / second device / mount-time save with
+    // empty state must not erase a student who is already at e.g. 50%.
+    // The resume *position* still follows the latest save, so revisiting an
+    // earlier lesson and closing resumes from that lesson.
+    const existing = this.getCourseCheckpoint(courseId, userId);
+    const completedSubtopics = uniqStrings([
+      ...(existing?.completedSubtopics || []),
+      ...(checkpoint.completedSubtopics || []),
+    ]);
+    const merged: CourseProgressCheckpoint = {
+      ...checkpoint,
+      courseId: String(courseId),
+      progressPercent: Math.max(
+        clampProgressPercent(existing?.progressPercent),
+        clampProgressPercent(checkpoint.progressPercent)
+      ),
+      lastModuleIdx: Math.max(0, Number(checkpoint.lastModuleIdx) || 0),
+      lastLessonIdx: Math.max(0, Number(checkpoint.lastLessonIdx) || 0),
+      lastSubtopicIdx: Math.max(0, Number(checkpoint.lastSubtopicIdx) || 0),
+      lastLessonId: checkpoint.lastLessonId || existing?.lastLessonId,
+      lastSubtopicId: checkpoint.lastSubtopicId || existing?.lastSubtopicId,
+      completedSubtopics,
+      completedModules: uniqNumbers([
+        ...(existing?.completedModules || []),
+        ...(checkpoint.completedModules || []),
+      ]),
+      inProgressSubtopics: uniqStrings(checkpoint.inProgressSubtopics)
+        .filter((id) => !completedSubtopics.includes(id)),
+      lastUpdated: checkpoint.lastUpdated || new Date().toISOString(),
+    };
+    localStorage.setItem(`${this.checkpointKey}_${courseId}_${userId}`, JSON.stringify(merged));
+
     // Certificate automation: mirror progress to Firestore enrollments so the
     // server can confirm 100% completion before issuing a certificate.
     // localStorage stays as offline fallback/cache. Enrollment creation is
     // admin/server-only in firestore.rules, so this only updates an existing
     // enrollment doc (direct id first, then query by user_id).
     if (db && userId && userId !== 'default_student') {
-      const progressFields = {
-        progress: checkpoint.progressPercent,
-        progressPercentage: checkpoint.progressPercent,
-        completed: checkpoint.progressPercent >= 100,
-        completed_subtopics: checkpoint.completedSubtopics || [],
-        last_module_idx: checkpoint.lastModuleIdx,
-        last_lesson_idx: checkpoint.lastLessonIdx,
-        progress_updated_at: new Date().toISOString(),
-      };
-      (async () => {
+      const chainKey = `${userId}_${courseId}`;
+      const run = async () => {
         try {
           const directRef = doc(db, 'enrollments', `${userId}_${courseId}`);
+          let targetRef: any = null;
+          let remote: any = null;
           const direct = await getDoc(directRef);
           if (direct.exists()) {
-            await updateDoc(directRef, progressFields);
-            return;
+            targetRef = directRef;
+            remote = direct.data();
+          } else {
+            const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+            const hit = snap.docs.find((d) => {
+              const r = d.data() as any;
+              return String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId);
+            });
+            if (hit) {
+              targetRef = hit.ref;
+              remote = hit.data();
+            }
           }
-          const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
-          const hit = snap.docs.find((d) => {
-            const r = d.data() as any;
-            return String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId);
+          if (!targetRef) return;
+          // Never regress the server copy either (other device may be ahead).
+          const remoteProgress = clampProgressPercent(
+            remote?.progress ?? remote?.progressPercentage ?? remote?.progress_percentage
+          );
+          const progress = Math.max(remoteProgress, merged.progressPercent);
+          const allCompleted = uniqStrings([
+            ...(Array.isArray(remote?.completed_subtopics) ? remote.completed_subtopics : []),
+            ...merged.completedSubtopics,
+          ]);
+          await updateDoc(targetRef, {
+            progress,
+            progressPercentage: progress,
+            progress_percentage: progress,
+            completed: progress >= 100,
+            completed_subtopics: allCompleted,
+            last_module_idx: merged.lastModuleIdx,
+            last_lesson_idx: merged.lastLessonIdx,
+            last_subtopic_idx: merged.lastSubtopicIdx,
+            last_lesson_id: merged.lastLessonId || remote?.last_lesson_id || null,
+            last_subtopic_id: merged.lastSubtopicId || remote?.last_subtopic_id || null,
+            last_subtopic_title: merged.lastSubtopicTitle || remote?.last_subtopic_title || null,
+            progress_updated_at: new Date().toISOString(),
           });
-          if (hit) await updateDoc(hit.ref, progressFields);
+          // If the server was ahead, pull that back into the local cache so
+          // this device also resumes from the higher progress.
+          if (progress > merged.progressPercent || allCompleted.length > merged.completedSubtopics.length) {
+            const local = this.getCourseCheckpoint(courseId, userId) || merged;
+            localStorage.setItem(`${this.checkpointKey}_${courseId}_${userId}`, JSON.stringify({
+              ...local,
+              progressPercent: Math.max(progress, local.progressPercent),
+              completedSubtopics: uniqStrings([...local.completedSubtopics, ...allCompleted]),
+            }));
+          }
         } catch (e) {
           console.warn('[Progress] Firestore enrollment sync failed', e);
         }
-      })();
+      };
+      const prev = this.checkpointSyncChains.get(chainKey) || Promise.resolve();
+      this.checkpointSyncChains.set(chainKey, prev.then(run, run));
     }
 
     const enrollments = this.getStoredEnrollments();
     const userRecs = enrollments[userId] || [];
     const updatedRecs = userRecs.map((rec) =>
-      rec.courseId === courseId ? { ...rec, progress: checkpoint.progressPercent } : rec
+      rec.courseId === courseId
+        ? { ...rec, progress: Math.max(clampProgressPercent(rec.progress), merged.progressPercent) }
+        : rec
     );
     enrollments[userId] = updatedRecs;
     this.saveStoredEnrollments(enrollments);
+  }
+
+  /**
+   * New-device resume: rebuild the local checkpoint from Firestore
+   * (enrollments progress + learning_progress completed lessons) and merge
+   * it with any local checkpoint. Returns the merged checkpoint, or the
+   * local one when Firestore has nothing / is unavailable.
+   */
+  async hydrateCourseCheckpointFromFirestore(
+    courseId: string,
+    userId = 'default_student'
+  ): Promise<CourseProgressCheckpoint | null> {
+    const local = this.getCourseCheckpoint(courseId, userId);
+    if (!db || !userId || userId === 'default_student') return local;
+    try {
+      let enrollment: any = null;
+      const direct = await getDoc(doc(db, 'enrollments', `${userId}_${courseId}`));
+      if (direct.exists()) enrollment = direct.data();
+      if (!enrollment) {
+        const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+        const hit = snap.docs.map((d) => d.data() as any).find(
+          (r) => String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId)
+        );
+        enrollment = hit || null;
+      }
+      let learning: any = null;
+      try {
+        const lp = await getDoc(doc(db, 'learning_progress', `${userId}_${courseId}`));
+        if (lp.exists()) learning = lp.data();
+      } catch {}
+      if (!enrollment && !learning) return local;
+
+      const remoteProgress = Math.max(
+        clampProgressPercent(enrollment?.progress ?? enrollment?.progressPercentage ?? enrollment?.progress_percentage),
+        clampProgressPercent(learning?.progress_percentage ?? learning?.progressPercentage ?? learning?.progress)
+      );
+      const completedSubtopics = uniqStrings([
+        ...(local?.completedSubtopics || []),
+        ...(Array.isArray(enrollment?.completed_subtopics) ? enrollment.completed_subtopics : []),
+        ...(Array.isArray(learning?.completed_lessons) ? learning.completed_lessons : []),
+      ]);
+      const remoteAhead = remoteProgress >= clampProgressPercent(local?.progressPercent);
+      const merged: CourseProgressCheckpoint = {
+        courseId: String(courseId),
+        progressPercent: Math.max(remoteProgress, clampProgressPercent(local?.progressPercent)),
+        lastModuleIdx: remoteAhead && enrollment?.last_module_idx != null
+          ? Math.max(0, Number(enrollment.last_module_idx) || 0)
+          : (local?.lastModuleIdx || 0),
+        lastLessonIdx: remoteAhead && enrollment?.last_lesson_idx != null
+          ? Math.max(0, Number(enrollment.last_lesson_idx) || 0)
+          : (local?.lastLessonIdx || 0),
+        lastSubtopicIdx: remoteAhead && enrollment?.last_subtopic_idx != null
+          ? Math.max(0, Number(enrollment.last_subtopic_idx) || 0)
+          : (local?.lastSubtopicIdx || 0),
+        lastSubtopicTitle: (remoteAhead && enrollment?.last_subtopic_title) || local?.lastSubtopicTitle,
+        lastLessonId: learning?.last_lesson_id || enrollment?.last_lesson_id || local?.lastLessonId,
+        lastSubtopicId: enrollment?.last_subtopic_id || local?.lastSubtopicId,
+        completedSubtopics,
+        completedModules: local?.completedModules || [],
+        inProgressSubtopics: (local?.inProgressSubtopics || [])
+          .filter((id) => !completedSubtopics.includes(id)),
+        lastUpdated: enrollment?.progress_updated_at || learning?.last_accessed || local?.lastUpdated || new Date().toISOString(),
+      };
+      localStorage.setItem(`${this.checkpointKey}_${courseId}_${userId}`, JSON.stringify(merged));
+      return merged;
+    } catch (e) {
+      console.warn('[Progress] Firestore checkpoint hydrate failed', e);
+      return local;
+    }
   }
 
   async getCourses(options: CourseFilterOptions = {}, forceRefresh = false): Promise<CoursePaginationResult> {
@@ -2088,7 +2261,10 @@ class CourseService {
     const all = this.getStoredEnrollments();
     const userRecords = all[userId] || [];
 
-    const existingIndex = userRecords.findIndex((r) => r.courseId === courseId);
+    const targetCourse = this.getStoredCourses().find((c) => c.id === courseId || c.slug === courseId);
+    const existingIndex = userRecords.findIndex(
+      (r) => r.courseId === courseId || r.courseId === targetCourse?.id || r.courseId === targetCourse?.slug
+    );
     if (existingIndex !== -1) {
       return {
         success: true,
@@ -2099,7 +2275,9 @@ class CourseService {
 
     const newRecord: EnrollmentRecord = {
       courseId,
-      progress: 10,
+      // A fresh enrollment is 0% - it must not show fake progress, and
+      // re-enrolling on a new device must not reset real progress (below).
+      progress: 0,
       enrolledAt: new Date().toISOString(),
     };
 
@@ -2117,23 +2295,51 @@ class CourseService {
     try {
       if (db && userId && userId !== 'default_student') {
         const resolvedCourseId = target?.id || courseId;
-        await setDoc(
-          doc(db, 'enrollments', `${userId}_${resolvedCourseId}`),
-          {
-            user_id: userId,
-            user_email: userMeta?.email?.toLowerCase() || null,
-            course_id: resolvedCourseId,
-            course_slug: target?.slug || courseId,
-            course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
-            status: 'active',
-            access_type: userMeta?.accessType || 'FREE',
-            payment_id: userMeta?.paymentId || null,
-            progress: 10,
-            enrolled_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          },
-          { merge: true }
-        );
+        // If an enrollment already exists (e.g. student at 50% opening a new
+        // device), keep its progress/enrolled_at - only fill in metadata.
+        let existingRow: any = null;
+        const directSnap = await getDoc(doc(db, 'enrollments', `${userId}_${resolvedCourseId}`));
+        if (directSnap.exists()) existingRow = directSnap.data();
+        if (!existingRow) {
+          const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+          existingRow = snap.docs.map((d) => d.data() as any).find(
+            (r) => String(r.course_id) === String(resolvedCourseId)
+              || String(r.course_slug) === String(resolvedCourseId)
+              || String(r.course_id) === String(courseId)
+              || String(r.course_slug) === String(courseId)
+          ) || null;
+        }
+        if (existingRow) {
+          const keptProgress = clampProgressPercent(
+            existingRow.progress ?? existingRow.progressPercentage ?? existingRow.progress_percentage
+          );
+          const allNow = this.getStoredEnrollments();
+          allNow[userId] = (allNow[userId] || []).map((r) =>
+            r.courseId === courseId ? { ...r, progress: keptProgress } : r
+          );
+          this.saveStoredEnrollments(allNow);
+        } else {
+          await setDoc(
+            doc(db, 'enrollments', `${userId}_${resolvedCourseId}`),
+            {
+              user_id: userId,
+              user_email: userMeta?.email?.toLowerCase() || null,
+              course_id: resolvedCourseId,
+              course_slug: target?.slug || courseId,
+              course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
+              status: 'active',
+              access_type: userMeta?.accessType || 'FREE',
+              payment_id: userMeta?.paymentId || null,
+              progress: 0,
+              progressPercentage: 0,
+              progress_percentage: 0,
+              completed: false,
+              enrolled_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        }
       }
     } catch (fsEnrollErr) {
       console.warn('[CourseService] Firestore enrollment sync notice:', fsEnrollErr);
@@ -2198,11 +2404,39 @@ class CourseService {
             const row = d.data() as any;
             const cId = row.course_id || row.course_slug;
             if (cId) {
+              const rowProgress = clampProgressPercent(
+                row.progress ?? row.progressPercentage ?? row.progress_percentage
+              );
+              const prevRecord = recordMap.get(cId);
               recordMap.set(cId, {
                 courseId: cId,
-                progress: Number(row.progress ?? 0),
+                progress: Math.max(clampProgressPercent(prevRecord?.progress), rowProgress),
                 enrolledAt: row.enrolled_at || new Date().toISOString(),
               });
+              // Hydrate the local checkpoint from the server copy so the
+              // dashboard, profile and player resume correctly on a new
+              // device (50% on the old phone = 50% + same lesson here).
+              const localCp = this.getCourseCheckpoint(String(cId), userId);
+              if (rowProgress > 0 || (Array.isArray(row.completed_subtopics) && row.completed_subtopics.length)) {
+                const completedSubtopics = uniqStrings([
+                  ...(localCp?.completedSubtopics || []),
+                  ...(Array.isArray(row.completed_subtopics) ? row.completed_subtopics : []),
+                ]);
+                localStorage.setItem(`${this.checkpointKey}_${cId}_${userId}`, JSON.stringify({
+                  courseId: String(cId),
+                  progressPercent: Math.max(rowProgress, clampProgressPercent(localCp?.progressPercent)),
+                  lastModuleIdx: row.last_module_idx != null ? Math.max(0, Number(row.last_module_idx) || 0) : (localCp?.lastModuleIdx || 0),
+                  lastLessonIdx: row.last_lesson_idx != null ? Math.max(0, Number(row.last_lesson_idx) || 0) : (localCp?.lastLessonIdx || 0),
+                  lastSubtopicIdx: row.last_subtopic_idx != null ? Math.max(0, Number(row.last_subtopic_idx) || 0) : (localCp?.lastSubtopicIdx || 0),
+                  lastSubtopicTitle: row.last_subtopic_title || localCp?.lastSubtopicTitle,
+                  lastLessonId: row.last_lesson_id || localCp?.lastLessonId,
+                  lastSubtopicId: row.last_subtopic_id || localCp?.lastSubtopicId,
+                  completedSubtopics,
+                  completedModules: localCp?.completedModules || [],
+                  inProgressSubtopics: localCp?.inProgressSubtopics || [],
+                  lastUpdated: row.progress_updated_at || localCp?.lastUpdated || new Date().toISOString(),
+                }));
+              }
             }
           });
           allEnrollments[userId] = Array.from(recordMap.values());
@@ -2229,23 +2463,55 @@ class CourseService {
   }
 
   async updateCourseProgress(courseId: string, progress: number, userId = 'default_student'): Promise<void> {
-    const clamped = Math.min(100, Math.max(0, progress));
+    const clamped = clampProgressPercent(progress);
     const all = this.getStoredEnrollments();
     const userRecords = all[userId] || [];
     const index = userRecords.findIndex((r) => r.courseId === courseId);
+    const nextProgress = index !== -1
+      ? Math.max(clampProgressPercent(userRecords[index].progress), clamped)
+      : clamped;
     if (index !== -1) {
-      userRecords[index].progress = clamped;
+      userRecords[index].progress = nextProgress;
       all[userId] = userRecords;
       this.saveStoredEnrollments(all);
     }
 
     if (db && userId && userId !== 'default_student') {
       try {
-        await setDoc(
-          doc(db, 'enrollments', `${userId}_${courseId}`),
-          { user_id: userId, course_id: courseId, progress: clamped, updated_at: new Date().toISOString() },
-          { merge: true }
-        );
+        // Update the existing enrollment only (creation is admin/server-only
+        // in firestore.rules, and a slug-id doc must not be duplicated).
+        const directRef = doc(db, 'enrollments', `${userId}_${courseId}`);
+        let targetRef: any = null;
+        let remote: any = null;
+        const direct = await getDoc(directRef);
+        if (direct.exists()) {
+          targetRef = directRef;
+          remote = direct.data();
+        } else {
+          const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+          const hit = snap.docs.find((d) => {
+            const r = d.data() as any;
+            return String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId);
+          });
+          if (hit) {
+            targetRef = hit.ref;
+            remote = hit.data();
+          }
+        }
+        if (targetRef) {
+          const finalProgress = Math.max(
+            nextProgress,
+            clampProgressPercent(remote?.progress ?? remote?.progressPercentage ?? remote?.progress_percentage)
+          );
+          await updateDoc(targetRef, {
+            progress: finalProgress,
+            progressPercentage: finalProgress,
+            progress_percentage: finalProgress,
+            completed: finalProgress >= 100,
+            progress_updated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        }
       } catch {}
     }
   }

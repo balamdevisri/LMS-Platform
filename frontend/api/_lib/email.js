@@ -1,0 +1,81 @@
+/**
+ * Shared responsive email shell for KaizenQ transactional mail.
+ * Table layout + inline CSS only (no external images, no web fonts), so it
+ * renders correctly on phones and in Gmail/Outlook. Max width 600px,
+ * fluid below that.
+ */
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function emailButton(href, label) {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr>`
+    + `<td align="center" bgcolor="#0a1a3f" style="border-radius:10px;">`
+    + `<a href="${escapeHtml(href)}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px;">${escapeHtml(label)}</a>`
+    + `</td></tr></table>`;
+}
+
+export function emailProgressBar(percent) {
+  const pct = Math.min(100, Math.max(0, Math.round(Number(percent) || 0)));
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:14px 0 6px;">`
+    + `<tr><td style="background-color:#e8ecf5;border-radius:999px;font-size:0;line-height:0;">`
+    + `<table role="presentation" width="${pct}%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td style="background-color:#c1912c;border-radius:999px;height:12px;font-size:0;line-height:0;">&nbsp;</td>`
+    + `</tr></table></td></tr></table>`
+    + `<p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#4a505c;text-align:center;">`
+    + `<strong style="color:#0a1a3f;">${pct}% completed</strong> &middot; ${100 - pct}% to go</p>`;
+}
+
+/** Wrap body HTML in the KaizenQ branded, phone-responsive shell. */
+export function emailShell({ preheader = '', heading, bodyHtml }) {
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${escapeHtml(heading)}</title>
+<style>
+  @media only screen and (max-width:620px){
+    .kq-wrap{width:100% !important;}
+    .kq-pad{padding-left:20px !important;padding-right:20px !important;}
+    .kq-h1{font-size:24px !important;line-height:30px !important;}
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#eef1f8;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#eef1f8;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" class="kq-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;">
+<tr><td align="center" style="background-color:#0a1a3f;padding:26px 24px 20px;">
+  <div style="font-family:Georgia,'Times New Roman',serif;font-size:30px;font-weight:bold;color:#ffffff;letter-spacing:1px;">Kaizen<span style="color:#deb860;">Q</span></div>
+  <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#c9d4ee;letter-spacing:2px;margin-top:4px;">BUILDING TECHNOLOGY &middot; EMPOWERING PEOPLE</div>
+</td></tr>
+<tr><td class="kq-pad" style="padding:30px 36px 8px;">
+  <h1 class="kq-h1" style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:34px;color:#0a1a3f;text-align:center;">${escapeHtml(heading)}</h1>
+  ${bodyHtml}
+</td></tr>
+<tr><td class="kq-pad" style="padding:22px 36px 28px;">
+  <hr style="border:none;border-top:1px solid #e8ecf5;margin:0 0 14px;">
+  <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#8a91a3;text-align:center;">
+    KaizenQ &middot; Shaivika Groups<br>
+    <a href="https://kaizenq.in" target="_blank" style="color:#0a1a3f;text-decoration:none;font-weight:bold;">kaizenq.in</a>
+  </p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
+export function emailParagraph(html, align = 'center') {
+  return `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;color:#333a4a;text-align:${align};">${html}</p>`;
+}

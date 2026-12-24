@@ -25,7 +25,7 @@ import { useCourses } from '@/contexts/CourseContext';
 import { API_BASE_URL } from '@/config/api';
 import { CertificateService, AchievementService } from '@/services/achievementService';
 import type { Certificate } from '@/services/achievementService';
-import { courseService } from '@/services/courseService';
+import { courseService, clampProgressPercent } from '@/services/courseService';
 import type { ICourse } from '../../../../shared/types/course';
 import { courseTimeService } from '@/services/courseTimeService';
 import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
@@ -101,7 +101,8 @@ export const Dashboard: React.FC = () => {
   // Completed courses check (only 100% completed courses unlock certificates)
   const completedCourses = enrolledCourses.filter((course) => {
     const checkpoint = courseService.getCourseCheckpoint(course.id, user?.uid || 'default_student');
-    return checkpoint && checkpoint.progressPercent >= 100;
+    return (checkpoint && checkpoint.progressPercent >= 100)
+      || clampProgressPercent((course as any).progress) >= 100;
   });
   const completedCoursesCount = completedCourses.length;
 
@@ -258,7 +259,8 @@ export const Dashboard: React.FC = () => {
     // Load completed lesson IDs from InCourseLearningView
     let completedLessons: (string | number)[] = [];
     try {
-      const savedCompletedStr = localStorage.getItem(`shaivika_completed_${course.id}`);
+      const savedCompletedStr = localStorage.getItem(`shaivika_completed_${activeUserId}_${course.id}`)
+                      || localStorage.getItem(`shaivika_completed_${course.id}`);
       if (savedCompletedStr) completedLessons = JSON.parse(savedCompletedStr);
     } catch {}
 
@@ -1119,17 +1121,29 @@ export const Dashboard: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {enrolledCourses.map((course) => {
                   const checkpoint = courseService.getCourseCheckpoint(course.id, activeUserId);
-                  let dynamicProgress = checkpoint?.progressPercent || course.progress || 0;
+                  // Highest trustworthy value wins, always 0-100: a 0%
+                  // checkpoint must not hide 50% saved on the server, and
+                  // stale ids must not push the bar past 100%.
+                  let dynamicProgress = Math.max(
+                    clampProgressPercent(checkpoint?.progressPercent),
+                    clampProgressPercent(course.progress)
+                  );
                   try {
-                    const savedCompletedStr = localStorage.getItem(`shaivika_completed_${course.id}`);
+                    const savedCompletedStr = localStorage.getItem(`shaivika_completed_${activeUserId}_${course.id}`)
+                      || localStorage.getItem(`shaivika_completed_${course.id}`);
                     if (savedCompletedStr) {
                       const completedIds: any[] = JSON.parse(savedCompletedStr);
-                      const totalLessons = (course.modules || []).reduce(
-                        (sum: number, m: any) => sum + ((m.lessons || []).length || 0),
-                        0
-                      ) || (Array.isArray(course.syllabus) ? course.syllabus.length : 15);
-                      if (completedIds.length > 0 && totalLessons > 0) {
-                        const pct = Math.min(100, Math.round((completedIds.length / totalLessons) * 100));
+                      const allUnitIds = new Set<string>();
+                      (course.modules || []).forEach((m: any) => {
+                        (m.lessons || []).forEach((l: any) => allUnitIds.add(String(l.id)));
+                        (m.topics || []).forEach((t: any) => {
+                          (t.learningUnits || t.units || t.lessons || []).forEach((u: any) => allUnitIds.add(String(u.id)));
+                        });
+                      });
+                      const validCompleted = [...new Set(completedIds.map(String))]
+                        .filter((id) => allUnitIds.has(id)).length;
+                      if (validCompleted > 0 && allUnitIds.size > 0) {
+                        const pct = clampProgressPercent((validCompleted / allUnitIds.size) * 100);
                         if (pct > dynamicProgress) dynamicProgress = pct;
                       }
                     }
