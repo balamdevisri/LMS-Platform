@@ -389,7 +389,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       const existing = certService.getCertificates(studentUid).find(
         (c) => String(c.courseId) === String(courseId)
       );
-      if (existing && existing.verificationId && existing.verificationId !== 'KQ-CERT-MOCK-ID') {
+      if (existing && /^KQ-\d{4}-\d{4,}$/.test(String(existing.verificationId || ''))) {
         return {
           success: true,
           certificateId: existing.verificationId,
@@ -433,7 +433,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   const certService = useMemo(() => new CertificateService(), []);
   const currentCert = useMemo(() => {
     const certs = certService.getCertificates(studentUid);
-    return certs.find((c) => String(c.courseId) === String(courseId)) || null;
+    return certs.find((c) => String(c.courseId) === String(courseId) && /^KQ-\d{4}-\d{4,}$/.test(String(c.verificationId || ''))) || null;
   }, [certService, studentUid, courseId, generatedCert]);
 
   const normalizeResources = (data: any): any[] | undefined => {
@@ -660,10 +660,10 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
           certificateId: data.certificateId,
           verificationId: data.certificateId,
           googleDriveLink: data.googleDriveLink || data.pdfUrl || '',
-          completionDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+          completionDate: data.completionDate || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-'),
           studentId: studentUid,
-          studentName: userName,
-          courseTitle,
+          studentName: data.studentName || userName,
+          courseTitle: data.courseTitle || courseTitle,
           modulesCount: modules.length || 8,
           courseDuration: '24 Hours',
         };
@@ -672,6 +672,9 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
           const studentCode = (userProfile as any)?.studentId || (user?.uid ? `STU-${user.uid.substring(0, 6).toUpperCase()}` : 'STU-9921');
           const localCert = certSvc.generateCertificate(String(courseId), courseTitle, 'Shaivika Groups Board', userName, studentUid, studentCode, '24 Hours', modules.length || 8);
           localCert.verificationId = data.certificateId;
+          localCert.completionDate = cert.completionDate;
+          localCert.studentName = cert.studentName;
+          localCert.courseTitle = cert.courseTitle;
           (localCert as any).googleDriveLink = cert.googleDriveLink;
           certSvc.saveExternalCertificate(studentUid, localCert);
         } catch {}
@@ -1084,7 +1087,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
             studentName: generatedCert.studentName || userName,
             courseId: String(courseId),
             courseTitle: generatedCert.courseTitle || courseTitle,
-            instructorName: 'Shaivika Groups Board',
+            instructorName: 'R Bhanu Prakash Achari, Co-Founder, KaizenQ',
             completionDate: generatedCert.completionDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
             courseDuration: generatedCert.courseDuration || '24 Hours',
             modulesCount: generatedCert.modulesCount || modules.length || 8,

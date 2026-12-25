@@ -145,6 +145,9 @@ export default async (req, res) => {
       pdfUrl: downloadUrl,
       emailSent: email.sent,
       alreadyIssued,
+      completionDate: issuedDate,
+      studentName: issuedName,
+      courseTitle: issuedTitle,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ success: false, error: err.message || 'Certificate generation failed' });
