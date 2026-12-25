@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { paymentService, type PaymentOrderResponse } from '@/services/paymentService';
+import { firebaseAuth } from '@/lib/firebase';
 import { couponService, type CouponValidationResponse } from '@/services/couponService';
 import { toast } from 'sonner';
 
@@ -118,13 +119,16 @@ export const PaymentCheckoutModal: React.FC<PaymentCheckoutModalProps> = ({
     setCouponError('');
 
     try {
+      const token = firebaseAuth?.currentUser
+        ? await firebaseAuth.currentUser.getIdToken().catch(() => undefined)
+        : undefined;
       const valResult = await couponService.validateCoupon(
         {
           couponCode: code,
           courseId: course.id,
           coursePrice: course.price,
         },
-        undefined,
+        token,
         studentInfo.uid
       );
 

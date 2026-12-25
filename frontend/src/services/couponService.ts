@@ -205,83 +205,331 @@ class CouponService {
     return rawMsg || `Failed to ${action}.`;
   }
 
+  private parseCouponDateMs(value: unknown): number | null {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof (value as any)?.toMillis === 'function') return (value as any).toMillis();
+    if (typeof (value as any)?.toDate === 'function') return (value as any).toDate().getTime();
+    if (typeof (value as any)?._seconds === 'number') return (value as any)._seconds * 1000;
+    if (typeof (value as any)?.seconds === 'number') return (value as any).seconds * 1000;
+    const parsed = Date.parse(String(value));
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  private evaluateCouponRow(
+    row: any,
+    params: { courseId: string; coursePrice: number; userUsageCount: number }
+  ): CouponValidationResponse {
+    if (!row || row.is_archived === true || row.isArchived === true) {
+      return {
+        success: false,
+        valid: false,
+        error: 'Invalid or inactive coupon code',
+        message: 'Invalid or inactive coupon code',
+      };
+    }
+
+    const isActive =
+      row.is_active !== false &&
+      row.active !== false &&
+      row.isActive !== false;
+    if (!isActive) {
+      return {
+        success: false,
+        valid: false,
+        error: 'This coupon is currently inactive',
+        message: 'This coupon is currently inactive',
+      };
+    }
+
+    const nowMs = Date.now();
+    const startMs = this.parseCouponDateMs(row.start_date ?? row.startDate);
+    if (startMs !== null && nowMs < startMs) {
+      return {
+        success: false,
+        valid: false,
+        error: 'This coupon is not active yet',
+        message: 'This coupon is not active yet',
+      };
+    }
+
+    const endMs = this.parseCouponDateMs(
+      row.expires_at !== undefined
+        ? row.expires_at
+        : row.end_date !== undefined
+          ? row.end_date
+          : row.endDate
+    );
+    if (endMs !== null && nowMs > endMs) {
+      return {
+        success: false,
+        valid: false,
+        error: 'This coupon has expired',
+        message: 'This coupon has expired',
+      };
+    }
+
+    const applicableCourses = row.applicable_courses ?? row.applicableCourses;
+    if (Array.isArray(applicableCourses) && applicableCourses.length > 0 && params.courseId) {
+      const normalizedCourseId = String(params.courseId).trim();
+      const allowed = applicableCourses.map((c: unknown) => String(c).trim());
+      if (!allowed.includes(normalizedCourseId)) {
+        return {
+          success: false,
+          valid: false,
+          error: 'This coupon is not valid for this course',
+          message: 'This coupon is not valid for this course',
+        };
+      }
+    }
+
+    const coursePrice = Math.max(0, Number(params.coursePrice ?? 0) || 0);
+    const minPurchase = Number(row.min_purchase_amount ?? row.minPurchaseAmount ?? 0) || 0;
+    if (minPurchase > 0 && coursePrice < minPurchase) {
+      const message = `Minimum purchase of ₹${minPurchase} required`;
+      return { success: false, valid: false, error: message, message };
+    }
+
+    const rawMaxUses = row.max_uses ?? row.totalUsageLimit;
+    const maxUses = rawMaxUses !== null && rawMaxUses !== undefined && rawMaxUses !== '' ? Number(rawMaxUses) : null;
+    const usedCount = Number(row.used_count ?? row.totalUsed ?? 0) || 0;
+    if (maxUses !== null && Number.isFinite(maxUses) && maxUses > 0 && usedCount >= maxUses) {
+      return {
+        success: false,
+        valid: false,
+        error: 'Coupon usage limit reached',
+        message: 'Coupon usage limit reached',
+      };
+    }
+
+    const rawPerUserLimit = row.per_user_limit ?? row.perUserLimit;
+    const perUserLimit =
+      rawPerUserLimit !== null && rawPerUserLimit !== undefined && rawPerUserLimit !== ''
+        ? Number(rawPerUserLimit)
+        : null;
+    if (
+      perUserLimit !== null &&
+      Number.isFinite(perUserLimit) &&
+      perUserLimit > 0 &&
+      params.userUsageCount >= perUserLimit
+    ) {
+      return {
+        success: false,
+        valid: false,
+        error: 'You have already used this coupon the maximum number of times',
+        message: 'You have already used this coupon the maximum number of times',
+      };
+    }
+
+    const isPercent = String(row.discount_type ?? row.discountType ?? 'percentage').trim().toLowerCase() === 'percentage';
+    const discountValue = Number(row.discount_value ?? row.discountValue ?? 0) || 0;
+    if (!Number.isFinite(discountValue) || discountValue <= 0 || (isPercent && discountValue > 100)) {
+      return {
+        success: false,
+        valid: false,
+        error: 'Invalid or inactive coupon code',
+        message: 'Invalid or inactive coupon code',
+      };
+    }
+
+    let discountAmount = isPercent
+      ? Math.round((coursePrice * discountValue) / 100)
+      : Math.round(discountValue);
+
+    const rawMaxDiscount = row.max_discount_amount ?? row.maxDiscountAmount;
+    const maxDiscount =
+      rawMaxDiscount !== null && rawMaxDiscount !== undefined && rawMaxDiscount !== ''
+        ? Number(rawMaxDiscount)
+        : null;
+    if (isPercent && maxDiscount !== null && Number.isFinite(maxDiscount) && maxDiscount > 0 && discountAmount > maxDiscount) {
+      discountAmount = Math.round(maxDiscount);
+    }
+
+    discountAmount = Math.min(Math.max(0, discountAmount), coursePrice);
+    const finalPrice = Math.max(0, coursePrice - discountAmount);
+
+    return {
+      success: true,
+      valid: true,
+      code: String(row.code || '').trim().toUpperCase(),
+      couponId: row.id,
+      discountType: isPercent ? 'percentage' : 'fixed',
+      discountValue,
+      discountAmount,
+      originalPrice: coursePrice,
+      finalPrice,
+      message: 'Coupon applied!',
+    };
+  }
+
+  private async getStudentCouponUsageCount(code: string, uid?: string): Promise<number> {
+    if (!db || !uid) return 0;
+    try {
+      const snap = await getDocs(query(collection(db, 'payments'), where('user_id', '==', uid)));
+      return snap.docs.reduce((count, d) => {
+        const p = d.data() as any;
+        const usedCode = String(p?.coupon_code || p?.couponCode || '').trim().toUpperCase();
+        const status = String(p?.status || '').trim().toLowerCase();
+        const isCompleted = !status || !['failed', 'cancelled', 'canceled', 'refunded', 'pending', 'created'].includes(status);
+        return usedCode === code && isCompleted ? count + 1 : count;
+      }, 0);
+    } catch {
+      return 0;
+    }
+  }
+
   /**
-   * Public / Student: Validate a coupon code for a specific course
+   * Public / Student: Validate a coupon code for a specific course.
+   * Uses the authenticated serverless endpoint `/api/coupons/validate` so
+   * Firestore keeps `allow list: if isAdmin();` on `/coupons`.
    */
   async validateCoupon(
     params: ValidateCouponParams,
     token?: string,
     userId?: string
   ): Promise<CouponValidationResponse> {
-    try {
-      if (!API_CONFIGURED) throw new Error('backend not configured');
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
+    const code = params.couponCode.trim().toUpperCase();
+    if (!code) {
+      return {
+        success: false,
+        valid: false,
+        error: 'Please enter a coupon code',
+        message: 'Please enter a coupon code',
       };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      } else if (userId) {
-        headers['x-user-id'] = userId;
-      }
-
-      const res = await fetch(`${API_BASE_URL}/coupons/validate`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          couponCode: params.couponCode.trim().toUpperCase(),
-          courseId: params.courseId,
-          coursePrice: params.coursePrice,
-        }),
-      });
-
-      const data = await res.json();
-      if (data?.success || data?.valid) return data;
-    } catch (err: any) {
-      console.warn('[CouponService] Backend validateCoupon unavailable, checking Supabase:', err?.message);
     }
 
-    // Cloud Firestore coupons fallback validation
+    // Ensure Firebase Auth is hydrated so we send a real ID token when signed in
+    let effectiveToken = token;
+    let effectiveUid = userId;
+    if (firebaseAuth) {
+      try {
+        if (typeof (firebaseAuth as any).authStateReady === 'function') {
+          await (firebaseAuth as any).authStateReady();
+        }
+        if (firebaseAuth.currentUser) {
+          effectiveUid = firebaseAuth.currentUser.uid;
+          if (!effectiveToken || effectiveToken.startsWith('local_jwt_') || effectiveToken.startsWith('fb_session_')) {
+            effectiveToken = await firebaseAuth.currentUser.getIdToken().catch(() => effectiveToken);
+          }
+        }
+      } catch {}
+    }
+
+    // 1. Optional external backend API (when VITE_API_URL is configured)
+    if (API_CONFIGURED) {
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (effectiveToken) headers['Authorization'] = `Bearer ${effectiveToken}`;
+        else if (effectiveUid) headers['x-user-id'] = effectiveUid;
+
+        const res = await fetch(`${API_BASE_URL}/coupons/validate`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            couponCode: code,
+            courseId: params.courseId,
+            coursePrice: params.coursePrice,
+          }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          const data = await res.json();
+          if (data?.success || data?.valid) return data;
+        }
+      } catch (err: any) {
+        console.warn('[CouponService] External backend validateCoupon unavailable:', err?.message);
+      }
+    }
+
+    // 2. Primary production path: same-origin Vercel serverless endpoint (Admin SDK)
+    if (effectiveToken) {
+      try {
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${effectiveToken}`,
+          },
+          body: JSON.stringify({
+            couponCode: code,
+            courseId: params.courseId,
+            coursePrice: params.coursePrice,
+          }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json') && res.status !== 404 && res.status !== 503) {
+          const data = await res.json();
+          if (res.status === 401) {
+            return {
+              success: false,
+              valid: false,
+              error: data?.message || 'Please sign in again to apply a coupon code',
+              message: data?.message || 'Please sign in again to apply a coupon code',
+            };
+          }
+          if (typeof data?.valid === 'boolean') {
+            return data;
+          }
+        }
+      } catch (apiErr: any) {
+        console.warn('[CouponService] /api/coupons/validate unavailable, falling back:', apiErr?.message);
+      }
+    }
+
+    // 3. Firestore fallback: single-doc get (works for any signed-in user if keyed by code)
+    //    or list query (works for admins / local dev)
+    let listPermissionDenied = false;
     try {
       if (db) {
-        const code = params.couponCode.trim().toUpperCase();
-        const snap = await getDocs(query(collection(db, 'coupons'), where('code', '==', code), fsLimit(1)));
-        const row = snap.empty ? null : ({ id: snap.docs[0].id, ...snap.docs[0].data() } as any);
+        let row: any = null;
+        try {
+          const directSnap = await getDoc(doc(db, 'coupons', code));
+          if (directSnap.exists()) {
+            row = { id: directSnap.id, ...directSnap.data() };
+          }
+        } catch (getErr: any) {
+          if (String(getErr?.code || '').toLowerCase() === 'permission-denied') {
+            listPermissionDenied = true;
+          }
+        }
 
-        if (row && row.is_active !== false && row.is_archived !== true) {
-          const coursePrice = Number(params.coursePrice ?? 0);
-          if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
-            return { success: false, valid: false, message: 'This coupon has expired' };
+        if (!row) {
+          try {
+            const snap = await getDocs(query(collection(db, 'coupons'), where('code', '==', code), fsLimit(5)));
+            if (!snap.empty) {
+              row = { id: snap.docs[0].id, ...snap.docs[0].data() };
+            }
+          } catch (listErr: any) {
+            if (String(listErr?.code || '').toLowerCase() === 'permission-denied') {
+              listPermissionDenied = true;
+            }
           }
-          if (row.max_uses && (row.used_count || 0) >= row.max_uses) {
-            return { success: false, valid: false, message: 'Coupon usage limit reached' };
-          }
-          if (row.min_purchase_amount && coursePrice < Number(row.min_purchase_amount)) {
-            return { success: false, valid: false, message: `Minimum purchase of ₹${row.min_purchase_amount} required` };
-          }
-          const isPercent = String(row.discount_type || '').toLowerCase() === 'percentage';
-          let discountAmount = isPercent
-            ? Math.round((coursePrice * Number(row.discount_value || 0)) / 100)
-            : Math.round(Number(row.discount_value || 0));
-          if (row.max_discount_amount && discountAmount > Number(row.max_discount_amount)) {
-            discountAmount = Number(row.max_discount_amount);
-          }
-          discountAmount = Math.min(discountAmount, coursePrice);
-          const finalPrice = Math.max(0, coursePrice - discountAmount);
-          return {
-            success: true,
-            valid: true,
-            couponId: row.id,
-            discountType: isPercent ? 'percentage' : 'fixed',
-            discountValue: Number(row.discount_value || 0),
-            discountAmount,
-            originalPrice: coursePrice,
-            finalPrice,
-            message: 'Coupon applied!',
-          };
+        }
+
+        if (row) {
+          const usageCount = await this.getStudentCouponUsageCount(code, effectiveUid);
+          return this.evaluateCouponRow(row, {
+            courseId: params.courseId,
+            coursePrice: Number(params.coursePrice ?? 0),
+            userUsageCount: usageCount,
+          });
         }
       }
     } catch (fsErr) {
       console.warn('[CouponService] Firestore validateCoupon notice:', fsErr);
+    }
+
+    if (listPermissionDenied) {
+      return {
+        success: false,
+        valid: false,
+        error: effectiveToken
+          ? 'Unable to verify coupon right now. Coupon validation API is unavailable.'
+          : 'Please sign in to apply a coupon code.',
+        message: effectiveToken
+          ? 'Unable to verify coupon right now. Coupon validation API is unavailable.'
+          : 'Please sign in to apply a coupon code.',
+      };
     }
 
     return {
@@ -306,10 +554,10 @@ class CouponService {
       totalUsageLimit: row.max_uses != null ? Number(row.max_uses) : null,
       totalUsed: Number(row.used_count || 0),
       perUserLimit: row.per_user_limit != null ? Number(row.per_user_limit) : 1,
-      isActive: row.is_active !== false,
+      isActive: row.is_active !== false && row.active !== false,
       isArchived: Boolean(row.is_archived),
       startDate: row.start_date || null,
-      endDate: row.expires_at || null,
+      endDate: row.expires_at || row.end_date || null,
       version: Number(row.version || 1),
       createdAt: row.created_at || new Date().toISOString(),
       updatedAt: row.updated_at || new Date().toISOString(),
