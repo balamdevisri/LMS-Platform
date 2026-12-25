@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Operators">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e1065"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="580" cy="127" r="18" fill="#c084fc" opacity="0.10"/><circle cx="525" cy="205" r="31" fill="#c084fc" opacity="0.10"/><circle cx="87" cy="70" r="44" fill="#c084fc" opacity="0.10"/><circle cx="895" cy="346" r="57" fill="#c084fc" opacity="0.10"/><circle cx="1140" cy="105" r="70" fill="#c084fc" opacity="0.10"/><circle cx="595" cy="355" r="83" fill="#c084fc" opacity="0.10"/><circle cx="383" cy="107" r="96" fill="#c084fc" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M430 250 L330 340 L430 430" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M650 250 L750 340 L650 430" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M580 220 L500 460" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#c084fc">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Operators</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Python Through OOPs</text>
+</svg>

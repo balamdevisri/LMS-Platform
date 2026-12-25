@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Deployment and Full Stack Project">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="426" cy="125" r="18" fill="#f472b6" opacity="0.10"/><circle cx="650" cy="360" r="31" fill="#f472b6" opacity="0.10"/><circle cx="1109" cy="573" r="44" fill="#f472b6" opacity="0.10"/><circle cx="1023" cy="317" r="57" fill="#f472b6" opacity="0.10"/><circle cx="868" cy="253" r="70" fill="#f472b6" opacity="0.10"/><circle cx="849" cy="392" r="83" fill="#f472b6" opacity="0.10"/><circle cx="703" cy="581" r="96" fill="#f472b6" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M430 250 L330 340 L430 430" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M650 250 L750 340 L650 430" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M580 220 L500 460" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#f472b6">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Deployment and Full Stack</tspan><tspan x="80" dy="58">Project</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Python Full Stack Development</text>
+</svg>

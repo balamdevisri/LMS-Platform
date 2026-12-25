@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Project and Career Path">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#450a0a"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="1157" cy="116" r="18" fill="#fb923c" opacity="0.10"/><circle cx="597" cy="47" r="31" fill="#fb923c" opacity="0.10"/><circle cx="240" cy="495" r="44" fill="#fb923c" opacity="0.10"/><circle cx="914" cy="142" r="57" fill="#fb923c" opacity="0.10"/><circle cx="136" cy="54" r="70" fill="#fb923c" opacity="0.10"/><circle cx="1045" cy="187" r="83" fill="#fb923c" opacity="0.10"/><circle cx="1158" cy="65" r="96" fill="#fb923c" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="95" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="35" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M540 170 v70 M540 440 v70 M370 340 h70 M640 340 h70 M420 220 l50 50 M610 410 l50 50 M660 220 l-50 50 M470 410 l-50 50" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#fb923c">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Project and Career Path</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Robotics</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Reports and Dashboards">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e1065"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="1078" cy="571" r="18" fill="#c084fc" opacity="0.10"/><circle cx="156" cy="316" r="31" fill="#c084fc" opacity="0.10"/><circle cx="41" cy="97" r="44" fill="#c084fc" opacity="0.10"/><circle cx="458" cy="198" r="57" fill="#c084fc" opacity="0.10"/><circle cx="222" cy="68" r="70" fill="#c084fc" opacity="0.10"/><circle cx="49" cy="500" r="83" fill="#c084fc" opacity="0.10"/><circle cx="603" cy="143" r="96" fill="#c084fc" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M350 500 V300 M500 500 V220 M650 500 V360 M800 500 V180" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 260 L500 170 L640 300 L820 140" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#c084fc">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Reports and Dashboards</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Salesforce Administration and CRM</text>
+</svg>
