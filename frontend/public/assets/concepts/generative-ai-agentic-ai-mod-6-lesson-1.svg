@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Building AI Agents">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1207"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="998" cy="186" r="18" fill="#facc15" opacity="0.10"/><circle cx="865" cy="65" r="31" fill="#facc15" opacity="0.10"/><circle cx="705" cy="345" r="44" fill="#facc15" opacity="0.10"/><circle cx="253" cy="260" r="57" fill="#facc15" opacity="0.10"/><circle cx="772" cy="83" r="70" fill="#facc15" opacity="0.10"/><circle cx="1124" cy="39" r="83" fill="#facc15" opacity="0.10"/><circle cx="881" cy="183" r="96" fill="#facc15" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="80" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="18" fill="#facc15"/><path d="M540 180 v80 M540 420 v80 M380 340 h80 M620 340 h80 M425 225 l55 55 M600 400 l55 55 M655 225 l-55 55 M480 400 l-55 55" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#facc15">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Building AI Agents</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Generative AI &amp; Agentic AI</text>
+</svg>

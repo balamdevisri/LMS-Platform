@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Role of HR in Business">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1207"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="1120" cy="42" r="18" fill="#facc15" opacity="0.10"/><circle cx="1024" cy="494" r="31" fill="#facc15" opacity="0.10"/><circle cx="868" cy="452" r="44" fill="#facc15" opacity="0.10"/><circle cx="561" cy="131" r="57" fill="#facc15" opacity="0.10"/><circle cx="810" cy="51" r="70" fill="#facc15" opacity="0.10"/><circle cx="698" cy="496" r="83" fill="#facc15" opacity="0.10"/><circle cx="684" cy="297" r="96" fill="#facc15" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M350 500 V300 M500 500 V220 M650 500 V360 M800 500 V180" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 260 L500 170 L640 300 L820 140" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#facc15">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Role of HR in Business</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Human Resource Management</text>
+</svg>

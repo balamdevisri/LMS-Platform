@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Dashboards with BI Tools">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1207"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="1166" cy="430" r="18" fill="#facc15" opacity="0.10"/><circle cx="886" cy="126" r="31" fill="#facc15" opacity="0.10"/><circle cx="420" cy="515" r="44" fill="#facc15" opacity="0.10"/><circle cx="74" cy="302" r="57" fill="#facc15" opacity="0.10"/><circle cx="318" cy="94" r="70" fill="#facc15" opacity="0.10"/><circle cx="349" cy="352" r="83" fill="#facc15" opacity="0.10"/><circle cx="640" cy="261" r="96" fill="#facc15" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><ellipse cx="540" cy="240" rx="170" ry="55" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M370 240 v200 c0 30 76 55 170 55 s170-25 170-55 V240" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M370 340 c0 30 76 55 170 55 s170-25 170-55" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#facc15">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Dashboards with BI Tools</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Data Analytics</text>
+</svg>

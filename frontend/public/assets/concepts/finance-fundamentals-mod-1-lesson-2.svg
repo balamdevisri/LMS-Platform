@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Money and Personal Finance Basics">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#082f49"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="131" cy="323" r="18" fill="#67e8f9" opacity="0.10"/><circle cx="469" cy="99" r="31" fill="#67e8f9" opacity="0.10"/><circle cx="224" cy="43" r="44" fill="#67e8f9" opacity="0.10"/><circle cx="1056" cy="29" r="57" fill="#67e8f9" opacity="0.10"/><circle cx="1016" cy="336" r="70" fill="#67e8f9" opacity="0.10"/><circle cx="292" cy="567" r="83" fill="#67e8f9" opacity="0.10"/><circle cx="489" cy="315" r="96" fill="#67e8f9" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M350 500 V300 M500 500 V220 M650 500 V360 M800 500 V180" stroke="#67e8f9" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 260 L500 170 L640 300 L820 140" stroke="#67e8f9" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#67e8f9">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Money and Personal Finance</tspan><tspan x="80" dy="58">Basics</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Finance Fundamentals</text>
+</svg>
