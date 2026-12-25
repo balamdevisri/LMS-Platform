@@ -2272,6 +2272,7 @@ class CourseService {
       (r) => r.courseId === courseId || r.courseId === targetCourse?.id || r.courseId === targetCourse?.slug
     );
     const alreadyLocal = existingIndex !== -1;
+    let isNewEnrollment = false; // email/notification only on first enrollment
     // NOTE: do not early-return when only localStorage has the record — a
     // previous Firestore write may have failed, and admin/other devices
     // would never see this enrollment. Always ensure the Firestore doc below.
@@ -2318,9 +2319,11 @@ class CourseService {
           const keptProgress = clampProgressPercent(
             existingRow.progress ?? existingRow.progressPercentage ?? existingRow.progress_percentage
           );
-          if (db && (!existingRow.user_name || existingRow.amount == null) && (userMeta?.name || typeof userMeta?.amount === 'number')) {
+          if (db && (existingRow.lifetime_access !== true || !existingRow.user_name || existingRow.amount == null)) {
             try {
               await setDoc(doc(db, 'enrollments', `${userId}_${resolvedCourseId}`), {
+                lifetime_access: true,
+                access_expires_at: null,
                 user_name: existingRow.user_name || userMeta?.name || null,
                 user_email: existingRow.user_email || userMeta?.email?.toLowerCase() || null,
                 amount: existingRow.amount ?? (typeof userMeta?.amount === 'number' ? userMeta.amount : null),
@@ -2334,6 +2337,7 @@ class CourseService {
           );
           this.saveStoredEnrollments(allNow);
         } else {
+          isNewEnrollment = true;
           await setDoc(
             doc(db, 'enrollments', `${userId}_${resolvedCourseId}`),
             {
@@ -2346,6 +2350,8 @@ class CourseService {
               course_slug: target?.slug || courseId,
               course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
               status: 'active',
+              lifetime_access: true,
+              access_expires_at: null,
               access_type: userMeta?.accessType || 'FREE',
               payment_id: userMeta?.paymentId || null,
               progress: 0,
@@ -2378,53 +2384,70 @@ class CourseService {
           } catch (notifyErr) {
             console.warn('[CourseService] Admin enrollment notification notice:', notifyErr);
           }
+          // Notify the student in-app (deterministic id = once per enrollment).
+          try {
+            await setDoc(doc(db, 'notifications', `enrollment_${userId}_${resolvedCourseId}`), {
+              type: 'enrollment_confirmation',
+              recipient_id: userId,
+              recipientId: userId,
+              title: 'Course enrolled successfully',
+              message: `Meeru oka course enroll ayyaru: ${userMeta?.courseTitle || target?.title || 'KaizenQ course'}. Meeku lifetime access undi.`,
+              course_id: resolvedCourseId,
+              course_slug: target?.slug || courseId,
+              lifetime_access: true,
+              read: false,
+              created_at: new Date().toISOString(),
+              link: `/dashboard/course/${target?.slug || courseId}?mode=learn`,
+            });
+          } catch (studentNotifyErr) {
+            console.warn('[CourseService] Student enrollment notification notice:', studentNotifyErr);
+          }
         }
       }
     } catch (fsEnrollErr) {
       console.warn('[CourseService] Firestore enrollment sync notice:', fsEnrollErr);
     }
 
-    // Trigger Email Notification for Course Enrollment
-    try {
-      let recipientEmail = userMeta?.email;
-      let studentName = userMeta?.name;
-      if (!recipientEmail || !studentName) {
-        try {
-          const rawUser = localStorage.getItem('shaivika_user');
-          if (rawUser) {
-            const u = JSON.parse(rawUser);
-            recipientEmail = recipientEmail || u.email || undefined;
-            studentName = studentName || u.fullName || u.name || undefined;
-          }
-        } catch {}
+    // Enrollment confirmation email: ONLY on first enrollment (dedupe also
+    // enforced server-side by enrollment id). Re-opening/syncing an enrolled
+    // course must never re-send. Endpoint queues the mail if Resend is unset.
+    if (isNewEnrollment) {
+      try {
+        let recipientEmail = userMeta?.email;
+        let studentName = userMeta?.name;
+        if (!recipientEmail || !studentName) {
+          try {
+            const rawUser = localStorage.getItem('shaivika_user');
+            if (rawUser) {
+              const u = JSON.parse(rawUser);
+              recipientEmail = recipientEmail || u.email || undefined;
+              studentName = studentName || u.fullName || u.name || undefined;
+            }
+          } catch {}
+        }
+        const token = await firebaseAuth?.currentUser?.getIdToken().catch(() => undefined);
+        if (recipientEmail && token) {
+          const resolvedCourseId = target?.id || courseId;
+          void fetch('/api/email/enrollment-confirmation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              enrollmentId: `${userId}_${resolvedCourseId}`,
+              courseId: resolvedCourseId,
+              courseSlug: target?.slug || courseId,
+              courseTitle: userMeta?.courseTitle || target?.title || 'KaizenQ course',
+              studentName: studentName || recipientEmail.split('@')[0],
+            }),
+          }).catch(() => {});
+        }
+      } catch (emailErr) {
+        console.warn('[CourseService] Course enrollment email notification failed:', emailErr);
       }
-      if (recipientEmail) {
-        studentName = studentName || recipientEmail.split('@')[0];
-        const courseTitle = userMeta?.courseTitle || target?.title || 'Shaivika AI LMS Track';
-
-        if (API_CONFIGURED) void fetch(`${API_BASE_URL}/email/send`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            eventType: 'COURSE_ENROLLMENT',
-            recipientEmail: recipientEmail.toLowerCase().trim(),
-            payload: {
-              studentName,
-              email: recipientEmail.toLowerCase().trim(),
-              courseTitle,
-              courseId,
-              courseUrl: `${window.location.origin}/courses/${courseId}`,
-            },
-          }),
-        });
-      }
-    } catch (emailErr) {
-      console.warn('[CourseService] Course enrollment email notification failed:', emailErr);
     }
 
     return {
       success: true,
-      message: 'Enrolled successfully! You now have full access to this course.',
+      message: 'Enrolled successfully! You now have lifetime access to this course.',
       isEnrolled: true,
     };
   }

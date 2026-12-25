@@ -434,12 +434,19 @@ export const CourseView: React.FC = () => {
             setIsLearningMode((prev) => (prev ? prev : true));
           }
         } else if (!res.serverVerified) {
-          if (isPaid) {
-            // Audit fix (C2): paid access is never granted from localStorage.
-            // Without server verification the course stays locked.
+          if (isPaid && !courseService.isCourseEnrolled(targetCourseId, user.uid)) {
+            // Audit fix (C2): paid access is never granted from localStorage
+            // alone for a never-enrolled user. Without server verification
+            // the course stays locked.
             setIsEnrolled(false);
             setIsLearningMode(false);
             if (isModeLearn) setCheckoutModalOpen(true);
+          } else if (isPaid) {
+            // Lifetime access: already enrolled (local record) but the
+            // Firestore check could not verify right now (offline/transient).
+            // Never ask to enroll/pay again; keep Continue/open available.
+            setIsEnrolled(true);
+            if (isModeLearn) setIsLearningMode(true);
           } else {
             // Free courses may use the local enrollment cache when offline.
             const locallyEnrolled = courseService.isCourseEnrolled(targetCourseId, user.uid);

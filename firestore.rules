@@ -278,11 +278,18 @@ service cloud.firestore {
         resource.data.recipient_role == 'all' ||
         resource.data.recipientRole == 'all'
       ));
-      allow create: if isAdmin();
+      allow create: if isAdmin() || (isSignedIn()
+        && request.resource.data.recipient_id == request.auth.uid
+        && request.resource.data.get('type', '') == 'enrollment_confirmation');
       allow update, delete: if isAdmin() || (isSignedIn() && (
         resource.data.recipient_id == request.auth.uid ||
         resource.data.recipientId == request.auth.uid
       ));
+    }
+
+    // Queued outgoing email (written by serverless API via Admin SDK only).
+    match /email_queue/{queueId} {
+      allow read, write: if isAdmin();
     }
 
     match /inquiries/{inquiryId} {

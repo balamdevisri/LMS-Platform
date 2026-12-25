@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { ICourse } from '../../../../shared/types/course';
 import { courseService } from '../../services/courseService';
+import { enrollmentService } from '../../services/enrollmentService';
 import { useAuth } from '@/contexts/AuthContext';
 import { Check, ShieldCheck, Bookmark, PlayCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,11 +23,18 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
   const [isBookmarked, setIsBookmarked] = useState(false);
 
   useEffect(() => {
-    const checkStatus = () => {
-      const enrolled = courseService.isCourseEnrolled(course.id, user?.uid || 'default_student');
-      setIsEnrolled(enrolled);
+    const checkStatus = async () => {
+      // Lifetime access: local cache first, then Firestore (any device).
+      if (courseService.isCourseEnrolled(course.id, user?.uid || 'default_student')) {
+        setIsEnrolled(true);
+        return;
+      }
+      if (user?.uid) {
+        const res = await enrollmentService.checkCourseEnrollment(course.id, user.uid).catch(() => null);
+        if (res?.isEnrolled) setIsEnrolled(true);
+      }
     };
-    checkStatus();
+    void checkStatus();
   }, [course.id, user?.uid]);
 
   const handleAction = async () => {
@@ -44,7 +52,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
       });
       if (res.success) {
         setIsEnrolled(true);
-        toast.success(`Enrolled successfully in "${course.title}"! Confirmation email sent to your inbox.`);
+        toast.success(`Enrolled successfully in "${course.title}"! Lifetime access activated. Confirmation email will reach your inbox.`);
         if (onEnrollSuccess) onEnrollSuccess();
         if (onStartCourse) onStartCourse();
       }

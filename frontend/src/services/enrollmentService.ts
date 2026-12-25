@@ -12,6 +12,37 @@ export interface EnrollmentRecord {
   accessType: 'PAID' | 'FREE';
   enrolledAt: string;
   progressPercentage?: number;
+  /** Enrollment is permanent: once enrolled, lifetime access, never expires. */
+  lifetimeAccess: true;
+  accessExpiresAt: null;
+}
+
+
+// Legacy course id/slug aliases: an enrollment saved under any alias is the
+// same course forever (lifetime access must not break on id/slug mismatch).
+const COURSE_ALIASES: Record<string, string[]> = {
+  'c-programming': ['c-programming-course-id'],
+  'linux-systems-administration-mastery': ['course_linux_101', '1'],
+  'kubernetes-complete-course': ['kubernetes-complete-course-beginner-to-advanced'],
+  'git-github-mastery': ['git-github-mastery-course-id'],
+};
+export function courseIdAliases(courseId: string): Set<string> {
+  const target = String(courseId || '').toLowerCase().trim();
+  const out = new Set([target].filter(Boolean));
+  for (const [k, v] of Object.entries(COURSE_ALIASES)) {
+    if (target === k || v.includes(target)) { out.add(k); v.forEach((x) => out.add(x)); }
+  }
+  return out;
+}
+/** Lifetime access: only an explicit cancellation/refund ends enrollment.
+ *  Expiry/subscription fields on legacy rows are ignored on purpose. */
+export function isLifetimeEnrollment(row: any): boolean {
+  const status = String(row?.status || 'active').toLowerCase();
+  return !['cancelled', 'canceled', 'refunded', 'revoked'].includes(status);
+}
+function rowMatchesCourse(row: any, aliases: Set<string>): boolean {
+  return [row?.course_id, row?.course_slug, row?.courseId, row?.courseSlug]
+    .some((v) => v != null && aliases.has(String(v).toLowerCase().trim()));
 }
 
 export class EnrollmentService {
@@ -32,7 +63,7 @@ export class EnrollmentService {
       if (data.success && Array.isArray(data.enrollments)) {
         const merged = new Map<string, EnrollmentRecord>();
         [...firestoreCourses, ...data.enrollments].forEach((r: EnrollmentRecord) => {
-          if (r?.courseId) merged.set(String(r.courseId), r);
+          if (r?.courseId && isLifetimeEnrollment(r)) merged.set(String(r.courseId), { ...r, lifetimeAccess: true, accessExpiresAt: null });
         });
         return [...merged.values()];
       }
@@ -80,19 +111,23 @@ export class EnrollmentService {
   private async checkFirestoreEnrollment(courseId: string, studentId: string) {
     if (!db || !studentId || studentId === 'default_student') return { isEnrolled: false, serverVerified: false };
     try {
-      const direct = await getDoc(doc(db, 'enrollments', `${studentId}_${courseId}`));
-      let row: any = direct.exists() ? direct.data() : null;
+      const aliases = courseIdAliases(courseId);
+      let row: any = null;
+      for (const alias of aliases) {
+        const direct = await getDoc(doc(db, 'enrollments', `${studentId}_${alias}`));
+        if (direct.exists()) { row = direct.data(); break; }
+      }
       if (!row) {
         const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', studentId)));
-        const hit = snap.docs.map((d) => d.data() as any).find((r) => String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId));
-        row = hit || null;
+        row = snap.docs.map((d) => d.data() as any).find((r) => rowMatchesCourse(r, aliases)) || null;
       }
-      if (row && String(row.status || 'active').toLowerCase() !== 'cancelled') {
+      if (row && isLifetimeEnrollment(row)) {
         return { isEnrolled: true, serverVerified: true, enrollment: {
           id: `${studentId}_${row.course_id || courseId}`, studentId, courseId: row.course_id || courseId,
           courseTitle: row.course_title, paymentId: row.payment_id || undefined,
           status: (row.completed === true || Number(row.progress ?? row.progressPercentage ?? row.progress_percentage ?? 0) >= 100 ? 'COMPLETED' : 'ACTIVE') as 'ACTIVE' | 'COMPLETED', accessType: row.access_type === 'PAID' ? 'PAID' as const : 'FREE' as const,
           enrolledAt: row.enrolled_at || new Date().toISOString(), progressPercentage: Number(row.progress ?? row.progressPercentage ?? row.progress_percentage ?? 0) || 0,
+          lifetimeAccess: true as const, accessExpiresAt: null,
         }};
       }
       return { isEnrolled: false, serverVerified: true };
@@ -103,12 +138,13 @@ export class EnrollmentService {
     if (!db || !studentId || studentId === 'default_student') return [];
     try {
       const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', studentId)));
-      return snap.docs.map((d) => { const r = d.data() as any; return {
+      return snap.docs.map((d) => { const r = d.data() as any; if (!isLifetimeEnrollment(r)) return null; return {
         id: d.id, studentId, courseId: r.course_id || r.course_slug, courseTitle: r.course_title,
         paymentId: r.payment_id || undefined, status: (r.completed === true || Number(r.progress ?? r.progressPercentage ?? r.progress_percentage ?? 0) >= 100 ? 'COMPLETED' : 'ACTIVE') as 'ACTIVE' | 'COMPLETED',
         accessType: r.access_type === 'PAID' ? 'PAID' as const : 'FREE' as const,
         enrolledAt: r.enrolled_at || new Date().toISOString(), progressPercentage: Number(r.progress ?? r.progressPercentage ?? r.progress_percentage ?? 0) || 0,
-      };}).filter((r) => r.courseId);
+        lifetimeAccess: true as const, accessExpiresAt: null,
+      };}).filter((r): r is EnrollmentRecord => !!r && !!r.courseId);
     } catch { return []; }
   }
 

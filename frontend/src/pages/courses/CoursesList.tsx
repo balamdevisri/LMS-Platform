@@ -72,6 +72,19 @@ export const CoursesList: React.FC = () => {
     refreshCourses().finally(() => setContextLoading(false));
   }, []);
 
+  // Lifetime access: hydrate enrollments from Firestore so an enrolled
+  // course shows Continue (never Enroll/payment again) on any device,
+  // even when localStorage is empty.
+  const [, setEnrollmentsTick] = useState(0);
+  useEffect(() => {
+    if (!user?.uid) return;
+    let active = true;
+    courseService.getEnrolledCourses(user.uid)
+      .then(() => { if (active) setEnrollmentsTick((v) => v + 1); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [user?.uid]);
+
   useEffect(() => {
     const q = searchParams.get('q') || '';
     setSearchQuery(q);
@@ -455,7 +468,7 @@ export const CoursesList: React.FC = () => {
 
                   <div className="kq-dash-progress">
                     <div className="kq-dash-progress-top">
-                      <span>{isEnrolled ? 'Enrolled Track' : 'Learner Rating'}</span>
+                      <span>{isEnrolled ? 'Enrolled · Lifetime Access' : 'Learner Rating'}</span>
                       <span>{course.rating ? `${course.rating.toFixed(1)} ★ (${ratingPct}%)` : 'New course'}</span>
                     </div>
                     <div className="kq-dash-progress-track">
