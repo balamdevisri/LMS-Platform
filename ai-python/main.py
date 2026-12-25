@@ -22,7 +22,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from rag_tutor import gemini_client, prewarm, rag_answer, rag_configured, student_context_text, trainer_system_prompt
+from coupons import CouponRateLimiter, validate_coupon
+from rag_tutor import firestore_db, gemini_client, prewarm, rag_answer, rag_configured, student_context_text, trainer_system_prompt
 from tutor_guard import (cache_get, cache_key, cache_put, check_and_count_quota,
                          client_ip, followups_for, record_usage, require_auth, verify_token)
 from course_generator import (
@@ -401,3 +402,49 @@ def verify_razorpay_signature(req: RazorpayVerifyRequest) -> dict[str, Any]:
         "orderId": req.razorpay_order_id,
         "paymentId": req.razorpay_payment_id,
     }
+
+
+# --- Coupon validation -------------------------------------------------------
+# Firestore rules keep `allow list: if isAdmin();` on /coupons, so students
+# cannot validate a code from the browser. This endpoint (Admin SDK) is the
+# production path checkout calls first; /api/coupons/validate on Vercel and
+# the Java backend remain fallbacks in couponService.ts.
+_coupon_limiter = CouponRateLimiter(
+    int(os.getenv("COUPON_VALIDATE_RATE_LIMIT_PER_MIN", "30"))
+)
+
+
+@app.post("/coupons/validate")
+@app.post("/api/v1/coupons/validate")
+async def validate_coupon_endpoint(request: Request) -> dict[str, Any]:
+    if not _coupon_limiter.allow(client_ip(request)):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many coupon attempts. Please wait a minute and try again.",
+        )
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    # No auth required to check a code, but a signed-in token lets us enforce
+    # per-user limits. An invalid/expired token is ignored, not an error.
+    user = verify_token(request)
+    uid = user.get("uid") if user else None
+    db = firestore_db()
+    if db is None:
+        # 503 (not a coupon verdict) so the frontend falls through to its
+        # next validator instead of telling the student the code is invalid.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Coupon validation is not configured on this service.",
+        )
+    try:
+        return validate_coupon(db, payload, uid=uid)
+    except Exception:
+        _log.exception("coupon validation failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Coupon validation is temporarily unavailable.",
+        )

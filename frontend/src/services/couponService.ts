@@ -11,7 +11,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { API_BASE_URL, API_CONFIGURED } from '@/config/api';
+import { AI_API_BASE_URL, API_BASE_URL, API_CONFIGURED } from '@/config/api';
 import { db, firebaseApp, firebaseAuth } from '@/lib/firebase';
 
 const EXPECTED_PROJECT_ID = 'kaizenq-9f2a1';
@@ -380,8 +380,17 @@ class CouponService {
 
   /**
    * Public / Student: Validate a coupon code for a specific course.
-   * Uses the authenticated serverless endpoint `/api/coupons/validate` so
-   * Firestore keeps `allow list: if isAdmin();` on `/coupons`.
+   *
+   * Firestore rules keep `allow list: if isAdmin();` on `/coupons`, so a
+   * student browser query can never validate a code. Order:
+   *   1. Render AI service POST /coupons/validate (Firebase Admin SDK) -
+   *      the production path; a 200 verdict (valid or invalid) is final.
+   *   2. Same-origin Vercel /api/coupons/validate, then the optional Java
+   *      backend when VITE_API_URL is configured.
+   *   3. Firestore single-doc get coupons/{CODE} (rules-allowed for
+   *      signed-in users; only hits code-keyed coupon docs).
+   * If every validator is unreachable the student still gets a clear
+   * invalid-code message, never an "API unavailable" error.
    */
   async validateCoupon(
     params: ValidateCouponParams,
@@ -415,98 +424,89 @@ class CouponService {
       } catch {}
     }
 
-    // 1. Optional external backend API (when VITE_API_URL is configured)
-    if (API_CONFIGURED) {
-      try {
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (effectiveToken) headers['Authorization'] = `Bearer ${effectiveToken}`;
-        else if (effectiveUid) headers['x-user-id'] = effectiveUid;
+    const body = JSON.stringify({
+      couponCode: code,
+      courseId: params.courseId,
+      coursePrice: params.coursePrice,
+    });
+    const authHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (effectiveToken) authHeaders['Authorization'] = `Bearer ${effectiveToken}`;
+    else if (effectiveUid) authHeaders['x-user-id'] = effectiveUid;
 
-        const res = await fetch(`${API_BASE_URL}/coupons/validate`, {
+    const postValidate = async (
+      url: string,
+      timeoutMs: number
+    ): Promise<{ status: number; data: any } | null> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
           method: 'POST',
-          headers,
-          body: JSON.stringify({
-            couponCode: code,
-            courseId: params.courseId,
-            coursePrice: params.coursePrice,
-          }),
+          headers: authHeaders,
+          body,
+          signal: controller.signal,
         });
         const ct = res.headers.get('content-type') || '';
-        if (ct.includes('application/json')) {
-          const data = await res.json();
-          if (data?.success || data?.valid) return data;
-        }
-      } catch (err: any) {
-        console.warn('[CouponService] External backend validateCoupon unavailable:', err?.message);
+        if (!ct.includes('application/json')) return null;
+        return { status: res.status, data: await res.json().catch(() => null) };
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const normalize = (data: any): CouponValidationResponse => ({
+      ...data,
+      success: Boolean(data?.valid),
+      valid: Boolean(data?.valid),
+      code: data?.code || code,
+      discountAmount:
+        typeof data?.discountAmount === 'number' ? data.discountAmount : undefined,
+      message: data?.message || data?.error,
+      error: data?.error || data?.message,
+    });
+
+    // 1. Render AI service (Admin SDK). 15s timeout covers a cold wake.
+    //    Only a 200 verdict is authoritative; 404/503/network fall through.
+    if (AI_API_BASE_URL) {
+      const ai = await postValidate(`${AI_API_BASE_URL}/coupons/validate`, 15000);
+      if (ai?.status === 429) {
+        const message = 'Too many coupon attempts. Please wait a minute and try again.';
+        return { success: false, valid: false, code, error: message, message };
+      }
+      if (ai?.status === 200 && typeof ai.data?.valid === 'boolean') {
+        return normalize(ai.data);
       }
     }
 
-    // 2. Primary production path: same-origin Vercel serverless endpoint (Admin SDK)
+    // 2a. Same-origin Vercel serverless endpoint (Admin SDK, needs token)
     if (effectiveToken) {
-      try {
-        const res = await fetch('/api/coupons/validate', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${effectiveToken}`,
-          },
-          body: JSON.stringify({
-            couponCode: code,
-            courseId: params.courseId,
-            coursePrice: params.coursePrice,
-          }),
-        });
-        const ct = res.headers.get('content-type') || '';
-        if (ct.includes('application/json') && res.status !== 404 && res.status !== 503) {
-          const data = await res.json();
-          if (res.status === 401) {
-            return {
-              success: false,
-              valid: false,
-              error: data?.message || 'Please sign in again to apply a coupon code',
-              message: data?.message || 'Please sign in again to apply a coupon code',
-            };
-          }
-          if (typeof data?.valid === 'boolean') {
-            return data;
-          }
+      const api = await postValidate('/api/coupons/validate', 8000);
+      if (api && api.status !== 404 && api.status !== 503) {
+        if (api.status === 401) {
+          const message = api.data?.message || 'Please sign in again to apply a coupon code';
+          return { success: false, valid: false, code, error: message, message };
         }
-      } catch (apiErr: any) {
-        console.warn('[CouponService] /api/coupons/validate unavailable, falling back:', apiErr?.message);
+        if (typeof api.data?.valid === 'boolean') return normalize(api.data);
       }
     }
 
-    // 3. Firestore fallback: single-doc get (works for any signed-in user if keyed by code)
-    //    or list query (works for admins / local dev)
-    let listPermissionDenied = false;
+    // 2b. Optional external backend API (when VITE_API_URL is configured)
+    if (API_CONFIGURED && API_BASE_URL) {
+      const ext = await postValidate(`${API_BASE_URL}/coupons/validate`, 8000);
+      if (ext?.status === 200 && typeof ext.data?.valid === 'boolean') {
+        return normalize(ext.data);
+      }
+    }
+
+    // 3. Firestore fallback: single-doc get (allowed for signed-in users).
+    //    No list query - rules deny it for students by design.
     try {
       if (db) {
-        let row: any = null;
-        try {
-          const directSnap = await getDoc(doc(db, 'coupons', code));
-          if (directSnap.exists()) {
-            row = { id: directSnap.id, ...directSnap.data() };
-          }
-        } catch (getErr: any) {
-          if (String(getErr?.code || '').toLowerCase() === 'permission-denied') {
-            listPermissionDenied = true;
-          }
-        }
-
-        if (!row) {
-          try {
-            const snap = await getDocs(query(collection(db, 'coupons'), where('code', '==', code), fsLimit(5)));
-            if (!snap.empty) {
-              row = { id: snap.docs[0].id, ...snap.docs[0].data() };
-            }
-          } catch (listErr: any) {
-            if (String(listErr?.code || '').toLowerCase() === 'permission-denied') {
-              listPermissionDenied = true;
-            }
-          }
-        }
-
-        if (row) {
+        const directSnap = await getDoc(doc(db, 'coupons', code));
+        if (directSnap.exists()) {
+          const row = { id: directSnap.id, ...directSnap.data() };
           const usageCount = await this.getStudentCouponUsageCount(code, effectiveUid);
           return this.evaluateCouponRow(row, {
             courseId: params.courseId,
@@ -519,25 +519,12 @@ class CouponService {
       console.warn('[CouponService] Firestore validateCoupon notice:', fsErr);
     }
 
-    if (listPermissionDenied) {
-      return {
-        success: false,
-        valid: false,
-        error: effectiveToken
-          ? 'Unable to verify coupon right now. Coupon validation API is unavailable.'
-          : 'Please sign in to apply a coupon code.',
-        message: effectiveToken
-          ? 'Unable to verify coupon right now. Coupon validation API is unavailable.'
-          : 'Please sign in to apply a coupon code.',
-      };
+    if (!effectiveToken && !effectiveUid) {
+      const message = 'Please sign in to apply a coupon code.';
+      return { success: false, valid: false, code, error: message, message };
     }
-
-    return {
-      success: false,
-      valid: false,
-      error: 'Invalid or inactive coupon code',
-      message: 'Invalid or inactive coupon code',
-    };
+    const message = 'Invalid or inactive coupon code. Please check the code and try again.';
+    return { success: false, valid: false, code, error: message, message };
   }
 
   private mapDbCoupon(row: any): CouponItem {
