@@ -54,11 +54,19 @@ interface AIAssistantPanelProps {
 
 function getPageSuggestedPrompts(pathname: string, hasLessonContext: boolean): string[] {
   const path = pathname.toLowerCase();
-  if (path.startsWith('/portfolio')) {
+  if (path.startsWith('/pricing')) {
+    return [
+      'Compare Free vs VIP Pro Pass',
+      'What is included in VIP Pro Pass?',
+      'How do coupon codes work?',
+      'Which course should I buy first?',
+    ];
+  }
+  if (path.startsWith('/talent') || path.startsWith('/portfolio')) {
     return [
       'How to make my portfolio stand out?',
       'Best projects to showcase for jobs',
-      'How to share my live portfolio URL?',
+      'How do recruiters find me on /talent?',
       'Optimize my developer bio',
     ];
   }
@@ -175,6 +183,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [loadingFlashcards, setLoadingFlashcards] = useState(false);
   const [loadingWeakness, setLoadingWeakness] = useState(false);
+  const [studyError, setStudyError] = useState('');
 
   // MCQ & Quiz Answers Tracking
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, string>>({});
@@ -186,11 +195,11 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
   // --- LOCAL PERSISTENCE KEYS ---
   const chatHistoryKey = `shaivika_ai_chat_${currentUserId}_${lessonId}`;
-  const summaryKey = `shaivika_ai_summary_${currentUserId}_${lessonId}`;
-  const practiceKey = `shaivika_ai_practice_${currentUserId}_${lessonId}_${activeQuizType}`;
+  const summaryKey = `kaizenq_ai_summary_v2_${currentUserId}_${lessonId}`;
+  const practiceKey = `kaizenq_ai_practice_v2_${currentUserId}_${lessonId}_${activeQuizType}`;
   const interviewKey = `shaivika_ai_interview_${currentUserId}_${lessonId}`;
   const recsKey = `shaivika_ai_recs_${currentUserId}_${lessonId}`;
-  const flashKey = `shaivika_ai_flash_${currentUserId}_${lessonId}`;
+  const flashKey = `kaizenq_ai_flash_v2_${currentUserId}_${lessonId}`;
 
   // Auto-scroll chat to bottom
   useEffect(() => {
@@ -242,6 +251,8 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
     setActiveFlashcardIndex(0);
     setIsFlipped(false);
 
+    try { const q = localStorage.getItem(`kaizenq_ai_practice_v2_${currentUserId}_${lessonId}_mcq`); setPracticeQuestions(q ? JSON.parse(q) : []); } catch { setPracticeQuestions([]); }
+    setStudyError('');
     // Reset Quiz states
     setSelectedAnswers({});
     setRevealedQuizAnswers({});
@@ -375,14 +386,14 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
   // Lesson Summarizer tab loader
   const triggerGenerateSummary = async () => {
-    setLoadingSummary(true);
+    setLoadingSummary(true); setStudyError('');
     try {
       const res = await mockAIProvider.generateSummary(lessonId, lessonTitle, lessonContent);
       setSummary(res);
       localStorage.setItem(summaryKey, JSON.stringify(res));
       toast.success('AI Notes compiled successfully!');
     } catch (e) {
-      toast.error('Failed to generate summary.');
+      setStudyError('Summary generate avvaledu. Lesson content load ayyaka Re-compile click cheyyi.'); toast.error('Failed to generate summary.');
     } finally {
       setLoadingSummary(false);
     }
@@ -390,9 +401,9 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
   // Quiz Generator Loader
   const triggerGenerateQuiz = async () => {
-    setLoadingPractice(true);
+    setLoadingPractice(true); setStudyError('');
     try {
-      const res = await mockAIProvider.generateQuizByType(lessonId, lessonTitle, activeQuizType);
+      const res = await mockAIProvider.generateQuizByType(lessonId, lessonTitle, activeQuizType, lessonContent);
       setPracticeQuestions(res);
       localStorage.setItem(practiceKey, JSON.stringify(res));
       toast.success(`Generated custom ${activeQuizType.toUpperCase()} Quiz!`);
@@ -402,7 +413,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
       setFibAnswers({});
       setCodingSubmissions({});
     } catch (e) {
-      toast.error('Failed to generate quiz.');
+      setStudyError('Quiz generate avvaledu. Re-generate click cheyyi.'); toast.error('Failed to generate quiz.');
     } finally {
       setLoadingPractice(false);
     }
@@ -446,16 +457,16 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
   // Flashcards Loader
   const triggerGenerateFlashcards = async () => {
-    setLoadingFlashcards(true);
+    setLoadingFlashcards(true); setStudyError('');
     try {
-      const res = await mockAIProvider.generateFlashcards(lessonId, lessonTitle);
+      const res = await mockAIProvider.generateFlashcards(lessonId, lessonTitle, lessonContent);
       setFlashcards(res);
       localStorage.setItem(flashKey, JSON.stringify(res));
       setActiveFlashcardIndex(0);
       setIsFlipped(false);
       toast.success('Generated AI Flashcards!');
     } catch (e) {
-      toast.error('Failed to generate flashcards.');
+      setStudyError('Flashcards generate avvaledu. Reset click cheyyi.'); toast.error('Failed to generate flashcards.');
     } finally {
       setLoadingFlashcards(false);
     }
@@ -577,7 +588,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
             <h3 className="font-heading font-extrabold text-xs flex items-center gap-1.5 truncate">
               KaizenQ AI Studio
               <span className="bg-emerald-500/20 text-emerald-400 text-[9px] px-1.5 py-0.5 rounded-full font-mono font-bold shrink-0">
-                GPT-4o
+                RAG Tutor
               </span>
             </h3>
             <p className="text-[10px] text-slate-400 font-medium">Cognitive Contextual Mentor</p>
@@ -650,6 +661,9 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
       {/* ------------------- MAIN CONTENT TABS PANEL ------------------- */}
       <div className="flex-1 overflow-y-auto p-4 bg-slate-50/50 dark:bg-zinc-900/20 space-y-4">
+        {studyError && ['notes','quiz','flashcards'].includes(activeSubTab) && (
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-xl text-xs font-bold text-rose-700 dark:text-rose-300">{studyError}</div>
+        )}
 
         
         {/* ================= TAB 1: TUTOR CHAT INTERFACE ================= */}
@@ -908,11 +922,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                       <FileText className="w-4 h-4 text-indigo-500" /> Command & Formula Cheat Sheet
                     </h5>
                     <ul className="list-decimal pl-4 text-[10px] text-slate-600 dark:text-zinc-400 space-y-2 leading-normal">
-                      {(summary.formulaSheet || [
-                        'Octal codes: chmod 400 (Read), chmod 600 (Read+Write), chmod 755 (Full owner access)',
-                        'Standard Pipelines: command1 | command2 (Chaining outputs to inputs)',
-                        'Stderr logs trace redirection: command 2> error.log'
-                      ]).map((formula, i) => <li key={i}>{formula}</li>)}
+                      {(summary.formulaSheet?.length ? summary.formulaSheet : ['No formulas/commands in this lesson.']).map((formula, i) => <li key={i}>{formula}</li>)}
                     </ul>
                   </div>
                 )}
@@ -1079,6 +1089,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                     {revealedQuizAnswers[q.id] && (
                       <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900 rounded-xl text-xs space-y-1">
                         <p className="font-bold text-emerald-800 dark:text-emerald-400 font-mono">Correct Answer: {q.answer}</p>
+                        {(selectedAnswers[q.id] || fibAnswers[q.id]) && <p className="font-bold text-[11px]">{(selectedAnswers[q.id] || fibAnswers[q.id] || '').trim().toLowerCase() === q.answer.trim().toLowerCase() ? '✅ Correct!' : '❌ Not quite — review the explanation below.'}</p>}
                         <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-relaxed font-medium">
                           {q.explanation}
                         </p>

@@ -108,12 +108,66 @@ export interface AIProvider {
   generateBeginnerExplanation(lessonTitle: string, content: string): Promise<string>;
   generateAdvancedExplanation(lessonTitle: string, content: string): Promise<string>;
   generateExamplesExplanation(lessonTitle: string, content: string): Promise<string>;
-  generateFlashcards(lessonId: string, lessonTitle: string): Promise<AIFlashcard[]>;
-  generateQuizByType(lessonId: string, lessonTitle: string, type: 'mcq' | 'tf' | 'fib' | 'coding'): Promise<PracticeQuestion[]>;
+  generateFlashcards(lessonId: string, lessonTitle: string, content?: string): Promise<AIFlashcard[]>;
+  generateQuizByType(lessonId: string, lessonTitle: string, type: 'mcq' | 'tf' | 'fib' | 'coding', content?: string): Promise<PracticeQuestion[]>;
   getWeakTopicAnalysis(userId: string): Promise<WeakTopicItem[]>;
 }
 
-class MockAIProvider implements AIProvider {
+
+/* ---- Real study tools: RAG tutor JSON first, deterministic lesson-content fallback ---- */
+const cleanText=(c='')=>c.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[#>*_`|]/g,' ').replace(/\s+/g,' ').trim();
+const sentencesOf=(c='')=>cleanText(c).split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(x=>x.length>35&&x.length<320);
+const headingsOf=(c='')=>[...c.matchAll(/^#{1,4}\s+(.+)$/gm)].map(m=>cleanText(m[1])).filter(x=>x.length>2&&x.length<90);
+const termsOf=(c='',title='')=>{const t=[...c.matchAll(/\*\*([^*]{2,60})\*\*/g)].map(m=>cleanText(m[1]));const h=headingsOf(c);return [...new Set([...t,...h,title].filter(Boolean))].slice(0,12);};
+const codeLinesOf=(c='')=>[...c.matchAll(/```[\w-]*\n([\s\S]*?)```/g)].flatMap(m=>m[1].split('\n')).map(x=>x.trim()).filter(x=>x.length>3&&x.length<140).slice(0,8);
+const uniq=(a:string[],n:number)=>[...new Set(a.map(x=>x.trim()).filter(Boolean))].slice(0,n);
+async function askStudyJson<T>(task:string,lessonTitle:string,content:string):Promise<T>{
+  const {answer}=await askAiTutor({question:`${task}\nLesson: "${lessonTitle}". Use ONLY the lesson content provided and retrieved KaizenQ context. Return ONLY valid JSON, no markdown fences, no extra text.`,lesson_title:lessonTitle,lesson_content:(content||'').slice(0,6000),mode:'tutor',use_rag:true,trainer:false});
+  const raw=answer.replace(/```(?:json)?/gi,'').trim();const a=raw.indexOf('{'),b=raw.lastIndexOf('}');
+  if(a<0||b<=a)throw new Error('no-json');return JSON.parse(raw.slice(a,b+1)) as T;
+}
+function fallbackSummary(title:string,content:string):LessonSummary{
+  const s=sentencesOf(content),h=headingsOf(content),code=codeLinesOf(content);
+  if(!s.length&&!h.length)throw new Error('No lesson content available to summarise yet.');
+  const mistakes=s.filter(x=>/avoid|mistake|error|never|do not|don't|careful/i.test(x));
+  return{learningObjectives:uniq((h.length?h:[title]).map(x=>`Understand ${x}`),5),
+    keyConcepts:uniq([...h,...termsOf(content,title)],6),
+    importantPoints:uniq(s.slice(0,6),6),
+    commonMistakes:uniq(mistakes.length?mistakes:[`Re-read the ${title} examples before applying them; check each step against the lesson.`],4),
+    revisionNotes:uniq(s.slice(6,11).length?s.slice(6,11):s.slice(0,4),5),
+    formulaSheet:code};
+}
+function fallbackFlashcards(title:string,content:string):AIFlashcard[]{
+  const s=sentencesOf(content),terms=termsOf(content,title);
+  const cards=terms.map((term,i)=>{const sent=s.find(x=>x.toLowerCase().includes(term.toLowerCase().split(' ')[0]))||s[i%s.length];return sent?{id:`fc_${i+1}`,term,definition:sent}:null;}).filter(Boolean) as AIFlashcard[];
+  if(cards.length)return cards.slice(0,8);
+  if(s.length)return s.slice(0,6).map((x,i)=>({id:`fc_${i+1}`,term:`${title} — key point ${i+1}`,definition:x}));
+  throw new Error('No lesson content available for flashcards yet.');
+}
+function fallbackQuiz(title:string,content:string,type:'mcq'|'tf'|'fib'|'coding'):PracticeQuestion[]{
+  const s=sentencesOf(content),terms=termsOf(content,title),code=codeLinesOf(content);
+  if(!s.length&&!code.length)throw new Error('No lesson content available for a quiz yet.');
+  const diff=['Beginner','Intermediate','Advanced'] as const;
+  if(type==='coding'){
+    const lines=code.length?code:[`// Write a small example demonstrating ${title}`];
+    return lines.slice(0,3).map((line,i)=>({id:`code_${i+1}`,type,difficulty:diff[Math.min(i,2)],question:code.length?`From this lesson, write the code line that does this step (${i+1}): explain it in a comment too.`:`Write a small working example demonstrating ${title}.`,answer:line,explanation:`Lesson code: ${line}`}));
+  }
+  if(type==='tf')return s.slice(0,4).map((x,i)=>({id:`tf_${i+1}`,type,difficulty:diff[i%3],question:`True or False: ${x}`,options:['True','False'],answer:'True',explanation:'This statement is taken directly from the lesson content.'}));
+  const usable=terms.filter(t=>s.some(x=>x.toLowerCase().includes(t.toLowerCase())));
+  const base=(usable.length?usable:terms).slice(0,4);
+  if(!base.length)throw new Error('Not enough key terms in this lesson for a quiz yet.');
+  return base.map((term,i)=>{
+    const sent=s.find(x=>x.toLowerCase().includes(term.toLowerCase()))||s[i%s.length];
+    const blanked=sent.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'______');
+    if(type==='fib')return{id:`fib_${i+1}`,type,difficulty:diff[i%3],question:blanked,answer:term,explanation:sent};
+    const distract=uniq([...terms.filter(t=>t!==term),title,'None of these'],3);
+    const options=[...distract.slice(0,3),term].sort((a,b)=>(a.length+b.length)%3-1);
+    return{id:`mcq_${i+1}`,type:'mcq' as const,difficulty:diff[i%3],question:`Which term completes this lesson statement? ${blanked}`,options,answer:term,explanation:sent};
+  });
+}
+const strArr=(v:unknown,n:number)=>Array.isArray(v)?uniq(v.filter(x=>typeof x==='string') as string[],n):[];
+
+class RealAIProvider implements AIProvider {
   async sendMessage(
     message: string,
     history: AIChatMessage[],
@@ -158,141 +212,34 @@ class MockAIProvider implements AIProvider {
     return askRealTutor(`Give practical real-world examples of "${lessonTitle}" with short code where helpful.`, { lessonTitle, lessonContent: content, mode: 'explain_simple' });
   }
 
-  async generateSummary(_lessonId: string, lessonTitle: string, _content: string): Promise<LessonSummary> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    
-    return {
-      keyConcepts: [
-        `Core architectures of ${lessonTitle}.`,
-        'Safe parameter values and system directory hierarchies.',
-        'Analyzing standard outputs and diagnosing error exceptions.'
-      ],
-      importantPoints: [
-        'Always check permissions using ls -la before executing local shell scripts.',
-        'Redirect stderr streams using 2> to log error files separately.',
-        'Staging and committing files helps maintain clean version histories.'
-      ],
-      commonMistakes: [
-        'Bypassing system call interfaces unnecessarily.',
-        'Executing shell scripts with elevated sudo permissions unless required.'
-      ],
-      revisionNotes: [
-        'Run man <command> (e.g. man chmod) to look up options and parameters.',
-        'Inspect trace logs with strace to audit system requests.'
-      ],
-      learningObjectives: [
-        `Identify system calls and layer boundaries in ${lessonTitle}.`,
-        'Verify configurations using local virtual terminal sandboxes.',
-        'Troubleshoot network parameters and script loops.'
-      ],
-      formulaSheet: [
-        'DAC Permissions Octal Model: Read (4) + Write (2) + Execute (1)',
-        'Redirections: > (Overwrite), >> (Append), 2> (Error redirect), &> (All outputs)',
-        'Git Cycle: git add (Index) -> git commit (Local DB) -> git push (Remote server)'
-      ]
-    };
+  async generateSummary(_lessonId: string, lessonTitle: string, content: string): Promise<LessonSummary> {
+    try {
+      const r = await askStudyJson<any>('Create study notes JSON with keys learningObjectives,keyConcepts,importantPoints,commonMistakes,revisionNotes,formulaSheet; each an array of 3-6 short strings (formulaSheet: commands/formulas from lesson, [] if none).', lessonTitle, content);
+      const out: LessonSummary = { learningObjectives: strArr(r.learningObjectives,6), keyConcepts: strArr(r.keyConcepts,6), importantPoints: strArr(r.importantPoints,6), commonMistakes: strArr(r.commonMistakes,4), revisionNotes: strArr(r.revisionNotes,5), formulaSheet: strArr(r.formulaSheet,8) };
+      if (out.keyConcepts.length && out.importantPoints.length) return out;
+      throw new Error('incomplete');
+    } catch { return fallbackSummary(lessonTitle, content); }
   }
 
-  async generatePracticeQuestions(_lessonId: string, lessonTitle: string, _content: string): Promise<PracticeQuestion[]> {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
-    return [
-      {
-        id: 'pq_1',
-        type: 'mcq',
-        difficulty: 'Beginner',
-        question: `What is the primary utility of ${lessonTitle}?`,
-        options: ['Automating workflows', 'Understanding key architectures', 'Consuming network data', 'Structuring file metadata'],
-        answer: 'Understanding key architectures',
-        explanation: 'Acquiring an architectural understanding is the first step towards configuring safe system environments.'
-      },
-      {
-        id: 'pq_2',
-        type: 'tf',
-        difficulty: 'Beginner',
-        question: `True or False: System commands run in Ring 0 supervisor mode at all times.`,
-        options: ['True', 'False'],
-        answer: 'False',
-        explanation: 'User space utilities run in Ring 3 (restricted mode). Only the core kernel runs in Ring 0 supervisor mode.'
-      },
-      {
-        id: 'pq_3',
-        type: 'fib',
-        difficulty: 'Intermediate',
-        question: `The command used to alter file and directory permissions in Linux is ______.`,
-        answer: 'chmod',
-        explanation: 'The `chmod` command (change mode) modifies permission access rights for owners, groups, and others.'
-      },
-      {
-        id: 'pq_4',
-        type: 'coding',
-        difficulty: 'Advanced',
-        question: `Write a bash command that prints the time complexity of compiling an app.`,
-        answer: 'time make build',
-        explanation: 'Prepending `time` to any command measures real, user, and sys CPU elapsed execution times.'
-      }
-    ];
+  async generatePracticeQuestions(lessonId: string, lessonTitle: string, content: string): Promise<PracticeQuestion[]> {
+    return this.generateQuizByType(lessonId, lessonTitle, 'mcq', content);
   }
 
-  async generateQuizByType(_lessonId: string, _lessonTitle: string, type: 'mcq' | 'tf' | 'fib' | 'coding'): Promise<PracticeQuestion[]> {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    
-    if (type === 'mcq') {
-      return [
-        {
-          id: `mcq_1_${Date.now()}`,
-          type: 'mcq',
-          difficulty: 'Intermediate',
-          question: `Which permission octal code represents read and write access for the owner, and read-only for others?`,
-          options: ['chmod 644', 'chmod 755', 'chmod 600', 'chmod 444'],
-          answer: 'chmod 644',
-          explanation: '6 (read+write) for owner, 4 (read) for group, and 4 (read) for others.'
-        },
-        {
-          id: `mcq_2_${Date.now()}`,
-          type: 'mcq',
-          difficulty: 'Beginner',
-          question: `What does the -m flag in 'git commit -m' represent?`,
-          options: ['Metadata', 'Module selector', 'Message description', 'Master branch'],
-          answer: 'Message description',
-          explanation: 'The -m option allows you to supply a description text directly on the command line.'
-        }
-      ];
-    } else if (type === 'tf') {
-      return [
-        {
-          id: `tf_1_${Date.now()}`,
-          type: 'tf',
-          difficulty: 'Beginner',
-          question: `True or False: The '.git' directory can be deleted without losing local commit history.`,
-          options: ['True', 'False'],
-          answer: 'False',
-          explanation: 'The hidden .git folder contains the entire database of commit records. Deleting it completely destroys local history.'
-        }
-      ];
-    } else if (type === 'fib') {
-      return [
-        {
-          id: `fib_1_${Date.now()}`,
-          type: 'fib',
-          difficulty: 'Intermediate',
-          question: `In a Unix pipeline, the output of one command is redirected to the input of another using the ______ character.`,
-          answer: '|',
-          explanation: 'The pipe character (|) channels standard output of the left command to the standard input of the right command.'
-        }
-      ];
-    } else {
-      return [
-        {
-          id: `code_1_${Date.now()}`,
-          type: 'coding',
-          difficulty: 'Advanced',
-          question: `Write a simple command to stage all modified and deleted files in Git.`,
-          answer: 'git add -A',
-          explanation: 'The -A or --all flag stages all changes, including untracked, modified, and deleted files.'
-        }
-      ];
-    }
+  async generateQuizByType(_lessonId: string, lessonTitle: string, type: 'mcq' | 'tf' | 'fib' | 'coding', content = ''): Promise<PracticeQuestion[]> {
+    try {
+      const spec = type==='mcq' ? '4 MCQ, each options array of exactly 4, answer exactly one option'
+        : type==='tf' ? '4 true/false, options ["True","False"], answer "True" or "False"'
+        : type==='fib' ? '4 fill-in-the-blank with ______ in question, short answer'
+        : '3 coding tasks, answer is sample code';
+      const r = await askStudyJson<any>(`Create quiz JSON {"questions":[{question,options,answer,explanation,difficulty}]} with ${spec}. difficulty Beginner|Intermediate|Advanced.`, lessonTitle, content);
+      const qs = (Array.isArray(r.questions)?r.questions:[]).map((q:any,i:number)=>({
+        id:`${type}_${i+1}`, type, difficulty:['Beginner','Intermediate','Advanced'].includes(q.difficulty)?q.difficulty:'Beginner',
+        question:String(q.question||''), options:Array.isArray(q.options)?q.options.map(String):(type==='tf'?['True','False']:undefined),
+        answer:String(q.answer||''), explanation:String(q.explanation||'See the lesson content.'),
+      })).filter((q:PracticeQuestion)=>q.question&&q.answer&&(type!=='mcq'||(q.options?.length===4&&q.options.includes(q.answer))));
+      if (qs.length>=2) return qs.slice(0,5);
+      throw new Error('incomplete');
+    } catch { return fallbackQuiz(lessonTitle, content, type); }
   }
 
   async generateInterviewPrep(_lessonId: string, lessonTitle: string, _content: string): Promise<InterviewPrepQuestion[]> {
@@ -361,15 +308,13 @@ class MockAIProvider implements AIProvider {
     };
   }
 
-  async generateFlashcards(_lessonId: string, _lessonTitle: string): Promise<AIFlashcard[]> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return [
-      { id: 'fc_1', term: 'Kernel space', definition: 'The protected high-privilege Ring 0 memory area where the core operating system executes.' },
-      { id: 'fc_2', term: 'User space', definition: 'The restricted Ring 3 execution workspace allocated for standard customer applications.' },
-      { id: 'fc_3', term: 'System Call', definition: 'The controlled API CPU entry point that lets user programs request hardware actions.' },
-      { id: 'fc_4', term: 'SELinux', definition: 'Mandatory Access Control security engine that restricts operations even for root users.' },
-      { id: 'fc_5', term: 'strace', definition: 'A utility that monitors and logs system call triggers executed by a process.' },
-    ];
+  async generateFlashcards(_lessonId: string, lessonTitle: string, content = ''): Promise<AIFlashcard[]> {
+    try {
+      const r = await askStudyJson<any>('Create flashcards JSON {"cards":[{term,definition}]} with 6-8 cards from key concepts in this lesson. Definitions one clear sentence.', lessonTitle, content);
+      const cards=(Array.isArray(r.cards)?r.cards:[]).map((c:any,i:number)=>({id:`fc_${i+1}`,term:String(c.term||''),definition:String(c.definition||'')})).filter((c:AIFlashcard)=>c.term&&c.definition);
+      if(cards.length>=3)return cards.slice(0,8);
+      throw new Error('incomplete');
+    } catch { return fallbackFlashcards(lessonTitle, content); }
   }
 
   async getWeakTopicAnalysis(_userId: string): Promise<WeakTopicItem[]> {
@@ -400,4 +345,6 @@ class MockAIProvider implements AIProvider {
   }
 }
 
-export const mockAIProvider = new MockAIProvider();
+export const aiProvider = new RealAIProvider();
+/** @deprecated name kept for existing imports; this is the real RAG-backed provider. */
+export const mockAIProvider = aiProvider;
