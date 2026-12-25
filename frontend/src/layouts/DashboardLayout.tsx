@@ -35,6 +35,8 @@ import { AdminIsometricMenu } from '@/components/admin/AdminIsometricMenu';
 import { useAuth } from '@/contexts/AuthContext';
 import { notificationService, type NotificationItem } from '@/services/notificationService';
 import { webNotificationService } from '@/services/webNotificationService';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export const DashboardLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -42,6 +44,7 @@ export const DashboardLayout: React.FC = () => {
   const [notificationFilter, setNotificationFilter] = useState<'all' | 'unread' | 'learning' | 'system'>('all');
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadEnrollments, setUnreadEnrollments] = useState(0);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
@@ -96,7 +99,18 @@ export const DashboardLayout: React.FC = () => {
     };
   }, [user?.uid]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  // Admin: live badge for new student enrollments (admin_notifications).
+  useEffect(() => {
+    if (!db || !isAdminUserEmail(user?.email)) { setUnreadEnrollments(0); return; }
+    const unsub = onSnapshot(
+      query(collection(db, 'admin_notifications'), where('read', '==', false)),
+      (snap) => setUnreadEnrollments(snap.size),
+      () => setUnreadEnrollments(0)
+    );
+    return () => unsub();
+  }, [user?.email]);
+
+  const unreadCount = notifications.filter((n) => !n.read).length + unreadEnrollments;
 
   const filteredNotifications = notifications.filter((n) => {
     if (notificationFilter === 'unread') return !n.read;
@@ -187,6 +201,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Course Content', href: '/admin/course-content', icon: FileText },
         { name: 'Internships', href: '/admin/careers', icon: Briefcase },
         { name: 'Students', href: '/admin/students', icon: UserCheck },
+        { name: 'Enrollments', href: '/admin/enrollments', icon: GraduationCap, badge: unreadEnrollments },
         { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
         { name: 'AI Tutor Usage', href: '/admin/tutor-usage', icon: ClipboardList },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
@@ -322,6 +337,11 @@ export const DashboardLayout: React.FC = () => {
                             }`}
                         />
                         <span className="truncate flex-1">{item.name}</span>
+                        {item.badge > 0 && (
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                            {item.badge > 99 ? '99+' : item.badge}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}

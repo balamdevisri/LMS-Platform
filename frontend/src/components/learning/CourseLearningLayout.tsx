@@ -116,17 +116,14 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
     enrollmentService.checkCourseEnrollment(String(courseId), studentUid)
       .then((res) => {
-        if (!res.isEnrolled) {
-          courseService.unenrollCourse(String(courseId), studentUid);
+        // Only leave on a verified not-enrolled answer. A network/backend
+        // hiccup right after checkout must not unenroll or kick the student.
+        if (!res.isEnrolled && res.serverVerified) {
           toast.error('🔒 Please enroll to access the course classroom.');
           handleBackToOverview();
         }
       })
-      .catch(() => {
-        courseService.unenrollCourse(String(courseId), studentUid);
-        toast.error('🔒 Please enroll to access the course classroom.');
-        handleBackToOverview();
-      });
+      .catch(() => { /* keep the student in the player on check failure */ });
   }, [courseId, studentUid, user?.uid, user?.email, isAdmin, userProfile?.role, handleBackToOverview]);
 
   // ── Flatten all units/lessons hierarchically across modules and topics ────

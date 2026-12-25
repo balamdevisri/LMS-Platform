@@ -19,7 +19,8 @@ export class EnrollmentService {
    * Fetch all courses enrolled by the authenticated student
    */
   async fetchMyCourses(studentId: string, token?: string): Promise<EnrollmentRecord[]> {
-    if (!API_CONFIGURED) return this.fetchMyCoursesFromFirestore(studentId);
+    const firestoreCourses = await this.fetchMyCoursesFromFirestore(studentId);
+    if (!API_CONFIGURED) return firestoreCourses;
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -29,12 +30,16 @@ export class EnrollmentService {
       ensureJsonResponse(res, 'Enrollment API');
       const data = await res.json();
       if (data.success && Array.isArray(data.enrollments)) {
-        return data.enrollments;
+        const merged = new Map<string, EnrollmentRecord>();
+        [...firestoreCourses, ...data.enrollments].forEach((r: EnrollmentRecord) => {
+          if (r?.courseId) merged.set(String(r.courseId), r);
+        });
+        return [...merged.values()];
       }
-      return [];
+      return firestoreCourses;
     } catch (err) {
       console.warn('[EnrollmentService] fetchMyCourses error:', err);
-      return [];
+      return firestoreCourses;
     }
   }
 
@@ -46,28 +51,30 @@ export class EnrollmentService {
     studentId: string,
     token?: string
   ): Promise<{ isEnrolled: boolean; enrollment?: EnrollmentRecord; serverVerified?: boolean }> {
-    if (!API_CONFIGURED) return this.checkFirestoreEnrollment(courseId, studentId);
+    // Firestore is where checkout actually writes enrollment. The backend
+    // (when deployed) may not know about it yet, so a backend "not enrolled"
+    // must never override a Firestore enrollment — that was kicking students
+    // out of the player right after enrolling. Union both sources.
+    const firestoreResult = await this.checkFirestoreEnrollment(courseId, studentId);
+    if (firestoreResult.isEnrolled) return firestoreResult;
+    if (!API_CONFIGURED) return firestoreResult;
     try {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       if (studentId) headers['x-user-id'] = studentId;
-
       const res = await fetch(`${API_BASE_URL}/enrollments/${courseId}`, { headers });
-      if (!res.ok) {
-        return { isEnrolled: false, serverVerified: false };
-      }
+      if (!res.ok) return { isEnrolled: false, serverVerified: firestoreResult.serverVerified };
       ensureJsonResponse(res, 'Enrollment API');
       const data = await res.json();
-      return {
-        isEnrolled: Boolean(data.success && data.isEnrolled),
-        enrollment: data.enrollment,
-        serverVerified: true,
-      };
+      if (data.success && data.isEnrolled) {
+        return { isEnrolled: true, enrollment: data.enrollment, serverVerified: true };
+      }
+      // Only "verified not enrolled" when Firestore also answered cleanly.
+      return { isEnrolled: false, serverVerified: firestoreResult.serverVerified === true };
     } catch {
-      return { isEnrolled: false, serverVerified: false };
+      return { isEnrolled: false, serverVerified: firestoreResult.serverVerified };
     }
   }
-
 
   /** Firestore is the enrollment source of truth when no backend is deployed. */
   private async checkFirestoreEnrollment(courseId: string, studentId: string) {
@@ -113,24 +120,11 @@ export class EnrollmentService {
     studentId: string,
     token?: string
   ): Promise<{ hasAccess: boolean; message?: string }> {
-    if (!API_CONFIGURED) {
-      return { hasAccess: false, message: 'Enrollment service is not configured on this deployment.' };
-    }
-    try {
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-      if (studentId) headers['x-user-id'] = studentId;
-
-      const res = await fetch(`${API_BASE_URL}/enrollments/${courseId}/access`, { headers });
-      ensureJsonResponse(res, 'Enrollment API');
-      const data = await res.json();
-      return {
-        hasAccess: Boolean(data.success && data.hasAccess),
-        message: data.message,
-      };
-    } catch (err) {
-      return { hasAccess: false, message: 'Connection error' };
-    }
+    const res = await this.checkCourseEnrollment(courseId, studentId, token);
+    return {
+      hasAccess: res.isEnrolled,
+      message: res.isEnrolled ? undefined : 'Please enroll to access this course.',
+    };
   }
 }
 

@@ -14,6 +14,7 @@ export interface AdminIsoNavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
 }
 
 const DEFAULT_ADMIN_ITEMS: AdminIsoNavItem[] = [
@@ -190,15 +191,20 @@ export const AdminIsometricMenu: React.FC<AdminIsometricMenuProps> = ({
                   type="button"
                   onClick={() => handleSelect(item.href)}
                   title={item.name}
-                  aria-label={item.name}
+                  aria-label={item.badge ? `${item.name} (${item.badge} new)` : item.name}
                   aria-current={selected ? 'page' : undefined}
                   className="kq-rotary-item-btn"
                 >
                   <span
-                    className="kq-rotary-icon-wrap"
+                    className="kq-rotary-icon-wrap relative"
                     style={{ transform: `rotate(${-itemDeg}deg)` }}
                   >
                     <Icon className="w-5 h-5" />
+                    {!!item.badge && item.badge > 0 && (
+                      <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
                   </span>
                 </button>
                 <span

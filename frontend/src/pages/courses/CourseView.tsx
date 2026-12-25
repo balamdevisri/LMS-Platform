@@ -496,15 +496,22 @@ export const CourseView: React.FC = () => {
     }
   };
 
-  const handleEnrollSuccess = (_enrollmentRecord?: any) => {
+  const handleEnrollSuccess = async (_enrollmentRecord?: any) => {
     setIsEnrolled(true);
     if (effectiveCourse && user?.uid) {
-      courseService.enrollCourse(targetCourseId, user.uid, {
+      // Wait for enrollment to be saved before opening the player, so the
+      // access check inside the player sees it and lessons stay unlocked.
+      await courseService.enrollCourse(targetCourseId, user.uid, {
         email: user?.email || undefined,
         name: studentName,
         courseTitle: effectiveCourse.title || 'Course Track',
-      });
+        accessType: isPaid ? 'PAID' : 'FREE',
+        amount: isPaid ? coursePrice : 0,
+      }).catch(() => {});
     }
+    setIsEnrolled(true);
+    setIsLearningMode(true);
+    setSearchParams({ mode: 'learn' });
   };
 
   const handleStartLearning = () => {
@@ -535,7 +542,7 @@ export const CourseView: React.FC = () => {
         setCheckoutModalOpen(true);
         return;
       }
-      handleEnrollSuccess();
+      void handleEnrollSuccess();
       toast.success(`🎉 Enrolled successfully in "${effectiveCourse?.title || 'this course'}"! All modules unlocked.`);
     } else if (confirmActionType === 'enter') {
       if (!isEnrolled && !isAdminOrInstructor) {

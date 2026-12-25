@@ -188,6 +188,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           email: studentEmail,
           name: studentName,
           courseTitle: c.title,
+          accessType: rawPrice > 0 ? 'PAID' : 'FREE',
+          amount: effectivePrice,
+          couponCode: appliedCoupon?.code,
         });
       }
 
@@ -306,6 +309,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 await courseService.enrollCourse(c.id, studentId, {
                   email: studentEmail, name: studentName, courseTitle: c.title,
                   accessType: 'PAID', paymentId: resp.razorpay_payment_id,
+                  amount: effectivePrice, couponCode: appliedCoupon?.code,
                 });
               }
               await paymentService.recordCompletedPayment({
@@ -429,6 +433,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   email: studentEmail,
                   name: studentName,
                   courseTitle: c.title,
+                  accessType: 'PAID',
+                  paymentId: paymentResponse.razorpay_payment_id,
+                  amount: Number(data.amount ?? effectivePrice),
+                  couponCode: appliedCoupon?.code,
                 });
               }
 
@@ -496,29 +504,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-md animate-in fade-in duration-200">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        className="bg-slate-900 border border-slate-800 text-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col relative"
+        className="bg-white border border-slate-200 text-slate-900 w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl overflow-hidden flex flex-col relative"
       >
         {/* ========================================================================= */}
         {/* SUCCESS CONFIRMATION STATE                                               */}
         {/* ========================================================================= */}
         {isSuccess ? (
           <div className="p-8 sm:p-10 text-center space-y-6">
-            <div className="w-16 h-16 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center justify-center mx-auto text-emerald-400 shadow-lg shadow-emerald-500/10">
+            <div className="w-16 h-16 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-center mx-auto text-emerald-600 shadow-lg shadow-emerald-500/10">
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <h3 className="text-xl font-heading font-extrabold text-white">Enrollment Successful!</h3>
-              <p className="text-xs text-slate-400 font-medium max-w-xs mx-auto">
+              <h3 className="text-xl font-heading font-extrabold text-slate-900">Enrollment Successful!</h3>
+              <p className="text-xs text-slate-600 font-medium max-w-xs mx-auto">
                 {successMessage || "You've successfully enrolled. Taking you to your course materials..."}
               </p>
             </div>
-            <div className="flex items-center justify-center gap-2 text-xs font-bold text-indigo-400">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-indigo-600">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Redirecting to Classroom...</span>
             </div>
@@ -529,20 +537,20 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           /* ========================================================================= */
           <>
             {/* Header */}
-            <div className="flex justify-between items-center px-6 py-5 border-b border-slate-800 bg-slate-950/60">
+            <div className="flex justify-between items-center px-5 sm:px-6 py-5 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
                   <GraduationCap className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-heading font-extrabold text-white">Confirm Enrollment</h2>
-                  <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Free Instant Access</p>
+                  <h2 className="text-sm font-heading font-extrabold text-slate-900">Confirm Enrollment</h2>
+                  <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-wider">Free Instant Access</p>
                 </div>
               </div>
               <button
                 onClick={onClose}
                 disabled={isLoading}
-                className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Close"
               >
                 <X className="w-4 h-4" />
@@ -550,37 +558,37 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-5">
+            <div className="p-5 sm:p-6 space-y-5">
               {/* Course Title Badge Card */}
-              <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5 text-indigo-400" /> Selected Track
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-indigo-600" /> Selected Track
                   </span>
-                  <span className="text-[10px] font-black text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                     FREE
                   </span>
                 </div>
-                <h3 className="font-heading font-extrabold text-sm text-white leading-snug">
+                <h3 className="font-heading font-extrabold text-sm text-slate-900 leading-snug">
                   {courseTitle}
                 </h3>
               </div>
 
               {/* Confirming Copy */}
-              <p className="text-xs text-slate-300 leading-relaxed font-medium">
-                You're about to enroll in <span className="text-white font-bold">{courseTitle}</span> for free. You'll get instant, lifetime access to all learning modules and syllabus materials.
+              <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                You're about to enroll in <span className="text-slate-900 font-bold">{courseTitle}</span> for free. You'll get instant, lifetime access to all learning modules and syllabus materials.
               </p>
 
               {/* Discount Applied Callout (if paid course discounted to 0) */}
               {isDiscountedToFree && appliedCoupon && (
-                <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 text-emerald-300 font-semibold">
-                    <Sparkles className="w-4 h-4 text-emerald-400" />
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+                    <Sparkles className="w-4 h-4 text-emerald-600" />
                     <span>Coupon <strong>{appliedCoupon.code}</strong> Applied (100% OFF)</span>
                   </div>
                   <button
                     onClick={handleRemoveCoupon}
-                    className="text-[11px] text-slate-400 hover:text-rose-400 underline cursor-pointer"
+                    className="text-[11px] text-slate-500 hover:text-rose-600 underline cursor-pointer"
                   >
                     Remove
                   </button>
@@ -589,31 +597,31 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               {/* Benefits Checklist */}
               <div className="space-y-2 pt-1">
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 text-[11px] text-slate-600 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Full access to video lessons & interactive topics</span>
                 </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 text-[11px] text-slate-600 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Personal progress tracking & verified certificate</span>
                 </div>
-                <div className="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-2 text-[11px] text-slate-600 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>No credit card or payment required</span>
                 </div>
               </div>
 
               {/* Inline Error Message */}
               {errorMessage && (
-                <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 flex items-start gap-2.5 text-rose-300 text-xs">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-700 text-xs">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                   <span>{errorMessage}</span>
                 </div>
               )}
             </div>
 
             {/* Footer Actions */}
-            <div className="p-6 pt-2 pb-6 border-t border-slate-800/80 bg-slate-950/40">
+            <div className="p-5 sm:p-6 pt-2 pb-5 sm:pb-6 border-t border-slate-200 bg-white">
               <button
                 onClick={handleFreeEnrollment}
                 disabled={isLoading}
@@ -639,20 +647,20 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           /* ========================================================================= */
           <>
             {/* Header */}
-            <div className="flex justify-between items-center px-6 py-5 border-b border-slate-800 bg-slate-950/60">
+            <div className="flex justify-between items-center px-5 sm:px-6 py-5 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-heading font-extrabold text-white">Secure Checkout</h2>
-                  <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">Encrypted Transaction</p>
+                  <h2 className="text-sm font-heading font-extrabold text-slate-900">Secure Checkout</h2>
+                  <p className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Encrypted Transaction</p>
                 </div>
               </div>
               <button
                 onClick={onClose}
                 disabled={isLoading}
-                className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
                 aria-label="Close"
               >
                 <X className="w-4 h-4" />
@@ -660,29 +668,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-5">
+            <div className="p-5 sm:p-6 space-y-5">
               {/* Order Summary */}
               <div className="space-y-2">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Order Summary</span>
-                <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 space-y-2">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Order Summary</span>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                   {courses.map((c) => (
                     <div key={c.id} className="flex justify-between items-start text-xs">
-                      <span className="font-bold text-slate-200 pr-3">{c.title}</span>
-                      <span className="font-bold text-slate-300 shrink-0">₹{rawPrice}</span>
+                      <span className="font-bold text-slate-800 pr-3">{c.title}</span>
+                      <span className="font-bold text-slate-700 shrink-0">₹{rawPrice}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
               {/* Subtotal & Total Pricing Details */}
-              <div className="p-4 rounded-2xl bg-slate-950/50 border border-slate-800 space-y-2.5 text-xs">
-                <div className="flex justify-between text-slate-400 font-medium">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                <div className="flex justify-between text-slate-600 font-medium">
                   <span>Subtotal</span>
                   <span>₹{rawPrice}</span>
                 </div>
 
                 {appliedCoupon && (
-                  <div className="flex justify-between text-emerald-400 font-semibold items-center">
+                  <div className="flex justify-between text-emerald-600 font-semibold items-center">
                     <span className="flex items-center gap-1.5">
                       <Tag className="w-3.5 h-3.5" /> Coupon ({appliedCoupon.code} - {appliedCoupon.discountPercent}% OFF)
                     </span>
@@ -690,9 +698,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-2.5 border-t border-slate-800 flex justify-between items-center">
-                  <span className="font-extrabold text-white text-sm">Total</span>
-                  <span className="font-heading font-black text-xl text-blue-400">
+                <div className="pt-2.5 border-t border-slate-200 flex justify-between items-center">
+                  <span className="font-extrabold text-slate-900 text-sm">Total</span>
+                  <span className="font-heading font-black text-xl text-blue-700">
                     ₹{effectivePrice}
                   </span>
                 </div>
@@ -700,22 +708,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               {/* Coupon Code Input & Apply Button (Visible in Paid Flow Only) */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-indigo-400" /> Have a Coupon Code?
+                    <Tag className="w-3.5 h-3.5 text-indigo-600" /> Have a Coupon Code?
                   </span>
                   {appliedCoupon && (
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                      className="text-[10px] text-rose-600 hover:underline cursor-pointer"
                     >
                       Remove
                     </button>
                   )}
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-col min-[420px]:flex-row gap-2">
                   <input
                     type="text"
                     value={couponCode}
@@ -723,15 +731,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       setCouponCode(e.target.value);
                       setCouponError('');
                     }}
-                    placeholder="Enter code (e.g. SG2026)"
+                    placeholder="Enter code (e.g. KAIZENQ1)"
+                    aria-label="Coupon code"
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleApplyCoupon(); } }}
                     disabled={Boolean(appliedCoupon) || isApplyingCoupon || isLoading}
-                    className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 uppercase transition-all font-mono placeholder:text-slate-500 disabled:opacity-50"
+                    className="flex-1 min-w-0 px-3.5 py-3 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 uppercase transition-all font-mono placeholder:text-slate-400 disabled:bg-slate-100 disabled:opacity-70"
                   />
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
                     disabled={!couponCode.trim() || Boolean(appliedCoupon) || isApplyingCoupon || isLoading}
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs shrink-0"
+                    className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-xs shrink-0"
                   >
                     {isApplyingCoupon ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin mx-auto" />
@@ -742,13 +752,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
 
                 {couponError && (
-                  <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1">
+                  <p className="text-[11px] text-rose-700 font-semibold bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-2 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3" /> {couponError}
                   </p>
                 )}
 
                 {appliedCoupon && (
-                  <p className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
+                  <p className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> Coupon {appliedCoupon.code} applied successfully!
                   </p>
                 )}
@@ -756,15 +766,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
               {/* Inline Error Message */}
               {errorMessage && (
-                <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 flex items-start gap-2.5 text-rose-300 text-xs">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-700 text-xs">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                   <span>{errorMessage}</span>
                 </div>
               )}
             </div>
 
             {/* Footer Actions */}
-            <div className="p-6 pt-2 pb-6 border-t border-slate-800/80 bg-slate-950/40 space-y-3">
+            <div className="p-5 sm:p-6 pt-2 pb-5 sm:pb-6 border-t border-slate-200 bg-white space-y-3">
               <button
                 onClick={handleRazorpayCheckout}
                 disabled={isLoading}
@@ -784,7 +794,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               </button>
 
               <p className="text-center text-[10px] text-slate-500 flex items-center justify-center gap-1.5 font-medium">
-                <Lock className="w-3 h-3 text-slate-400" />
+                <Lock className="w-3 h-3 text-slate-500" />
                 <span>Payments are securely processed by Razorpay</span>
               </p>
             </div>

@@ -83,6 +83,7 @@ const PublicPortfolio = lazyLoad(() => import('@/pages/portfolio/PublicPortfolio
 const AdminCoupons = lazyLoad(() => import('@/pages/admin/AdminCoupons'), 'AdminCoupons');
 const AdminTransactions = lazyLoad(() => import('@/pages/admin/AdminTransactions'), 'AdminTransactions');
 const AdminAssessments = lazyLoad(() => import('@/pages/admin/AdminAssessments'), 'AdminAssessments');
+const AdminEnrollments = lazyLoad(() => import('@/pages/admin/AdminEnrollments'), 'AdminEnrollments');
 const AdminTutorUsage = lazyLoad(() => import('@/pages/admin/AdminTutorUsage'), 'AdminTutorUsage');
 const CareersPage = lazyLoad(() => import('@/pages/careers/CareersPage'), 'CareersPage');
 const AdminInternships = lazyLoad(() => import('@/pages/admin/AdminInternships'), 'AdminInternships');
@@ -253,6 +254,14 @@ const router = createBrowserRouter([
       },
       { path: 'transactions', element: <AdminTransactions /> },
       { path: 'assessments', element: <AdminAssessments /> },
+      {
+        path: 'enrollments',
+        element: (
+          <AdminRoute allowInstructor={false}>
+            <AdminEnrollments />
+          </AdminRoute>
+        ),
+      },
       { path: 'tutor-usage', element: <AdminTutorUsage /> },
       { path: 'coupon', element: <Navigate to="/admin/coupons" replace /> },
       { path: 'courses', element: <Courses /> },

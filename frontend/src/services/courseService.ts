@@ -3,7 +3,7 @@ import { normalizeCourseData, auditCourseData, normalizeCourseModulesForDisplay 
 import { sanitizeJsonPayload } from '../utils/adminDataSanitizer';
 import { processCanonicalLessonContent } from '../utils/lessonNormalizer';
 export type { ICourse };
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL, API_CONFIGURED } from '../config/api';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, firebaseAuth } from '../lib/firebase';
@@ -2211,11 +2211,16 @@ class CourseService {
     const userRecords = all[userId] || [];
     const target = String(courseId || '').toLowerCase().trim();
     if (!target) return false;
+    // Slug vs id: a record saved under the slug must match the id and vice versa.
+    const course = this.getStoredCourses().find(
+      (c) => String(c.id).toLowerCase() === target || String((c as any).slug || '').toLowerCase() === target
+    );
+    const aliases = new Set([target, String(course?.id || '').toLowerCase(), String((course as any)?.slug || '').toLowerCase()].filter(Boolean));
 
     return userRecords.some((r) => {
       const rId = String(r.courseId || '').toLowerCase().trim();
       return (
-        rId === target ||
+        aliases.has(rId) ||
         (rId === 'c-programming' && target === 'c-programming-course-id') ||
         (rId === 'c-programming-course-id' && target === 'c-programming') ||
         (rId === 'linux-systems-administration-mastery' && (target === 'course_linux_101' || target === '1')) ||
@@ -2257,7 +2262,7 @@ class CourseService {
   async enrollCourse(
     courseId: string,
     userId = 'default_student',
-    userMeta?: { email?: string; name?: string; courseTitle?: string; accessType?: 'PAID' | 'FREE'; paymentId?: string }
+    userMeta?: { email?: string; name?: string; courseTitle?: string; accessType?: 'PAID' | 'FREE'; paymentId?: string; amount?: number; couponCode?: string }
   ): Promise<{ success: boolean; message: string; isEnrolled: boolean }> {
     const all = this.getStoredEnrollments();
     const userRecords = all[userId] || [];
@@ -2266,28 +2271,27 @@ class CourseService {
     const existingIndex = userRecords.findIndex(
       (r) => r.courseId === courseId || r.courseId === targetCourse?.id || r.courseId === targetCourse?.slug
     );
-    if (existingIndex !== -1) {
-      return {
-        success: true,
-        message: 'You are already enrolled in this course track!',
-        isEnrolled: true,
-      };
-    }
+    const alreadyLocal = existingIndex !== -1;
+    // NOTE: do not early-return when only localStorage has the record — a
+    // previous Firestore write may have failed, and admin/other devices
+    // would never see this enrollment. Always ensure the Firestore doc below.
 
     const newRecord: EnrollmentRecord = {
-      courseId,
+      courseId: targetCourse?.id || courseId,
       // A fresh enrollment is 0% - it must not show fake progress, and
       // re-enrolling on a new device must not reset real progress (below).
       progress: 0,
       enrolledAt: new Date().toISOString(),
     };
 
-    all[userId] = [newRecord, ...userRecords];
-    this.saveStoredEnrollments(all);
+    if (!alreadyLocal) {
+      all[userId] = [newRecord, ...userRecords];
+      this.saveStoredEnrollments(all);
+    }
 
     const courses = this.getStoredCourses();
     const target = courses.find((c) => c.id === courseId || c.slug === courseId);
-    if (target) {
+    if (target && !alreadyLocal) {
       target.enrollmentCount = (target.enrollmentCount || 0) + 1;
       this.saveStoredCourses(courses);
     }
@@ -2314,6 +2318,16 @@ class CourseService {
           const keptProgress = clampProgressPercent(
             existingRow.progress ?? existingRow.progressPercentage ?? existingRow.progress_percentage
           );
+          if (db && (!existingRow.user_name || existingRow.amount == null) && (userMeta?.name || typeof userMeta?.amount === 'number')) {
+            try {
+              await setDoc(doc(db, 'enrollments', `${userId}_${resolvedCourseId}`), {
+                user_name: existingRow.user_name || userMeta?.name || null,
+                user_email: existingRow.user_email || userMeta?.email?.toLowerCase() || null,
+                amount: existingRow.amount ?? (typeof userMeta?.amount === 'number' ? userMeta.amount : null),
+                coupon_code: existingRow.coupon_code || userMeta?.couponCode || null,
+              }, { merge: true });
+            } catch {}
+          }
           const allNow = this.getStoredEnrollments();
           allNow[userId] = (allNow[userId] || []).map((r) =>
             r.courseId === courseId ? { ...r, progress: keptProgress } : r
@@ -2324,7 +2338,10 @@ class CourseService {
             doc(db, 'enrollments', `${userId}_${resolvedCourseId}`),
             {
               user_id: userId,
+              user_name: userMeta?.name || null,
               user_email: userMeta?.email?.toLowerCase() || null,
+              amount: typeof userMeta?.amount === 'number' ? userMeta.amount : null,
+              coupon_code: userMeta?.couponCode || null,
               course_id: resolvedCourseId,
               course_slug: target?.slug || courseId,
               course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
@@ -2340,6 +2357,27 @@ class CourseService {
             },
             { merge: true }
           );
+          // Notify admin (in-app): one deterministic doc per enrollment so
+          // re-enrolling never duplicates or resets the read flag.
+          try {
+            await setDoc(doc(db, 'admin_notifications', `${userId}_${resolvedCourseId}`), {
+              type: 'enrollment',
+              read: false,
+              user_id: userId,
+              user_name: userMeta?.name || null,
+              user_email: userMeta?.email?.toLowerCase() || null,
+              course_id: resolvedCourseId,
+              course_slug: target?.slug || courseId,
+              course_title: userMeta?.courseTitle || target?.title || 'KaizenQ Track',
+              amount: typeof userMeta?.amount === 'number' ? userMeta.amount : null,
+              coupon_code: userMeta?.couponCode || null,
+              access_type: userMeta?.accessType || 'FREE',
+              created_at: new Date().toISOString(),
+              link: '/admin/enrollments',
+            });
+          } catch (notifyErr) {
+            console.warn('[CourseService] Admin enrollment notification notice:', notifyErr);
+          }
         }
       }
     } catch (fsEnrollErr) {
@@ -2364,7 +2402,7 @@ class CourseService {
         studentName = studentName || recipientEmail.split('@')[0];
         const courseTitle = userMeta?.courseTitle || target?.title || 'Shaivika AI LMS Track';
 
-        await fetch(`${API_BASE_URL}/email/send`, {
+        if (API_CONFIGURED) void fetch(`${API_BASE_URL}/email/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
