@@ -11,7 +11,7 @@ if (typeof window !== 'undefined') {
     fetch('https://lms-platform-qhkw.onrender.com/health', { method: 'GET', keepalive: true }).catch(() => {});
   };
   if ('requestIdleCallback' in window) (window as any).requestIdleCallback(warm, { timeout: 4000 });
-  else window.setTimeout(warm, 2500);
+  else (window as Window).setTimeout(warm, 2500);
 }
 
 createRoot(document.getElementById('root')!).render(
