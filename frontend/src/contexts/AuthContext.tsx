@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { isFirebaseConfigured } from '@/lib/firebaseConfig';
-import { API_BASE_URL } from '@/config/api';
+import { API_BASE_URL, API_CONFIGURED } from '@/config/api';
 import { saveLocalAccount, type AuthUser } from '@/services/localAccount';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserProfile, UserRole } from '@/types/user';
@@ -375,7 +375,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
 
         const unsubFb = auth.onAuthStateChanged(firebaseAuth, async (fbUser) => {
-          if (!isMounted || !fbUser) return;
+          if (!isMounted) return;
+          if (!fbUser) {
+            // Clear stale Firebase-backed cached sessions so protected admin routes
+            // never appear authenticated when Firebase Auth has no active user.
+            try {
+              const cachedToken = localStorage.getItem('shaivika_auth_token') || '';
+              const isNonFirebaseSession =
+                cachedToken.startsWith('local_jwt_') || cachedToken.startsWith('java_jwt_');
+              if (!isNonFirebaseSession && localStorage.getItem('shaivika_user')) {
+                await clearAuthCaches();
+              }
+            } catch {}
+            return;
+          }
           let cachedGhUsername: string | undefined;
           try {
             cachedGhUsername = localStorage.getItem(`kaizenq_gh_username_${fbUser.uid}`) || undefined;
@@ -473,7 +486,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const cred = await auth.signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
         return await resolveFirebaseUser(cred.user);
       } catch (err: any) {
-        if (!cleanEmail.endsWith('@kaizenq.in') && !isAdminUserEmail(cleanEmail)) {
+        if (!API_CONFIGURED || (!cleanEmail.endsWith('@kaizenq.in') && !isAdminUserEmail(cleanEmail))) {
           throw err;
         }
       }

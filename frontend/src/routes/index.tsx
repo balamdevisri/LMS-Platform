@@ -243,7 +243,14 @@ const router = createBrowserRouter([
       { path: 'internships/new', element: <AdminInternshipStudio /> },
       { path: 'internships/edit/:id', element: <AdminInternshipStudio /> },
       { path: 'internship', element: <Navigate to="/admin/careers" replace /> },
-      { path: 'coupons', element: <AdminCoupons /> },
+      {
+        path: 'coupons',
+        element: (
+          <AdminRoute allowInstructor={false}>
+            <AdminCoupons />
+          </AdminRoute>
+        ),
+      },
       { path: 'transactions', element: <AdminTransactions /> },
       { path: 'assessments', element: <AdminAssessments /> },
       { path: 'tutor-usage', element: <AdminTutorUsage /> },

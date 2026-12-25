@@ -41,6 +41,8 @@ export const AdminCoupons: React.FC = () => {
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
   const [courses, setCourses] = useState<{ id: string; title: string }[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
 
@@ -92,15 +94,20 @@ export const AdminCoupons: React.FC = () => {
   const fetchCoupons = async () => {
     try {
       setLoading(true);
+      setPermissionError(null);
       const token = user ? await user.getIdToken().catch(() => undefined) : undefined;
       const res = await couponService.listCoupons({ includeArchived: false }, token);
       if (res.success) {
         setCoupons(res.data);
       } else {
-        toast.error(res.error || 'Failed to fetch coupons');
+        const msg = res.error || 'Failed to fetch coupons';
+        setPermissionError(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      toast.error(err.message || 'Error loading coupons');
+      const msg = err.message || 'Error loading coupons';
+      setPermissionError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -161,6 +168,7 @@ export const AdminCoupons: React.FC = () => {
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setEditingCoupon(null);
+    setFormError(null);
     setFormData({
       code: '',
       description: '',
@@ -179,9 +187,16 @@ export const AdminCoupons: React.FC = () => {
     setIsCreateModalOpen(true);
   };
 
+  const toDateTimeLocal = (value?: string | null) => {
+    if (!value) return '';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16);
+  };
+
   // Open Edit Modal
   const handleOpenEditModal = (coupon: CouponItem) => {
     setEditingCoupon(coupon);
+    setFormError(null);
     setFormData({
       code: coupon.code,
       description: coupon.description || '',
@@ -191,8 +206,8 @@ export const AdminCoupons: React.FC = () => {
       minPurchaseAmount: coupon.minPurchaseAmount ?? '',
       applicableCourses: coupon.applicableCourses || [],
       isAllCourses: !coupon.applicableCourses || coupon.applicableCourses.length === 0,
-      startDate: coupon.startDate ? new Date(coupon.startDate).toISOString().slice(0, 16) : '',
-      endDate: coupon.endDate ? new Date(coupon.endDate).toISOString().slice(0, 16) : '',
+      startDate: toDateTimeLocal(coupon.startDate),
+      endDate: toDateTimeLocal(coupon.endDate),
       totalUsageLimit: coupon.totalUsageLimit ?? '',
       perUserLimit: coupon.perUserLimit ?? '1',
       isActive: coupon.isActive,
@@ -203,32 +218,50 @@ export const AdminCoupons: React.FC = () => {
   // Save Coupon (Create or Update with Concurrency)
   const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.code.trim()) {
-      toast.error('Coupon code is required');
+    setFormError(null);
+    const trimmedCode = formData.code.trim().toUpperCase();
+    if (!trimmedCode) {
+      const msg = 'Coupon code is required';
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
-    if (!formData.discountValue || Number(formData.discountValue) <= 0) {
-      toast.error('Please specify a valid discount value greater than 0');
+    const discountNum = Number(formData.discountValue);
+    if (!Number.isFinite(discountNum) || discountNum <= 0) {
+      const msg = 'Please specify a valid discount value greater than 0';
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (formData.discountType === 'percentage' && discountNum > 100) {
+      const msg = 'Percentage discount cannot exceed 100%';
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
 
     setSavingCoupon(true);
 
     try {
-      const token = user ? await user.getIdToken().catch(() => undefined) : undefined;
+      const token = user ? await user.getIdToken(true).catch(() => undefined) : undefined;
+      const toIsoOrNull = (val: string) => {
+        if (!val) return null;
+        const d = new Date(val);
+        return Number.isNaN(d.getTime()) ? null : d.toISOString();
+      };
       const payload: CreateCouponPayload = {
-        code: formData.code.trim().toUpperCase(),
+        code: trimmedCode,
         description: formData.description.trim() || undefined,
         discountType: formData.discountType,
-        discountValue: Number(formData.discountValue),
+        discountValue: discountNum,
         maxDiscountAmount:
           formData.discountType === 'percentage' && formData.maxDiscountAmount !== ''
             ? Number(formData.maxDiscountAmount)
             : null,
         minPurchaseAmount: formData.minPurchaseAmount !== '' ? Number(formData.minPurchaseAmount) : null,
         applicableCourses: formData.isAllCourses ? null : formData.applicableCourses,
-        startDate: formData.startDate ? new Date(formData.startDate).toISOString() : null,
-        endDate: formData.endDate ? new Date(formData.endDate).toISOString() : null,
+        startDate: toIsoOrNull(formData.startDate),
+        endDate: toIsoOrNull(formData.endDate),
         totalUsageLimit: formData.totalUsageLimit !== '' ? Number(formData.totalUsageLimit) : null,
         perUserLimit: formData.perUserLimit !== '' ? Number(formData.perUserLimit) : null,
         isActive: formData.isActive,
@@ -248,25 +281,31 @@ export const AdminCoupons: React.FC = () => {
           return;
         }
         if (res.success) {
-          toast.success(`Coupon ${formData.code.toUpperCase()} updated successfully!`);
+          toast.success(`Coupon ${trimmedCode} updated successfully!`);
           setIsCreateModalOpen(false);
           await fetchCoupons();
         } else {
-          toast.error(res.error || res.message || 'Failed to update coupon');
+          const msg = res.error || res.message || 'Failed to update coupon';
+          setFormError(msg);
+          toast.error(msg);
         }
       } else {
         // Create new
         const res = await couponService.createCoupon(payload, token);
         if (res.success) {
-          toast.success(`Coupon ${formData.code.toUpperCase()} created successfully!`);
+          toast.success(`Coupon ${trimmedCode} created successfully!`);
           setIsCreateModalOpen(false);
           await fetchCoupons();
         } else {
-          toast.error(res.error || res.message || 'Failed to create coupon');
+          const msg = res.error || res.message || 'Failed to create coupon';
+          setFormError(msg);
+          toast.error(msg);
         }
       }
     } catch (err: any) {
-      toast.error(err.message || 'An error occurred while saving coupon');
+      const msg = err.message || 'An error occurred while saving coupon';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setSavingCoupon(false);
     }
@@ -379,6 +418,17 @@ export const AdminCoupons: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Error Alert Banner */}
+      {permissionError && (
+        <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/80 flex items-start gap-3 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+          <div className="space-y-1">
+            <p className="font-bold">Unable to load coupons</p>
+            <p className="text-[11px] leading-relaxed">{permissionError}</p>
+          </div>
+        </div>
+      )}
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -696,6 +746,13 @@ export const AdminCoupons: React.FC = () => {
 
             {/* Modal Body / Form */}
             <form onSubmit={handleSaveCoupon} className="p-6 space-y-4 overflow-y-auto">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-300">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+                  <span className="leading-relaxed">{formError}</span>
+                </div>
+              )}
+
               {/* Coupon Code & Description */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

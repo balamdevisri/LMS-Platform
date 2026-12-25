@@ -12,26 +12,114 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        request.auth.token.email == 'admin@gmail.com'
+        request.auth.token.get('admin', false) == true
+        || request.auth.token.get('role', '') == 'admin'
+        || (request.auth.token.get('email', '') is string
+          && request.auth.token.get('email', '').lower() == 'admin@gmail.com')
         || (exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
-          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin')
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('role', '') is string
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('role', '').lower() == 'admin')
       );
     }
 
     function isAdminOrInstructor() {
-      return isSignedIn()
+      return isAdmin() || (isSignedIn()
         && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
-        && (
-          get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin' ||
-          get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'instructor'
-        );
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('role', '') is string
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('role', '').lower() == 'instructor');
+    }
+
+    function isValidOptionalCouponNumber(data, field, minVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] >= minVal);
+    }
+
+    function isValidOptionalCouponBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isValidOptionalCouponDate(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || data[field] is timestamp
+        || (data[field] is string && data[field].size() <= 64);
+    }
+
+    function isValidCouponFields(data) {
+      let discountTypeOk = !('discount_type' in data) || (data.discount_type in ['percentage', 'fixed']);
+      let discountValOk = !('discount_value' in data)
+        || (data.discount_value is number
+          && data.discount_value > 0
+          && (data.get('discount_type', 'fixed') != 'percentage' || data.discount_value <= 100));
+      let codeOk = !('code' in data) || (data.code is string && data.code.size() >= 1 && data.code.size() <= 64);
+      let descOk = !('description' in data) || data.description == null || (data.description is string && data.description.size() <= 500);
+      let idOk = !('id' in data) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 128);
+      let createdByOk = !('created_by' in data) || data.created_by == null || (data.created_by is string && data.created_by.size() <= 128);
+      let coursesOk = !('applicable_courses' in data) || data.applicable_courses == null || (data.applicable_courses is list && data.applicable_courses.size() <= 200);
+      return codeOk
+        && descOk
+        && idOk
+        && createdByOk
+        && coursesOk
+        && discountTypeOk
+        && discountValOk
+        && isValidOptionalCouponNumber(data, 'max_discount_amount', 0)
+        && isValidOptionalCouponNumber(data, 'min_purchase_amount', 0)
+        && isValidOptionalCouponNumber(data, 'max_uses', 0)
+        && isValidOptionalCouponNumber(data, 'used_count', 0)
+        && isValidOptionalCouponNumber(data, 'per_user_limit', 0)
+        && isValidOptionalCouponNumber(data, 'version', 1)
+        && isValidOptionalCouponBool(data, 'is_active')
+        && isValidOptionalCouponBool(data, 'is_archived')
+        && isValidOptionalCouponBool(data, 'active')
+        && isValidOptionalCouponDate(data, 'start_date')
+        && isValidOptionalCouponDate(data, 'expires_at')
+        && isValidOptionalCouponDate(data, 'created_at')
+        && isValidOptionalCouponDate(data, 'updated_at');
+    }
+
+    function allowedCouponFields() {
+      return [
+        'id',
+        'code',
+        'description',
+        'discount_type',
+        'discount_value',
+        'max_discount_amount',
+        'min_purchase_amount',
+        'applicable_courses',
+        'max_uses',
+        'used_count',
+        'per_user_limit',
+        'is_active',
+        'is_archived',
+        'active',
+        'start_date',
+        'expires_at',
+        'version',
+        'created_at',
+        'updated_at',
+        'created_by'
+      ];
+    }
+
+    function isValidCouponCreate(data) {
+      return data.keys().hasOnly(allowedCouponFields())
+        && data.keys().hasAll(['code', 'discount_type', 'discount_value'])
+        && isValidCouponFields(data);
+    }
+
+    function isValidCouponUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedCouponFields())
+        && request.resource.data.keys().hasAll(['code', 'discount_type', 'discount_value'])
+        && (!('created_at' in resource.data) || request.resource.data.get('created_at', null) == resource.data.created_at)
+        && isValidCouponFields(request.resource.data);
     }
 
     // User & Academic Profiles (Resume & Portfolio Builder fields)
     match /profiles/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId)
-        && (!('role' in request.resource.data) || request.resource.data.role == 'student');
+      allow create: if isAdmin() || (isOwner(userId)
+        && (!('role' in request.resource.data) || request.resource.data.role == 'student'));
       allow update: if isAdmin() || (isOwner(userId)
         && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role));
       allow delete: if isAdmin();
@@ -134,7 +222,9 @@ service cloud.firestore {
     match /coupons/{couponId} {
       allow get: if isSignedIn();
       allow list: if isAdmin();
-      allow write: if isAdmin();
+      allow create: if isAdmin() && isValidCouponCreate(request.resource.data);
+      allow update: if isAdmin() && isValidCouponUpdate();
+      allow delete: if isAdmin();
     }
 
     // Audit fix (C3): payment records are written by the server only
