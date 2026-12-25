@@ -13,7 +13,13 @@ import type {
   StudentAnalysisDoc,
 } from '../types/aiLmsTypes';
 
-const API_BASE_URL = 'http://localhost:3000/api/ai-lms';
+import { AI_API_BASE_URL } from '@/config/api';
+
+// Never call localhost from production (mixed-content/console errors);
+// the deployed AI service is the prod base, localhost only in dev.
+const API_BASE_URL = import.meta.env.PROD
+  ? `${AI_API_BASE_URL}/api/ai-lms`
+  : 'http://localhost:3000/api/ai-lms';
 
 export class AiLmsService {
   /**

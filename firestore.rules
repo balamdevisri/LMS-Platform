@@ -135,7 +135,7 @@ service cloud.firestore {
 
     // Courses Catalog (public read for non-deleted courses, admin write)
     match /courses/{courseId} {
-      allow read: if resource.data.is_deleted != true || isAdmin();
+      allow read: if resource.data.get('is_deleted', false) != true || isAdmin();
       allow write: if isAdmin();
     }
 
@@ -231,9 +231,18 @@ service cloud.firestore {
     // (backend verify + Razorpay webhook), never by the browser.
     match /payments/{paymentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.user_id == request.auth.uid);
-      // Client may record its own payment claim (verification: client_unverified)
-      // until backend webhook exists; admin remains source of truth for refunds.
-      allow create: if isAdmin() || (isSignedIn() && request.resource.data.user_id == request.auth.uid);
+      // Client may record its own payment claim until a backend webhook
+      // exists, but only as client_unverified (never a verified server
+      // record); admin remains source of truth for refunds.
+      allow create: if isAdmin() || (isSignedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.get('verification', '') == 'client_unverified'
+        && request.resource.data.get('amount', -1) is number
+        && request.resource.data.get('amount', -1) >= 0
+        && request.resource.data.get('amount', -1) <= 100000
+        && request.resource.data.get('paymentId', '') is string
+        && request.resource.data.get('paymentId', '').size() >= 1
+        && request.resource.data.get('paymentId', '').size() <= 128);
       allow update, delete: if isAdmin();
     }
 

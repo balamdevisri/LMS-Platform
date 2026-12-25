@@ -161,7 +161,7 @@ function fallbackQuiz(title:string,content:string,type:'mcq'|'tf'|'fib'|'coding'
     const blanked=sent.replace(new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),'______');
     if(type==='fib')return{id:`fib_${i+1}`,type,difficulty:diff[i%3],question:blanked,answer:term,explanation:sent};
     const distract=uniq([...terms.filter(t=>t!==term),title,'None of these'],3);
-    const options=[...distract.slice(0,3),term].sort((a,b)=>(a.length+b.length)%3-1);
+    const options=uniq([...distract.slice(0,3),term,'None of these'],4).sort((a,b)=>(a.length+b.length)%3-1);
     return{id:`mcq_${i+1}`,type:'mcq' as const,difficulty:diff[i%3],question:`Which term completes this lesson statement? ${blanked}`,options,answer:term,explanation:sent};
   });
 }

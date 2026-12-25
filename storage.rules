@@ -16,6 +16,16 @@ service firebase.storage {
         && request.resource.contentType.matches('image/(png|jpeg|webp)');
     }
 
+    // Course catalog JSON synced from the admin panel; public read is the
+    // storefront fallback, writes are admin/instructor only.
+    match /courses-json/{fileName} {
+      allow read: if true;
+      allow write: if isAdminOrInstructor()
+        && request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('application/json.*');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

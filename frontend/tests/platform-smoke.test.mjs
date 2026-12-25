@@ -67,11 +67,18 @@ test('audit fixes: no localStorage certificate registry, admin-only money/creden
   assert.doesNotMatch(modalSrc, /certificates\/register/);
 
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  for (const coll of ['certificates', 'enrollments', 'payments']) {
+  for (const coll of ['certificates', 'enrollments']) {
     const block = rules.match(new RegExp(`match /${coll}/\\{[^}]+\\} \\{([\\s\\S]*?)\\n    \\}`));
     assert.ok(block, `${coll} rules block missing`);
     assert.match(block[1], /allow create: if isAdmin\(\);/, `${coll} create must be admin/server only`);
   }
+  // Payments: client may only create its own client_unverified claim
+  // (no server-verified record) until a backend webhook exists.
+  const payBlock = rules.match(/match \/payments\/\{[^}]+\} \{([\s\S]*?)\n    \}/);
+  assert.ok(payBlock, 'payments rules block missing');
+  assert.match(payBlock[1], /request\.resource\.data\.user_id == request\.auth\.uid/);
+  assert.match(payBlock[1], /get\('verification', ''\) == 'client_unverified'/);
+  assert.match(payBlock[1], /allow update, delete: if isAdmin\(\);/);
   assert.match(rules, /match \/coupons\/\{couponId\} \{[\s\S]*?allow list: if isAdmin\(\);/);
 });
 

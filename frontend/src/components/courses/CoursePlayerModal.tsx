@@ -311,24 +311,6 @@ const MOCK_RESOURCES_DATABASE: Record<string, LessonResource[]> = {
       badge: 'Required',
       uploadedAt: '2026-07-15T09:00:00Z',
     },
-    {
-      id: 'res_1.1.1_2',
-      name: 'UNIX vs Linux Architecture Slides.ppt',
-      url: '/assets/resources/unix_vs_linux_architecture.ppt',
-      type: 'ppt',
-      size: '5.2 MB',
-      badge: 'Reference',
-      uploadedAt: '2026-07-16T10:30:00Z',
-    },
-    {
-      id: 'res_1.1.1_3',
-      name: 'Richard Stallman GNU Manifesto.docx',
-      url: '/assets/resources/gnu_manifesto.docx',
-      type: 'docx',
-      size: '340 KB',
-      badge: 'Optional',
-      uploadedAt: '2026-07-14T08:15:00Z',
-    },
   ],
   '1.1.2': [
     {
@@ -359,15 +341,6 @@ const MOCK_RESOURCES_DATABASE: Record<string, LessonResource[]> = {
       badge: 'Project Files',
       uploadedAt: '2026-07-19T09:00:00Z',
     },
-    {
-      id: 'res_1.1.3_2',
-      name: 'Kernel Space System Call Code.c',
-      url: '/assets/resources/syscall_example.c',
-      type: 'code',
-      size: '15 KB',
-      badge: 'Starter Code',
-      uploadedAt: '2026-07-19T16:45:00Z',
-    },
   ],
   '1.2.1': [
     {
@@ -381,15 +354,6 @@ const MOCK_RESOURCES_DATABASE: Record<string, LessonResource[]> = {
     },
   ],
   '1.2.2': [
-    {
-      id: 'res_1.2.2_1',
-      name: 'Loadable Kernel Module Template.zip',
-      url: '/assets/resources/lkm_template.zip',
-      type: 'zip',
-      size: '4.1 MB',
-      badge: 'Starter Code',
-      uploadedAt: '2026-07-21T09:30:00Z',
-    },
     {
       id: 'res_1.2.2_2',
       name: 'Compiling Custom LKM Tutorial.pdf',

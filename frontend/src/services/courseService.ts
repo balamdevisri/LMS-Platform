@@ -1504,10 +1504,11 @@ class CourseService {
     // admin/server-only in firestore.rules, so this only updates an existing
     // enrollment doc (direct id first, then query by user_id).
     if (db && userId && userId !== 'default_student') {
+      const firestore = db;
       const chainKey = `${userId}_${courseId}`;
       const run = async () => {
         try {
-          const directRef = doc(db, 'enrollments', `${userId}_${courseId}`);
+          const directRef = doc(firestore, 'enrollments', `${userId}_${courseId}`);
           let targetRef: any = null;
           let remote: any = null;
           const direct = await getDoc(directRef);
@@ -1515,7 +1516,7 @@ class CourseService {
             targetRef = directRef;
             remote = direct.data();
           } else {
-            const snap = await getDocs(query(collection(db, 'enrollments'), where('user_id', '==', userId)));
+            const snap = await getDocs(query(collection(firestore, 'enrollments'), where('user_id', '==', userId)));
             const hit = snap.docs.find((d) => {
               const r = d.data() as any;
               return String(r.course_id) === String(courseId) || String(r.course_slug) === String(courseId);

@@ -187,7 +187,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
                   </td>
 
                   <td className="py-3.5 px-4 text-sm font-extrabold text-slate-900 dark:text-white">
-                    {course.price > 0 ? `₹${course.price.toLocaleString('en-IN')}` : 'Free'}
+                    {(course.price ?? 0) > 0 ? `₹${(course.price ?? 0).toLocaleString('en-IN')}` : 'Free'}
                   </td>
 
                   <td className="py-3.5 px-4">
@@ -260,7 +260,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {course.category || 'General'}{course.level ? ` · ${course.level}` : ''}
-                    {course.source === 'text' ? ' · .txt' : ''} · {course.price > 0 ? `₹${course.price.toLocaleString('en-IN')}` : 'Free'}
+                    {course.source === 'text' ? ' · .txt' : ''} · {(course.price ?? 0) > 0 ? `₹${(course.price ?? 0).toLocaleString('en-IN')}` : 'Free'}
                   </p>
                 </div>
 

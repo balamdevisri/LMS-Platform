@@ -599,10 +599,14 @@ class StudentService {
     portfolio?: string;
     phone?: string;
   }) {
-    // 1. Try Backend Express API endpoint (attempts both proxy /api and direct http://localhost:5000/api)
+    // 1. Try Backend Express API endpoint. Localhost only in local dev;
+    // calling it from production causes mixed-content console errors.
+    const isLocalDev =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     const backendUrls = [
-      'http://localhost:5000/api/auth/register-student',
-      `${API_BASE_URL}/auth/register-student`,
+      ...(isLocalDev ? ['http://localhost:5000/api/auth/register-student'] : []),
+      ...(API_BASE_URL ? [`${API_BASE_URL}/auth/register-student`] : []),
     ];
 
     for (const apiUrl of backendUrls) {
