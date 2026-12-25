@@ -365,6 +365,12 @@ export const CourseView: React.FC = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [location.pathname, isLearningMode]);
 
+  // Leaving learn mode (exit button or browser back) removes ?mode=learn;
+  // the player must actually close instead of staying mounted behind it.
+  useEffect(() => {
+    if (!isModeLearn) setIsLearningMode((prev) => (prev ? false : prev));
+  }, [isModeLearn]);
+
   useEffect(() => {
     const handleSync = () => {
       refreshCourses();

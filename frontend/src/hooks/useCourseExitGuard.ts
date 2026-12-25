@@ -12,6 +12,7 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
   const isExecutingRef = useRef(false);
   const allowNavigationRef = useRef(false);
   const dummyPushedRef = useRef(false);
+  const dummyConsumedRef = useRef(false);
 
   // Request exit with optional custom destination callback
   const requestExit = useCallback((customCallback?: () => void) => {
@@ -28,18 +29,30 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
   const confirmExit = useCallback(() => {
     if (isExecutingRef.current) return;
     isExecutingRef.current = true;
-    setIsProcessing(true);
+    // Exit is instant: never show a processing state or wait on a save.
+    // Progress is persisted continuously in the background already.
+    setIsProcessing(false);
     allowNavigationRef.current = true;
-
     setIsExitDialogOpen(false);
     const cb = pendingExitCallbackRef.current;
     pendingExitCallbackRef.current = null;
 
-    if (cb) {
-      cb();
-    } else {
-      onExit();
+    try {
+      if (cb) cb();
+      else onExit();
+    } catch {
+      try { onExit(); } catch { /* fallback below */ }
     }
+    // Hard fallback: if we are still in learn mode shortly after, the
+    // in-app navigation was intercepted somewhere — leave for real.
+    window.setTimeout(() => {
+      try {
+        if (new URLSearchParams(window.location.search).get('mode') === 'learn') {
+          const path = window.location.pathname.replace(/\/+$/, '');
+          window.location.assign(path || '/courses');
+        }
+      } catch { /* noop */ }
+    }, 800);
 
     // Reset lock after navigation dispatch
     setTimeout(() => {
@@ -52,10 +65,13 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
   // Cancel exit action
   const cancelExit = useCallback(() => {
     pendingExitCallbackRef.current = null;
+    isExecutingRef.current = false;
+    setIsProcessing(false);
     setIsExitDialogOpen(false);
-    // Back press consumed the dummy entry; restore it so the next
-    // back press is intercepted again.
-    if (enabled) {
+    // Only restore the dummy entry if a back press actually consumed it;
+    // pushing on every cancel stacked entries and trapped the back button.
+    if (enabled && dummyConsumedRef.current) {
+      dummyConsumedRef.current = false;
       window.history.pushState({ kq_learning_session_active: true }, '');
     }
   }, [enabled]);
@@ -94,6 +110,7 @@ export function useCourseExitGuard({ onExit, enabled = true }: UseCourseExitGuar
       // back on the real learning-page entry. Confirming exit calls
       // history.back() once more to reach the previous page. Re-pushing
       // trapped the user on the learning page (back appeared broken).
+      dummyConsumedRef.current = true;
       requestExit(() => {
         allowNavigationRef.current = true;
         window.history.back();
