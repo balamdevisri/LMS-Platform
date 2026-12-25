@@ -11,6 +11,7 @@ import type {
   VideoProvider,
 
 } from '../../../shared/types/course';
+import { ensureLessonQuizQuestions, extractConcepts, buildModuleAssessment } from './assessmentQuestions';
 
 /**
  * Utility to parse unformatted text/paragraphs into clean, point-wise string arrays.
@@ -483,6 +484,11 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
 
     const totalLessons = uniqueRawLessons.length;
 
+    // Concept pool across the module, used as quiz distractors so every
+    // lesson (including practice/quiz lessons) gets meaningful questions.
+    const moduleConceptPool = uniqueRawLessons.flatMap((l: any) =>
+      extractConcepts(l.readingContent || l.conceptTheory || l.content || l.notes || ''));
+
     const normalizedLessons: any[] = uniqueRawLessons.map((l: any, lIdx: number) => {
       const lessonId = String(l.id || l.lessonId || `unit_${moduleId}_${lIdx + 1}`);
       const lessonOrder = l.orderIndex !== undefined ? Number(l.orderIndex) : (l.order !== undefined ? Number(l.order) : lIdx + 1);
@@ -517,7 +523,18 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
         content: content,
         notes: l.notes || content,
         videoUrl: l.videoUrl || l.video?.videoUrl || '',
-        quizQuestions: normalizeQuizQuestions(l.quizQuestions || l.quiz?.questions),
+        // Every lesson gets >=5 assessment questions: usable authored ones
+        // are kept, generic/template ones dropped, the rest generated from
+        // the lesson's own concepts (see assessmentQuestions.ts).
+        quizQuestions: ensureLessonQuizQuestions({
+          existing: normalizeQuizQuestions(l.quizQuestions || l.quiz?.questions),
+          content,
+          moduleTitle,
+          lessonTitle: presentationTitle,
+          lessonId,
+          poolConcepts: moduleConceptPool,
+          min: 5,
+        }),
         quizDifficulty: l.quizDifficulty || l.quiz?.difficulty || 'Medium',
         quizPassingScore: typeof l.quizPassingScore === 'number' ? l.quizPassingScore : (typeof l.quiz?.passingScore === 'number' ? l.quiz.passingScore : 70),
         quizTimer: typeof l.quizTimer === 'number' ? l.quizTimer : (typeof l.quiz?.timeLimit === 'number' ? l.quiz.timeLimit : 10),
@@ -540,18 +557,13 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
       };
     });
 
-    // Assessment questions are stored on the module's first (notes) lesson,
-    // while the builder/student expect them on the Quiz lesson. Surface the
-    // module's questions on any quiz lesson that has none of its own.
-    const moduleQuiz = normalizedLessons.find((l: any) => l.quizQuestions?.length > 0)?.quizQuestions || [];
-    if (moduleQuiz.length > 0) {
-      normalizedLessons.forEach((l: any) => {
-        const isQuizLesson = l.type === 'Quiz' || /quiz/i.test(l.title || '');
-        if (isQuizLesson && (!l.quizQuestions || l.quizQuestions.length === 0)) {
-          l.quizQuestions = moduleQuiz;
-        }
-      });
-    }
+    // Module assessment: 10 unique questions drawn across the module's
+    // lessons, shown in the player's Course Assessment mode.
+    const moduleAssessmentQuestions = buildModuleAssessment(normalizedLessons, 10);
+    normalizedLessons.forEach((l: any) => {
+      l.moduleAssessmentQuestions = moduleAssessmentQuestions;
+      l.moduleTitle = moduleTitle;
+    });
 
     return {
       ...m,
@@ -564,6 +576,7 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
       order: moduleOrder,
       orderIndex: moduleOrder,
       revision: typeof m.revision === 'number' ? m.revision : 1,
+      assessmentQuestions: moduleAssessmentQuestions,
       lessons: normalizedLessons,
       topics: [
         {

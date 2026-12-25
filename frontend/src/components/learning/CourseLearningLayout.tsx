@@ -20,7 +20,8 @@ import { CertificateService } from '@/services/achievementService';
 import { CourseActionConfirmModal } from '../courses/CourseActionConfirmModal';
 import { ExitCourseConfirmationDialog } from './ExitCourseConfirmationDialog';
 import { useCourseExitGuard } from '@/hooks/useCourseExitGuard';
-import { QuizPlayer } from '../quiz/QuizPlayer';
+import { AssessmentQuiz } from './AssessmentQuiz';
+import { buildModuleAssessment } from '@/services/assessmentQuestions';
 
 const AITutorDrawer = lazy(() => import('./AITutorDrawer').then(m => ({ default: m.AITutorDrawer })));
 
@@ -959,30 +960,45 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   Course Assessment
                 </span>
-                {!(currentLessonData as any)?.type || (currentLessonData as any)?.type !== 'Quiz' ? (
-                  <button
-                    type="button"
-                    onClick={() => setActiveViewMode('content')}
-                    className="px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    ← Back to Reading
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setActiveViewMode('content')}
+                  className="px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  ← Back to Reading
+                </button>
               </div>
 
-              <QuizPlayer
-                lessonId={String(selectedLessonId)}
-                courseId={String(courseId)}
+              {/* Local assessment questions (generated from course content
+                  in courseNormalizer) — always available, no backend needed. */}
+              <AssessmentQuiz
+                key={`module-${String(selectedLessonId)}`}
+                questions={(currentLessonData as any)?.moduleAssessmentQuestions?.length
+                  ? (currentLessonData as any).moduleAssessmentQuestions
+                  : ((currentLessonData as any)?.quizQuestions || [])}
+                moduleTitle={(currentLessonData as any)?.moduleTitle || activeLessonFull.title}
+                courseSlug={String(courseId)}
                 courseTitle={courseTitle}
-                isNightMode={isNightMode}
-                onComplete={(attempt) => {
-                  if (attempt.passed) {
-                    handleMarkComplete();
-                  }
-                }}
+              />
+              <AssessmentQuiz
+                key={`final-${String(courseId)}`}
+                questions={buildModuleAssessment(allLessons as any[], 20)}
+                moduleTitle={`${courseTitle} — Final Course Assessment`}
+                courseSlug={String(courseId)}
+                courseTitle={courseTitle}
               />
             </div>
           ) : (
+            <>
+            <div className="px-6 sm:px-8 pt-5 max-w-4xl mx-auto flex justify-end">
+              <button
+                type="button"
+                onClick={() => setActiveViewMode('quiz')}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
+              >
+                📝 Module &amp; Course Assessment
+              </button>
+            </div>
             <StudentLessonRenderer
               key={String(selectedLessonId)}
               lesson={{
@@ -990,6 +1006,9 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 lessonId: String(selectedLessonId),
                 title: activeLessonFull.title,
                 moduleTitle: currentLessonData?.moduleTitle,
+                quizQuestions: (currentLessonData as any)?.quizQuestions || [],
+                courseSlug: String(courseId),
+                courseTitle,
                 content: activeLessonFull.content,
                 readingContent: activeLessonFull.content,
                 conceptTheory: activeLessonFull.content,
@@ -1014,6 +1033,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
               isNightMode={isNightMode}
               mode="student"
             />
+            </>
           )}
 
           {/* Course completion card */}
