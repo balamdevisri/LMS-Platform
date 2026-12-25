@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Advanced Product Strategy">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="984" cy="509" r="18" fill="#f472b6" opacity="0.10"/><circle cx="576" cy="456" r="31" fill="#f472b6" opacity="0.10"/><circle cx="93" cy="442" r="44" fill="#f472b6" opacity="0.10"/><circle cx="608" cy="439" r="57" fill="#f472b6" opacity="0.10"/><circle cx="672" cy="128" r="70" fill="#f472b6" opacity="0.10"/><circle cx="1112" cy="360" r="83" fill="#f472b6" opacity="0.10"/><circle cx="592" cy="573" r="96" fill="#f472b6" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M350 500 V300 M500 500 V220 M650 500 V360 M800 500 V180" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M320 260 L500 170 L640 300 L820 140" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#f472b6">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Advanced Product Strategy</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Advanced Product Management Masterclass</text>
+</svg>

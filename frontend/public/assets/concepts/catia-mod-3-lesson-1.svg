@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Part Design: Pads, Pockets and Fillets">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052e16"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="171" cy="158" r="18" fill="#a3e635" opacity="0.10"/><circle cx="43" cy="523" r="31" fill="#a3e635" opacity="0.10"/><circle cx="602" cy="459" r="44" fill="#a3e635" opacity="0.10"/><circle cx="959" cy="443" r="57" fill="#a3e635" opacity="0.10"/><circle cx="860" cy="129" r="70" fill="#a3e635" opacity="0.10"/><circle cx="848" cy="516" r="83" fill="#a3e635" opacity="0.10"/><circle cx="415" cy="457" r="96" fill="#a3e635" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="470" cy="300" r="120" stroke="#a3e635" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="520" y="270" width="220" height="220" rx="24" stroke="#a3e635" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 500 L680 220" stroke="#a3e635" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#a3e635">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Part Design: Pads, Pockets</tspan><tspan x="80" dy="58">and Fillets</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">CATIA</text>
+</svg>

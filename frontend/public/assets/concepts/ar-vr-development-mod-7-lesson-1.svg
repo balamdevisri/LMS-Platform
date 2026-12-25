@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Multiplayer and Cloud XR">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1207"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="30" cy="62" r="18" fill="#facc15" opacity="0.10"/><circle cx="744" cy="34" r="31" fill="#facc15" opacity="0.10"/><circle cx="546" cy="27" r="44" fill="#facc15" opacity="0.10"/><circle cx="90" cy="25" r="57" fill="#facc15" opacity="0.10"/><circle cx="33" cy="490" r="70" fill="#facc15" opacity="0.10"/><circle cx="313" cy="141" r="83" fill="#facc15" opacity="0.10"/><circle cx="923" cy="519" r="96" fill="#facc15" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M390 450 h300 a95 95 0 0 0 10-190 a140 140 0 0 0-265-35 A105 105 0 0 0 390 450z" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M540 520 v-120 M485 455 l55-55 55 55" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#facc15">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Multiplayer and Cloud XR</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">AR/VR Development</text>
+</svg>

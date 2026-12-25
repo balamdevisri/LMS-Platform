@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Dynamic Routing with OSPF">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1207"/><stop offset="1" stop-color="#ea580c"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="774" cy="234" r="18" fill="#facc15" opacity="0.10"/><circle cx="837" cy="387" r="31" fill="#facc15" opacity="0.10"/><circle cx="1132" cy="580" r="44" fill="#facc15" opacity="0.10"/><circle cx="450" cy="628" r="57" fill="#facc15" opacity="0.10"/><circle cx="1084" cy="640" r="70" fill="#facc15" opacity="0.10"/><circle cx="444" cy="643" r="83" fill="#facc15" opacity="0.10"/><circle cx="652" cy="644" r="96" fill="#facc15" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M540 170 l170 60 v130 c0 110-75 180-170 220 C445 540 370 470 370 360 V230z" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M465 345 l55 55 105-115" stroke="#facc15" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#facc15">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Dynamic Routing with OSPF</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">CCNA 200-301 Networking</text>
+</svg>

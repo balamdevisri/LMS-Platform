@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Calculus for Learning">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="354" cy="209" r="18" fill="#f472b6" opacity="0.10"/><circle cx="641" cy="71" r="31" fill="#f472b6" opacity="0.10"/><circle cx="533" cy="501" r="44" fill="#f472b6" opacity="0.10"/><circle cx="232" cy="454" r="57" fill="#f472b6" opacity="0.10"/><circle cx="1057" cy="442" r="70" fill="#f472b6" opacity="0.10"/><circle cx="441" cy="129" r="83" fill="#f472b6" opacity="0.10"/><circle cx="77" cy="51" r="96" fill="#f472b6" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="80" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="18" fill="#f472b6"/><path d="M540 180 v80 M540 420 v80 M380 340 h80 M620 340 h80 M425 225 l55 55 M600 400 l55 55 M655 225 l-55 55 M480 400 l-55 55" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#f472b6">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Calculus for Learning</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">AI Domain Fundamentals</text>
+</svg>

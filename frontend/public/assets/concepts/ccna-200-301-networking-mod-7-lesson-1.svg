@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Network Security Basics">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e1065"/><stop offset="1" stop-color="#9333ea"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="556" cy="155" r="18" fill="#c084fc" opacity="0.10"/><circle cx="522" cy="212" r="31" fill="#c084fc" opacity="0.10"/><circle cx="805" cy="226" r="44" fill="#c084fc" opacity="0.10"/><circle cx="553" cy="540" r="57" fill="#c084fc" opacity="0.10"/><circle cx="234" cy="463" r="70" fill="#c084fc" opacity="0.10"/><circle cx="482" cy="444" r="83" fill="#c084fc" opacity="0.10"/><circle cx="225" cy="594" r="96" fill="#c084fc" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M540 170 l170 60 v130 c0 110-75 180-170 220 C445 540 370 470 370 360 V230z" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M465 345 l55 55 105-115" stroke="#c084fc" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#c084fc">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Network Security Basics</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">CCNA 200-301 Networking</text>
+</svg>

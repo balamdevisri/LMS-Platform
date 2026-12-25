@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Data Storage on Device">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#450a0a"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="519" cy="472" r="18" fill="#fb923c" opacity="0.10"/><circle cx="661" cy="291" r="31" fill="#fb923c" opacity="0.10"/><circle cx="248" cy="91" r="44" fill="#fb923c" opacity="0.10"/><circle cx="1059" cy="41" r="57" fill="#fb923c" opacity="0.10"/><circle cx="873" cy="29" r="70" fill="#fb923c" opacity="0.10"/><circle cx="706" cy="181" r="83" fill="#fb923c" opacity="0.10"/><circle cx="110" cy="529" r="96" fill="#fb923c" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><ellipse cx="540" cy="240" rx="170" ry="55" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M370 240 v200 c0 30 76 55 170 55 s170-25 170-55 V240" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M370 340 c0 30 76 55 170 55 s170-25 170-55" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#fb923c">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Data Storage on Device</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Android App Development</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Permissions, Media and Maps">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="380" cy="377" r="18" fill="#f472b6" opacity="0.10"/><circle cx="788" cy="268" r="31" fill="#f472b6" opacity="0.10"/><circle cx="407" cy="550" r="44" fill="#f472b6" opacity="0.10"/><circle cx="360" cy="466" r="57" fill="#f472b6" opacity="0.10"/><circle cx="929" cy="600" r="70" fill="#f472b6" opacity="0.10"/><circle cx="425" cy="633" r="83" fill="#f472b6" opacity="0.10"/><circle cx="506" cy="487" r="96" fill="#f472b6" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><rect x="440" y="150" width="200" height="390" rx="36" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M510 480 h60" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="320" r="55" stroke="#f472b6" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#f472b6">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Permissions, Media and</tspan><tspan x="80" dy="58">Maps</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Android App Development</text>
+</svg>
