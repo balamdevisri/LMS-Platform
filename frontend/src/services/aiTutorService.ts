@@ -103,7 +103,22 @@ export function warmUpAiTutor(): void {
   });
 }
 
+const _inflight = new Map<string, Promise<any>>();
+
 export async function askAiTutor(
+  payload: TutorPayload,
+  onSlow?: () => void
+): Promise<{ answer: string; provider: string; sources: TutorSource[]; followups: string[]; cached: boolean; quotaRemaining?: number }> {
+  // Dedupe identical in-flight questions (double taps / re-renders).
+  const dedupeKey = JSON.stringify([payload.question, payload.course_slug, payload.lesson_title, payload.mode, payload.language_style]);
+  const existing = _inflight.get(dedupeKey);
+  if (existing) return existing;
+  const promise = _askAiTutorOnce(payload, onSlow).finally(() => _inflight.delete(dedupeKey));
+  _inflight.set(dedupeKey, promise);
+  return promise;
+}
+
+async function _askAiTutorOnce(
   payload: TutorPayload,
   onSlow?: () => void
 ): Promise<{ answer: string; provider: string; sources: TutorSource[]; followups: string[]; cached: boolean; quotaRemaining?: number }> {

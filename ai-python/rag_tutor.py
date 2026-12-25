@@ -19,13 +19,59 @@ Env:
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import os
 import re
+import threading
+import time
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 _db = None
 _db_tried = False
+_log = logging.getLogger("kaizenq.rag")
+_client = None
+_client_lock = threading.Lock()
+_embed_cache: "OrderedDict[str, list[float]]" = OrderedDict()
+_retrieval_cache: "OrderedDict[str, tuple[float, list[dict[str, Any]]]]" = OrderedDict()
+_cache_lock = threading.Lock()
+_EMBED_CACHE_MAX = 512
+_RETRIEVAL_CACHE_MAX = 256
+_RETRIEVAL_TTL = float(os.getenv("RAG_RETRIEVAL_CACHE_TTL_SEC", "600"))
+
+
+def gemini_client():
+    """One shared Gemini client (connection reuse) with a hard timeout so a
+    slow provider can never hang a request for minutes."""
+    global _client
+    if _client is not None:
+        return _client
+    with _client_lock:
+        if _client is None:
+            from google import genai
+            from google.genai import types
+
+            timeout_ms = int(os.getenv("GEMINI_TIMEOUT_MS", "45000"))
+            _client = genai.Client(
+                api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+                http_options=types.HttpOptions(timeout=timeout_ms),
+            )
+    return _client
+
+
+def prewarm() -> None:
+    """Warm Firestore + Gemini client in background at startup."""
+    def _run():
+        try:
+            _firestore()
+            if os.getenv("GEMINI_API_KEY", "").strip():
+                gemini_client()
+        except Exception:
+            pass
+    threading.Thread(target=_run, daemon=True, name="rag-prewarm").start()
 
 
 def _firestore():
@@ -63,6 +109,12 @@ def rag_configured() -> bool:
 
 
 def _embed_query(client: Any, question: str) -> list[float]:
+    key = hashlib.sha256(question.strip().lower().encode()).hexdigest()
+    with _cache_lock:
+        hit = _embed_cache.get(key)
+        if hit is not None:
+            _embed_cache.move_to_end(key)
+            return hit
     from google.genai import types
 
     resp = client.models.embed_content(
@@ -73,7 +125,12 @@ def _embed_query(client: Any, question: str) -> list[float]:
             output_dimensionality=int(os.getenv("EMBEDDING_DIM", "768")),
         ),
     )
-    return list(resp.embeddings[0].values)
+    vector = list(resp.embeddings[0].values)
+    with _cache_lock:
+        _embed_cache[key] = vector
+        while len(_embed_cache) > _EMBED_CACHE_MAX:
+            _embed_cache.popitem(last=False)
+    return vector
 
 
 
@@ -99,33 +156,57 @@ def retrieve(question: str, course_slug: str | None = None) -> list[dict[str, An
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if db is None or not api_key:
         return []
+    cache_key = hashlib.sha256(
+        f"{question.strip().lower()}|{course_slug or ''}".encode()).hexdigest()
+    with _cache_lock:
+        cached = _retrieval_cache.get(cache_key)
+        if cached and time.time() - cached[0] < _RETRIEVAL_TTL:
+            _retrieval_cache.move_to_end(cache_key)
+            return cached[1]
     try:
-        from google import genai
         from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
         from google.cloud.firestore_v1.vector import Vector
 
-        vector = _embed_query(genai.Client(api_key=api_key), question)
+        t0 = time.monotonic()
+        vector = _embed_query(gemini_client(), question)
         query = db.collection("ragChunks")
-        # Prefer same-course chunks when we know the course; fall back to all.
-        for scoped in ([course_slug] if course_slug else []) + [None]:
+        max_dist = float(os.getenv("RAG_MAX_DISTANCE", "0.45"))
+        top_k = int(os.getenv("RAG_TOP_K", "5"))
+
+        def _search(scoped):
             q = query.where("courseSlug", "==", scoped) if scoped else query
             docs = q.find_nearest(
                 vector_field="embedding",
                 query_vector=Vector(vector),
                 distance_measure=DistanceMeasure.COSINE,
-                limit=int(os.getenv("RAG_TOP_K", "5")),
+                limit=top_k,
                 distance_result_field="distance",
             ).get()
             hits = []
-            max_dist = float(os.getenv("RAG_MAX_DISTANCE", "0.45"))
             for d in docs:
                 data = d.to_dict() or {}
                 if float(data.get("distance", 1.0)) <= max_dist and _relevant(question, data):
+                    data.pop("embedding", None)  # never ship vectors around
                     hits.append(data)
-            if hits:
-                best=min(float(h.get("distance",1.0)) for h in hits)
-                return [h for h in hits if float(h.get("distance",1.0)) <= best+0.15]
-        return []
+            if not hits:
+                return []
+            best = min(float(h.get("distance", 1.0)) for h in hits)
+            return [h for h in hits if float(h.get("distance", 1.0)) <= best + 0.15]
+
+        # Scoped + global in parallel: no second round-trip when scoped misses.
+        scopes = ([course_slug] if course_slug else []) + [None]
+        if len(scopes) == 2:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                scoped_hits, global_hits = list(pool.map(_search, scopes))
+            hits = scoped_hits or global_hits
+        else:
+            hits = _search(None)
+        _log.info("rag retrieve %.0fms hits=%d", (time.monotonic() - t0) * 1000, len(hits))
+        with _cache_lock:
+            _retrieval_cache[cache_key] = (time.time(), hits)
+            while len(_retrieval_cache) > _RETRIEVAL_CACHE_MAX:
+                _retrieval_cache.popitem(last=False)
+        return hits
     except Exception:
         return []  # index not ready / quota / etc. -> caller falls back
 
@@ -177,8 +258,6 @@ def rag_answer(req: Any, mode_instruction: str, lang_instruction: str) -> dict[s
     if not chunks:
         return None
     try:
-        from google import genai
-
         sources = []
         context_parts = []
         for i, c in enumerate(chunks, 1):
@@ -191,7 +270,7 @@ def rag_answer(req: Any, mode_instruction: str, lang_instruction: str) -> dict[s
                 "lessonId": c.get("lessonId", ""),
             })
             context_parts.append(
-                f"[{i}] {c.get('courseTitle','')} > {c.get('moduleTitle','')} > {c.get('lessonTitle','')}\n{c.get('text','')}"
+                f"[{i}] {c.get('courseTitle','')} > {c.get('moduleTitle','')} > {c.get('lessonTitle','')}\n{str(c.get('text',''))[:1400]}"
             )
         trainer = trainer_system_prompt(req)
         history = "\n".join(
@@ -210,10 +289,17 @@ def rag_answer(req: Any, mode_instruction: str, lang_instruction: str) -> dict[s
             f"Recent conversation:\n{history}" if history else "",
             f"Student question: {req.question.strip()}",
         ]))
-        client = genai.Client(api_key=api_key)
-        response = client.models.generate_content(
-            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), contents=prompt
+        from google.genai import types
+
+        t0 = time.monotonic()
+        response = gemini_client().models.generate_content(
+            model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.4,
+                max_output_tokens=int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "1200")),
+            ),
         )
+        _log.info("rag generate %.0fms", (time.monotonic() - t0) * 1000)
         answer = (response.text or "").strip()
         if not answer:
             return None

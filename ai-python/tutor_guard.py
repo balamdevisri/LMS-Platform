@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import re
 import time
 from collections import OrderedDict
@@ -26,7 +27,19 @@ from rag_tutor import firestore_db
 
 _mem_quota: dict[str, int] = {}
 _mem_cache: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
-_MEM_CACHE_MAX = 200
+_MEM_CACHE_MAX = 500
+
+
+def _bg(fn) -> None:
+    """Fire-and-forget Firestore write: never block the student's answer."""
+    threading.Thread(target=lambda: _safe(fn), daemon=True).start()
+
+
+def _safe(fn) -> None:
+    try:
+        fn()
+    except Exception:
+        pass
 CACHE_VERSION = "v2"  # bump to invalidate wrong/partial-index cached answers
 
 
@@ -71,42 +84,39 @@ def _usage_id(identity: str) -> str:
 
 
 def check_and_count_quota(identity: str, signed_in: bool) -> tuple[bool, int]:
-    """Increment today's counter; return (allowed, remaining_after)."""
+    """Memory-first quota (instant); Firestore persist in background.
+    Single-instance Render: memory is authoritative while process lives."""
     limit = int(os.getenv(
         "TUTOR_DAILY_LIMIT_USER" if signed_in else "TUTOR_DAILY_LIMIT_ANON",
         "100" if signed_in else "20",
     ))
     key = _usage_id(identity)
-    count = None
-    db = firestore_db()
-    if db is not None:
-        try:
-            from google.cloud.firestore_v1 import Increment
+    _mem_quota[key] = _mem_quota.get(key, 0) + 1
+    count = _mem_quota[key]
+    for k in [k for k in _mem_quota if not k.startswith(_today())]:
+        _mem_quota.pop(k, None)
 
-            ref = db.collection("tutorUsage").document(key)
-            ref.set({
-                "date": _today(), "identityHash": key.split("_", 1)[1],
-                "signedIn": signed_in, "count": Increment(1),
-                "updatedAt": datetime.now(timezone.utc),
-            }, merge=True)
-            snap = ref.get()
-            count = int((snap.to_dict() or {}).get("count", 1))
-        except Exception:
-            count = None
-    if count is None:  # in-memory fallback (single instance / no Firestore)
-        _mem_quota[key] = _mem_quota.get(key, 0) + 1
-        count = _mem_quota[key]
-        # prune old days opportunistically
-        for k in [k for k in _mem_quota if not k.startswith(_today())]:
-            _mem_quota.pop(k, None)
+    def _persist():
+        db = firestore_db()
+        if db is None:
+            return
+        from google.cloud.firestore_v1 import Increment
+
+        db.collection("tutorUsage").document(key).set({
+            "date": _today(), "identityHash": key.split("_", 1)[1],
+            "signedIn": signed_in, "count": Increment(1),
+            "updatedAt": datetime.now(timezone.utc),
+        }, merge=True)
+
+    _bg(_persist)
     return count <= limit, max(0, limit - count)
 
 
 def record_usage(identity: str, *, cached: bool, provider: str) -> None:
-    db = firestore_db()
-    if db is None:
-        return
-    try:
+    def _write():
+        db = firestore_db()
+        if db is None:
+            return
         from google.cloud.firestore_v1 import Increment
 
         db.collection("tutorUsage").document(_usage_id(identity)).set({
@@ -114,8 +124,8 @@ def record_usage(identity: str, *, cached: bool, provider: str) -> None:
             "ragAnswers": Increment(1 if provider == "gemini-rag" else 0),
             "lastProvider": provider,
         }, merge=True)
-    except Exception:
-        pass
+
+    _bg(_write)
 
 
 def cache_key(req: Any) -> str | None:
@@ -148,9 +158,12 @@ def cache_get(key: str) -> dict[str, Any] | None:
         ts = created.timestamp() if hasattr(created, "timestamp") else float(created or 0)
         if ts and time.time() - ts > ttl:
             return None
-        from google.cloud.firestore_v1 import Increment
+        def _hit():
+            from google.cloud.firestore_v1 import Increment
 
-        snap.reference.set({"hits": Increment(1)}, merge=True)
+            snap.reference.set({"hits": Increment(1)}, merge=True)
+
+        _bg(_hit)
         result = {"answer": data.get("answer", ""), "provider": data.get("provider", "gemini-rag"),
                   "sources": data.get("sources", []), "followups": data.get("followups", [])}
         if result["answer"]:
@@ -174,15 +187,16 @@ def cache_put(key: str, result: dict[str, Any]) -> None:
     value = {"answer": result["answer"], "provider": result.get("provider", ""),
              "sources": result.get("sources", []), "followups": result.get("followups", [])}
     _mem_put(key, value)
-    db = firestore_db()
-    if db is None:
-        return
-    try:
-        db.collection("tutorCache").document(key).set({
-            **value, "cacheVersion": CACHE_VERSION, "hits": 0, "createdAt": datetime.now(timezone.utc),
-        }, merge=True)
-    except Exception:
-        pass
+
+    def _write():
+        db = firestore_db()
+        if db is not None:
+            db.collection("tutorCache").document(key).set({
+                **value, "cacheVersion": CACHE_VERSION, "hits": 0,
+                "createdAt": datetime.now(timezone.utc),
+            }, merge=True)
+
+    _bg(_write)
 
 
 def followups_for(req: Any, sources: list[dict[str, Any]] | None = None) -> list[str]:

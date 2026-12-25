@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import json
 import os
 import time
@@ -18,9 +19,10 @@ from typing import Any, Deque, Dict, Literal
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
-from rag_tutor import rag_answer, rag_configured, student_context_text, trainer_system_prompt
+from rag_tutor import gemini_client, prewarm, rag_answer, rag_configured, student_context_text, trainer_system_prompt
 from tutor_guard import (cache_get, cache_key, cache_put, check_and_count_quota,
                          client_ip, followups_for, record_usage, require_auth, verify_token)
 from course_generator import (
@@ -47,7 +49,27 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+_log = logging.getLogger("kaizenq.api")
+
 app = FastAPI(title="KaizenQ AI/ML Service", version="1.0.0")
+app.add_middleware(GZipMiddleware, minimum_size=512)
+
+
+@app.middleware("http")
+async def timing_middleware(request: Request, call_next):
+    start = time.monotonic()
+    response = await call_next(request)
+    elapsed_ms = (time.monotonic() - start) * 1000
+    response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.0f}"
+    if request.url.path != "/health":
+        _log.info("%s %s %.0fms", request.method, request.url.path, elapsed_ms)
+    return response
+
+
+@app.on_event("startup")
+def _startup_prewarm() -> None:
+    prewarm()  # Firestore + Gemini client ready before first student
 
 app.add_middleware(
     CORSMiddleware,
@@ -93,11 +115,21 @@ class RecommendRequest(BaseModel):
     limit: int = 4
 
 
+_course_index_cache: tuple[float, list[dict[str, Any]]] = (0.0, [])
+
+
 def load_course_index() -> list[dict[str, Any]]:
+    global _course_index_cache
     index_path = COURSES_DIR / "index.json"
-    if not index_path.exists():
+    try:
+        mtime = index_path.stat().st_mtime
+    except OSError:
         return []
-    return json.loads(index_path.read_text(encoding="utf-8"))
+    if _course_index_cache[0] == mtime:
+        return _course_index_cache[1]
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    _course_index_cache = (mtime, data)
+    return data
 
 
 @app.get("/health")
@@ -218,9 +250,7 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
 
     if GEMINI_API_KEY:
         try:
-            from google import genai
-
-            client = genai.Client(api_key=GEMINI_API_KEY)
+            client = gemini_client()
             prompt_parts = [
                 trainer_system_prompt(req),
                 student_context_text(req),
@@ -238,9 +268,15 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
                 prompt_parts.append(f"Recent Conversation:\n{history_lines}")
             prompt_parts.append(f"Current Student Question: {req.question.strip()}")
 
+            from google.genai import types
+
             response = client.models.generate_content(
                 model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
                 contents="\n\n".join(prompt_parts),
+                config=types.GenerateContentConfig(
+                    temperature=0.4,
+                    max_output_tokens=int(os.getenv("GEMINI_MAX_OUTPUT_TOKENS", "1200")),
+                ),
             )
             return {
                 "success": True,
