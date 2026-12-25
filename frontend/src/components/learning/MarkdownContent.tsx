@@ -658,8 +658,13 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, isNig
               <img
                 src={src}
                 alt={alt || ''}
-                className="rounded-2xl max-w-full h-auto shadow-md border border-slate-800"
+                className="rounded-2xl w-full max-w-full h-auto aspect-[16/9] object-cover shadow-md border border-slate-800"
                 loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  const fig = (e.target as HTMLElement).closest('figure');
+                  if (fig) (fig as HTMLElement).style.display = 'none';
+                }}
               />
               {alt && (
                 <figcaption className={`mt-2.5 text-center text-xs sm:text-sm italic
