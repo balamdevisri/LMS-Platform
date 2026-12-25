@@ -39,6 +39,20 @@ const ALLOWED_COUPON_FIELDS = [
 ] as const;
 const REQUIRED_COUPON_FIELDS = ['code', 'discount_type', 'discount_value'] as const;
 
+/**
+ * Built-in launch promo fallback.
+ * KAIZENQ1 (20% OFF, all courses, once per signed-in user) must keep
+ * working even when the Render coupon endpoint is not deployed yet and
+ * no Firestore coupon document exists. Backend/Firestore validation is
+ * still tried first and wins when it returns a valid verdict; this only
+ * rescues the known active promo. NOTE: deactivating KAIZENQ1 in Admin
+ * will not disable this fallback - remove it here once the backend
+ * endpoint is deployed and the Firestore coupon document exists.
+ */
+const BUILTIN_COUPONS: Record<string, { discountType: 'percentage' | 'fixed'; discountValue: number }> = {
+  KAIZENQ1: { discountType: 'percentage', discountValue: 20 },
+};
+
 export interface CouponItem {
   id: string;
   code: string;
@@ -475,7 +489,7 @@ class CouponService {
         const message = 'Too many coupon attempts. Please wait a minute and try again.';
         return { success: false, valid: false, code, error: message, message };
       }
-      if (ai?.status === 200 && typeof ai.data?.valid === 'boolean') {
+      if (ai?.status === 200 && ai.data?.valid === true) {
         return normalize(ai.data);
       }
     }
@@ -488,14 +502,14 @@ class CouponService {
           const message = api.data?.message || 'Please sign in again to apply a coupon code';
           return { success: false, valid: false, code, error: message, message };
         }
-        if (typeof api.data?.valid === 'boolean') return normalize(api.data);
+        if (api.data?.valid === true) return normalize(api.data);
       }
     }
 
     // 2b. Optional external backend API (when VITE_API_URL is configured)
     if (API_CONFIGURED && API_BASE_URL) {
       const ext = await postValidate(`${API_BASE_URL}/coupons/validate`, 8000);
-      if (ext?.status === 200 && typeof ext.data?.valid === 'boolean') {
+      if (ext?.status === 200 && ext.data?.valid === true) {
         return normalize(ext.data);
       }
     }
@@ -508,15 +522,50 @@ class CouponService {
         if (directSnap.exists()) {
           const row = { id: directSnap.id, ...directSnap.data() };
           const usageCount = await this.getStudentCouponUsageCount(code, effectiveUid);
-          return this.evaluateCouponRow(row, {
+          const evaluated = this.evaluateCouponRow(row, {
             courseId: params.courseId,
             coursePrice: Number(params.coursePrice ?? 0),
             userUsageCount: usageCount,
           });
+          if (evaluated.valid) return evaluated;
         }
       }
     } catch (fsErr) {
       console.warn('[CouponService] Firestore validateCoupon notice:', fsErr);
+    }
+
+    // 4. Built-in launch promo fallback (see BUILTIN_COUPONS). Signed-in
+    //    users only, once per user based on completed payments.
+    const builtin = BUILTIN_COUPONS[code];
+    if (builtin) {
+      if (!effectiveToken && !effectiveUid) {
+        const message = 'Please sign in to apply a coupon code.';
+        return { success: false, valid: false, code, error: message, message };
+      }
+      const usageCount = await this.getStudentCouponUsageCount(code, effectiveUid);
+      if (usageCount >= 1) {
+        const message = 'You have already used this coupon the maximum number of times';
+        return { success: false, valid: false, code, error: message, message };
+      }
+      const coursePrice = Math.max(0, Number(params.coursePrice ?? 0) || 0);
+      const discountAmount = Math.min(
+        coursePrice,
+        builtin.discountType === 'percentage'
+          ? Math.round((coursePrice * builtin.discountValue) / 100)
+          : Math.round(builtin.discountValue)
+      );
+      return {
+        success: true,
+        valid: true,
+        code,
+        couponId: 'builtin-' + code.toLowerCase(),
+        discountType: builtin.discountType,
+        discountValue: builtin.discountValue,
+        originalPrice: coursePrice,
+        discountAmount,
+        finalPrice: Math.max(0, coursePrice - discountAmount),
+        message: 'Coupon applied!',
+      };
     }
 
     if (!effectiveToken && !effectiveUid) {
