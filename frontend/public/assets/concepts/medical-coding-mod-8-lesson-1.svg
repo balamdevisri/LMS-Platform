@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Project and Career Path">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#052e16"/><stop offset="1" stop-color="#16a34a"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="439" cy="222" r="18" fill="#a3e635" opacity="0.10"/><circle cx="939" cy="539" r="31" fill="#a3e635" opacity="0.10"/><circle cx="139" cy="153" r="44" fill="#a3e635" opacity="0.10"/><circle cx="470" cy="367" r="57" fill="#a3e635" opacity="0.10"/><circle cx="224" cy="420" r="70" fill="#a3e635" opacity="0.10"/><circle cx="193" cy="123" r="83" fill="#a3e635" opacity="0.10"/><circle cx="764" cy="359" r="96" fill="#a3e635" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><path d="M540 520 C380 400 350 300 420 235 c55-50 120-20 120 35 0-55 65-85 120-35 70 65 40 165-120 285z" stroke="#a3e635" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 350 h90 l35-70 55 130 35-60 h80" stroke="#a3e635" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#a3e635">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Project and Career Path</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Medical Coding</text>
+</svg>

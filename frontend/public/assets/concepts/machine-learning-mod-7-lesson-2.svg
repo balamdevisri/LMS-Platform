@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Neural Networks Introduction">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="291" cy="253" r="18" fill="#38bdf8" opacity="0.10"/><circle cx="202" cy="392" r="31" fill="#38bdf8" opacity="0.10"/><circle cx="765" cy="426" r="44" fill="#38bdf8" opacity="0.10"/><circle cx="692" cy="435" r="57" fill="#38bdf8" opacity="0.10"/><circle cx="395" cy="592" r="70" fill="#38bdf8" opacity="0.10"/><circle cx="933" cy="166" r="83" fill="#38bdf8" opacity="0.10"/><circle cx="138" cy="60" r="96" fill="#38bdf8" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="80" stroke="#38bdf8" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="18" fill="#38bdf8"/><path d="M540 180 v80 M540 420 v80 M380 340 h80 M620 340 h80 M425 225 l55 55 M600 400 l55 55 M655 225 l-55 55 M480 400 l-55 55" stroke="#38bdf8" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#38bdf8">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Neural Networks</tspan><tspan x="80" dy="58">Introduction</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Machine Learning</text>
+</svg>

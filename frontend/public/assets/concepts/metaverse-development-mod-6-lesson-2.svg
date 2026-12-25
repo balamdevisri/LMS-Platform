@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="VR and AR Interaction">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#042f2e"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="344" cy="304" r="18" fill="#5eead4" opacity="0.10"/><circle cx="64" cy="94" r="31" fill="#5eead4" opacity="0.10"/><circle cx="173" cy="42" r="44" fill="#5eead4" opacity="0.10"/><circle cx="474" cy="184" r="57" fill="#5eead4" opacity="0.10"/><circle cx="799" cy="64" r="70" fill="#5eead4" opacity="0.10"/><circle cx="984" cy="34" r="83" fill="#5eead4" opacity="0.10"/><circle cx="144" cy="182" r="96" fill="#5eead4" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="150" stroke="#5eead4" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M540 220 v240 M420 340 h240" stroke="#5eead4" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="28" fill="#5eead4"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#5eead4">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">VR and AR Interaction</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Metaverse Development</text>
+</svg>
