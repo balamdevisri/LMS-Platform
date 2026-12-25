@@ -390,7 +390,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       const existing = certService.getCertificates(studentUid).find(
         (c) => String(c.courseId) === String(courseId)
       );
-      if (existing && !String(existing.verificationId).startsWith('KQ-') && existing.verificationId !== 'KQ-CERT-MOCK-ID') {
+      if (existing && /^KQ-\d{4}-\d{4,}$/.test(String(existing.verificationId || ''))) {
         return {
           success: true,
           certificateId: existing.verificationId,
@@ -434,8 +434,8 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   const certService = useMemo(() => new CertificateService(), []);
   const currentCert = useMemo(() => {
     const certs = certService.getCertificates(studentUid);
-    return certs.find((c) => String(c.courseId) === String(courseId)) || null;
-  }, [certService, studentUid, courseId]);
+    return certs.find((c) => String(c.courseId) === String(courseId) && /^KQ-\d{4}-\d{4,}$/.test(String(c.verificationId || ''))) || null;
+  }, [certService, studentUid, courseId, generatedCert]);
 
   const normalizeResources = (data: any): any[] | undefined => {
     if (!data) return undefined;
@@ -633,8 +633,8 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         token = localStorage.getItem('token') || localStorage.getItem('shaivika_auth_token');
       }
 
-      const apiBase = import.meta.env.VITE_API_URL || '/api';
-      const response = await fetch(`${apiBase}/certificates/generate`, {
+      const apiBase = '/api'; // certificate automation: same-origin Vercel functions
+      const response = await fetch(`${apiBase}/certificates/complete-and-deliver`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -643,6 +643,8 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         body: JSON.stringify({
           studentId: studentUid,
           studentName: userName,
+          studentEmail: user?.email || (userProfile as any)?.email || '',
+          completionPercentage: 100,
           courseId: String(courseId),
           courseTitle,
           instructorName: 'Shaivika Groups Board',
@@ -652,61 +654,43 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         }),
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.certificate) {
-          setGeneratedCert(data.certificate);
-          return;
-        }
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.success && data.certificateId) {
+        const cert = {
+          success: true,
+          certificateId: data.certificateId,
+          verificationId: data.certificateId,
+          googleDriveLink: data.googleDriveLink || data.pdfUrl || '',
+          completionDate: data.completionDate || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-'),
+          studentId: studentUid,
+          studentName: data.studentName || userName,
+          courseTitle: data.courseTitle || courseTitle,
+          modulesCount: modules.length || 8,
+          courseDuration: '24 Hours',
+        };
+        try {
+          const certSvc = new CertificateService();
+          const studentCode = (userProfile as any)?.studentId || (user?.uid ? `STU-${user.uid.substring(0, 6).toUpperCase()}` : 'STU-9921');
+          const localCert = certSvc.generateCertificate(String(courseId), courseTitle, 'Shaivika Groups Board', userName, studentUid, studentCode, '24 Hours', modules.length || 8);
+          localCert.verificationId = data.certificateId;
+          localCert.completionDate = cert.completionDate;
+          localCert.studentName = cert.studentName;
+          localCert.courseTitle = cert.courseTitle;
+          (localCert as any).googleDriveLink = cert.googleDriveLink;
+          certSvc.saveExternalCertificate(studentUid, localCert);
+        } catch {}
+        setGeneratedCert(cert);
+        setShowCongrats(true);
+        toast.success('🎓 Certificate ready!');
+        return;
       }
+      // Server refused (e.g. progress not synced yet): tell the student
+      // clearly instead of silently doing nothing / faking a local cert.
+      toast.error(data.error || 'Certificate could not be generated. Please try again in a minute.');
+      return;
 
-      // Fallback local cert
-      const certSvc = new CertificateService();
-      const studentCode = (userProfile as any)?.studentId || (user?.uid ? `STU-${user.uid.substring(0, 6).toUpperCase()}` : 'STU-9921');
-      const localCert = certSvc.generateCertificate(
-        String(courseId),
-        courseTitle,
-        'Shaivika Groups Board',
-        userName,
-        studentUid,
-        studentCode,
-        '24 Hours',
-        modules.length || 8
-      );
-      setGeneratedCert({
-        success: true,
-        certificateId: localCert.verificationId,
-        completionDate: localCert.completionDate,
-        studentId: localCert.studentId,
-        studentName: localCert.studentName,
-        courseTitle: localCert.courseTitle,
-        modulesCount: localCert.modulesCount,
-        courseDuration: localCert.courseDuration,
-      });
     } catch {
-      // Fallback local cert
-      const certSvc = new CertificateService();
-      const studentCode = (userProfile as any)?.studentId || (user?.uid ? `STU-${user.uid.substring(0, 6).toUpperCase()}` : 'STU-9921');
-      const localCert = certSvc.generateCertificate(
-        String(courseId),
-        courseTitle,
-        'Shaivika Groups Board',
-        userName,
-        studentUid,
-        studentCode,
-        '24 Hours',
-        modules.length || 8
-      );
-      setGeneratedCert({
-        success: true,
-        certificateId: localCert.verificationId,
-        completionDate: localCert.completionDate,
-        studentId: localCert.studentId,
-        studentName: localCert.studentName,
-        courseTitle: localCert.courseTitle,
-        modulesCount: localCert.modulesCount,
-        courseDuration: localCert.courseDuration,
-      });
+      toast.error('Network error. Certificate could not be generated. Please try again.');
     } finally {
       setIsGeneratingCert(false);
     }
@@ -1049,7 +1033,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
               </p>
               {currentCert ? (
                 <button
-                  onClick={() => setShowCongrats(true)}
+                  onClick={() => { if (!generatedCert && currentCert) setGeneratedCert({ success: true, certificateId: currentCert.verificationId, verificationId: currentCert.verificationId, googleDriveLink: currentCert.googleDriveLink || '', completionDate: currentCert.completionDate, studentId: currentCert.studentId, studentName: currentCert.studentName, courseTitle: currentCert.courseTitle, modulesCount: currentCert.modulesCount, courseDuration: currentCert.courseDuration }); setShowCongrats(true); }}
                   className={`px-5 py-2 rounded-xl text-sm font-semibold cursor-pointer transition-colors
                     ${isNightMode
                       ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -1123,7 +1107,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
             studentName: generatedCert.studentName || userName,
             courseId: String(courseId),
             courseTitle: generatedCert.courseTitle || courseTitle,
-            instructorName: 'Shaivika Groups Board',
+            instructorName: 'R Bhanu Prakash Achari, Co-Founder, KaizenQ',
             completionDate: generatedCert.completionDate || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
             courseDuration: generatedCert.courseDuration || '24 Hours',
             modulesCount: generatedCert.modulesCount || modules.length || 8,

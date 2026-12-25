@@ -53,7 +53,17 @@ export default async (req, res) => {
       enrollment.progress ?? enrollment.progressPercentage ?? enrollment.progress_percent ?? 0
     );
     const completedFlag = enrollment.completed === true || String(enrollment.status || '').toLowerCase() === 'completed';
+    // The lesson player writes learning_progress directly (awaited) while the
+    // enrollments mirror is async; accept either server record at 100% so a
+    // student who just finished the last lesson is not blocked by sync lag.
+    let learningProgress = 0;
     if (!completedFlag && progress < 100) {
+      try {
+        const lp = await db.collection('learning_progress').doc(`${uid}_${courseId}`).get();
+        if (lp.exists) learningProgress = Number(lp.data().progress_percentage ?? lp.data().progressPercentage ?? lp.data().progress ?? 0);
+      } catch { /* best-effort */ }
+    }
+    if (!completedFlag && progress < 100 && learningProgress < 100) {
       return res.status(403).json({
         success: false,
         error: `Course is not 100% complete yet (server progress: ${progress}%)`,
@@ -135,6 +145,9 @@ export default async (req, res) => {
       pdfUrl: downloadUrl,
       emailSent: email.sent,
       alreadyIssued,
+      completionDate: issuedDate,
+      studentName: issuedName,
+      courseTitle: issuedTitle,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ success: false, error: err.message || 'Certificate generation failed' });
