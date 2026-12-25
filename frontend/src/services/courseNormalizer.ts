@@ -495,7 +495,9 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
       else if (lowerType.includes('assign')) type = 'Assignment';
       else type = 'Reading';
 
-      const content = l.readingContent || l.conceptTheory || l.content || l.notes || '';
+      const conceptImageUrl = `/assets/concepts/${lessonId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.svg`;
+      const content = (l.readingContent || l.conceptTheory || l.content || l.notes || '')
+        .replace(/!\[[^\]]*\]\(https:\/\/images\.unsplash\.com\/[^)]+\)/, `![${l.title || 'Concept'}](${conceptImageUrl})`);
       const presentationTitle = getPresentationLessonTitle(l.title, moduleTitle, mIdx, totalLessons);
 
       return {
@@ -530,7 +532,8 @@ export function normalizeCourseModulesForDisplay(rawModules: any[]): any[] {
         revision: typeof l.revision === 'number' ? l.revision : (l.revision !== undefined && !isNaN(Number(l.revision)) ? Number(l.revision) : undefined),
         expectedRevision: typeof l.expectedRevision === 'number' ? l.expectedRevision : (typeof l.revision === 'number' ? l.revision : (l.revision !== undefined && !isNaN(Number(l.revision)) ? Number(l.revision) : undefined)),
         lastSavedAt: l.lastSavedAt || new Date().toISOString(),
-        topicImageUrl: l.topicImageUrl || null,
+        topicImageUrl: conceptImageUrl,
+        conceptImage: { url: conceptImageUrl, alt: l.title || 'Concept image', caption: l.title || '' },
         topicImagePublicId: l.topicImagePublicId || null,
         themeColor: l.themeColor || null,
         themeIcon: l.themeIcon || null,

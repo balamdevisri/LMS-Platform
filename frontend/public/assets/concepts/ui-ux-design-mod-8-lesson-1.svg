@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="Portfolio Project and Career">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#042f2e"/><stop offset="1" stop-color="#0d9488"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="212" cy="208" r="18" fill="#5eead4" opacity="0.10"/><circle cx="335" cy="535" r="31" fill="#5eead4" opacity="0.10"/><circle cx="351" cy="617" r="44" fill="#5eead4" opacity="0.10"/><circle cx="65" cy="328" r="57" fill="#5eead4" opacity="0.10"/><circle cx="892" cy="565" r="70" fill="#5eead4" opacity="0.10"/><circle cx="420" cy="160" r="83" fill="#5eead4" opacity="0.10"/><circle cx="793" cy="368" r="96" fill="#5eead4" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="470" cy="300" r="120" stroke="#5eead4" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="520" y="270" width="220" height="220" rx="24" stroke="#5eead4" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M400 500 L680 220" stroke="#5eead4" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#5eead4">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">Portfolio Project and</tspan><tspan x="80" dy="58">Career</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">UI/UX Design</text>
+</svg>

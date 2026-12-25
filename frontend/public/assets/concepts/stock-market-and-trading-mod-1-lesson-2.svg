@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-label="How Stock Markets Work">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#450a0a"/><stop offset="1" stop-color="#dc2626"/></linearGradient></defs>
+<rect width="1200" height="675" fill="url(#g)"/><circle cx="375" cy="600" r="18" fill="#fb923c" opacity="0.10"/><circle cx="68" cy="478" r="31" fill="#fb923c" opacity="0.10"/><circle cx="749" cy="293" r="44" fill="#fb923c" opacity="0.10"/><circle cx="259" cy="402" r="57" fill="#fb923c" opacity="0.10"/><circle cx="916" cy="119" r="70" fill="#fb923c" opacity="0.10"/><circle cx="1142" cy="48" r="83" fill="#fb923c" opacity="0.10"/><circle cx="308" cy="495" r="96" fill="#fb923c" opacity="0.10"/>
+<g transform="translate(90,-10) scale(0.92)"><circle cx="540" cy="340" r="150" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M540 220 v240 M420 340 h240" stroke="#fb923c" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="540" cy="340" r="28" fill="#fb923c"/></g>
+<text x="80" y="92" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="4" fill="#fb923c">KAIZENQ CONCEPT</text>
+<text y="500" font-family="Arial,Helvetica,sans-serif" font-size="50" font-weight="800" fill="#ffffff"><tspan x="80" dy="0">How Stock Markets Work</tspan></text>
+<text x="82" y="640" font-family="Arial,Helvetica,sans-serif" font-size="26" fill="#e2e8f0">Stock Market &amp; Trading</text>
+</svg>
