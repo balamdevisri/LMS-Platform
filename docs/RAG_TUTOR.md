@@ -119,3 +119,8 @@ Deleted lessons: stale chunks remain until manually cleaned (Phase 6 task).
 
 ## Wrong-topic answer fix (2026-12-23)
 First 1,000 uploaded chunks covered only aws/c/DSA/DBMS/docker/git/java(partial) — React chunks start at position 1,526, so React questions retrieved loose AWS/Linux hits (distance cutoff 0.65) and the wrong answer was cached. Fixes: cutoff 0.45 + keyword relevance guard + relative-distance filter, cache version v2 (old entries ignored), only grounded RAG answers with sources are cached, no-context fallback teaches labelled general basics on-topic, upload script interleaves courses and supports `--course react-js-complete-course` to prioritise a course.
+
+## New courses re-index note (2026-12-24)
+67 poster courses added (83 total). Before tutor can cite them, re-run:
+`python scripts/rag/chunk_courses.py` then `python scripts/rag/embed_upload_firestore.py --apply`
+with GEMINI_API_KEY + FIREBASE_SERVICE_ACCOUNT_PATH set. Existing chunks are skipped.

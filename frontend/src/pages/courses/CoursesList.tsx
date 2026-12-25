@@ -62,6 +62,7 @@ export const CoursesList: React.FC = () => {
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel | 'ALL'>('ALL');
   const [selectedPrice, setSelectedPrice] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'rating'>('featured');
+  const [visibleCount, setVisibleCount] = useState(24);
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [checkoutCourses, setCheckoutCourses] = useState<{ id: string; title: string }[]>([]);
@@ -181,6 +182,8 @@ export const CoursesList: React.FC = () => {
 
     return list;
   }, [publishedCourses, activeTab, selectedCategory, selectedLevel, selectedPrice, searchQuery, sortBy]);
+
+  useEffect(() => { setVisibleCount(24); }, [searchQuery, selectedCategory, selectedLevel, selectedPrice, activeTab]);
 
   const handleResetFilters = () => {
     setActiveTab('all');
@@ -399,7 +402,7 @@ export const CoursesList: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCourses.map((course, idx) => {
+          {filteredCourses.slice(0, visibleCount).map((course, idx) => {
             const price = course.price; // no fabricated default (audit M4)
             const courseId = course.id || course.slug;
             const courseUrl = user
@@ -517,6 +520,13 @@ export const CoursesList: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+      {filteredCourses.length > visibleCount && (
+        <div className="mt-8 text-center">
+          <button type="button" onClick={() => setVisibleCount((v) => v + 24)} className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
+            Show more courses ({filteredCourses.length - visibleCount} remaining)
+          </button>
         </div>
       )}
 
