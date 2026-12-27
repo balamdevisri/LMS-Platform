@@ -24,7 +24,8 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
 }) => {
   const siteName = 'KaizenQ';
   const fullTitle = title.includes(siteName) ? title : `${siteName} — ${title}`;
-  const url = canonicalUrl || typeof window !== 'undefined' ? window.location.href : 'https://www.kaizenq.in';
+  const url =
+    canonicalUrl || (typeof window !== 'undefined' ? window.location.href : 'https://www.kaizenq.in');
 
   return (
     <Helmet>

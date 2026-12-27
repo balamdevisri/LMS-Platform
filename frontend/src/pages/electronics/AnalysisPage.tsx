@@ -51,26 +51,26 @@ export const AnalysisPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-5xl">
+    <div className="w-full min-h-[calc(100vh-56px)] font-sans p-4 flex flex-col gap-4 bg-[#f4f6fc] dark:bg-[#050816] text-slate-900 dark:text-slate-100">
       <SEOHead
         title="Oscilloscope & Bode Analysis | KaizenQ Electronics Lab"
         description="Real Backward-Euler RC transient oscilloscope and exact complex-impedance AC Bode analysis."
       />
 
-      <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/60 dark:border-slate-800/70">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold flex items-center gap-2">
-            <Activity className="w-6 h-6 text-amber-500 dark:text-cyan-400" />
+          <h1 className="text-lg font-semibold flex items-center gap-2">
+            <Activity className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
             Oscilloscope &amp; Frequency Analysis
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Computed numerically via Backward-Euler integration &amp; complex impedance H(jω).
           </p>
         </div>
-        <button type="button" onClick={exportCsv} className="ql-btn ql-btn-surface ql-focus px-3 py-1.5 text-xs">
+        <button type="button" onClick={exportCsv} className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1 cursor-pointer">
           <Download className="w-3.5 h-3.5" /> Export CSV
         </button>
-      </header>
+      </div>
 
       {/* Parameter Sliders */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">

@@ -32,31 +32,31 @@ export const SimulatorPage: React.FC = () => {
   const dc = useMemo(() => solveDC(netlist), [netlist]);
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-5xl">
+    <div className="w-full min-h-[calc(100vh-56px)] font-sans p-4 flex flex-col gap-4 bg-[#f4f6fc] dark:bg-[#050816] text-slate-900 dark:text-slate-100">
       <SEOHead
         title="DC Circuit Simulator (MNA) | KaizenQ Electronics Lab"
         description="Real Modified Nodal Analysis DC operating point solver reading your live schematic."
       />
 
-      <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/60 dark:border-slate-800/70">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold flex items-center gap-2">
-            <Gauge className="w-6 h-6 text-amber-500 dark:text-cyan-400" />
+          <h1 className="text-lg font-semibold flex items-center gap-2">
+            <Gauge className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
             DC Operating Point Simulator
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
+          <p className="text-xs text-slate-600 dark:text-slate-400">
             Solved with Modified Nodal Analysis (MNA) directly from your Circuit Designer schematic.
           </p>
         </div>
         <div className="flex gap-2">
-          <Link to="/quantum-lab/electronics/circuit-designer" className="ql-btn ql-btn-surface ql-focus px-3 py-1.5 text-xs">
+          <Link to="/quantum-lab/electronics/circuit-designer" className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1">
             <Zap className="w-3.5 h-3.5" /> Edit Schematic
           </Link>
-          <Link to="/quantum-lab/electronics/analysis" className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-xs">
+          <Link to="/quantum-lab/electronics/analysis" className="h-8 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium inline-flex items-center gap-1">
             <Activity className="w-3.5 h-3.5" /> Oscilloscope &amp; AC
           </Link>
         </div>
-      </header>
+      </div>
 
       {!dc.ok ? (
         <div className="p-4 rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-sm flex items-start gap-2">

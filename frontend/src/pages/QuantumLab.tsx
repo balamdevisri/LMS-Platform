@@ -125,6 +125,8 @@ export function QuantumLab() {
   const [activeInspectorTab, setActiveInspectorTab] = useState<
     'state' | 'density' | 'challenges' | 'log'
   >('state');
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [outputOpen, setOutputOpen] = useState(false);
   const [mobileSheetTab, setMobileSheetTab] = useState<'gates' | 'telemetry' | 'inspector'>(
     'gates'
   );
@@ -643,7 +645,7 @@ export function QuantumLab() {
   }, [gate, state]);
 
   return (
-    <div className="ql-root ql-stage-bg relative w-full min-h-screen font-sans antialiased py-4 px-3 sm:px-6 lg:px-10 transition-colors overflow-x-hidden pb-36 lg:pb-8">
+    <div className="ql-root relative w-full min-h-[calc(100vh-56px)] font-sans antialiased bg-[#f4f6fc] dark:bg-[#050816] text-slate-900 dark:text-slate-100 p-2 sm:p-4 pb-20 lg:pb-4 flex flex-col">
       <SEOHead
         title="KaizenQ 3D Quantum Lab | Interactive State-Vector Simulator"
         description="Interactive 1–3 qubit state-vector quantum simulator with drag-to-orbit 3D Bloch spheres, Dirac notation, circuit timeline, and OpenQASM 2.0 export."
@@ -658,29 +660,15 @@ export function QuantumLab() {
           : 'Classical register ready. Convert bits to qubits to begin.'}
       </div>
 
-      <div className="w-full space-y-4">
-        {/* Top Command Bar */}
-        <header className="pb-4 border-b border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-indigo-50 dark:bg-cyan-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-200/70 dark:border-cyan-500/30">
-                <Atom className="w-5 h-5" />
-              </span>
-              <div>
-                <h1 className="font-heading text-lg sm:text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
-                  KaizenQ Quantum Lab
-                </h1>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Interactive 3D State-Vector Studio
-                </p>
-              </div>
-            </div>
-
+      <div className="w-full flex-1 flex flex-col gap-4">
+        {/* Compact Canvas Action Bar (no duplicate logo/brand/menu) */}
+        <div className="pb-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Mode Switcher */}
             <div
               role="group"
               aria-label="Lab Mode"
-              className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+              className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
             >
               {(['learn', 'free', 'challenge'] as const).map((m) => (
                 <button
@@ -688,26 +676,26 @@ export function QuantumLab() {
                   type="button"
                   onClick={() => {
                     setMode(m);
-                    if (m === 'challenge') setActiveInspectorTab('challenges');
+                    if (m === 'challenge') {
+                      setActiveInspectorTab('challenges');
+                      setOutputOpen(true);
+                    }
                     if (m === 'learn') {
                       const l = LESSONS.find((item) => item.id === activeLessonId) || LESSONS[0];
                       startLesson(l);
                     }
                   }}
-                  className={`ql-focus px-2.5 py-1 rounded-lg text-[11px] font-heading font-bold capitalize cursor-pointer transition-colors ${
+                  className={`px-2 py-1 rounded-md text-xs font-medium capitalize cursor-pointer transition-colors ${
                     mode === m
-                      ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {m}
                 </button>
               ))}
             </div>
-          </div>
 
-          {/* Clean Menu Navigation Controls */}
-          <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Load preset experiment"
               defaultValue=""
@@ -717,7 +705,7 @@ export function QuantumLab() {
                   e.target.value = '';
                 }
               }}
-              className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px] font-semibold"
+              className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-cyan-500"
             >
               <option value="" disabled>
                 Presets…
@@ -728,9 +716,11 @@ export function QuantumLab() {
                 </option>
               ))}
             </select>
+          </div>
 
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-amber-700 dark:text-amber-300 font-mono tabular-nums text-[11px] font-semibold">
-              <Award className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+              <Award className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
               {xp} XP ({completedCount}/4)
             </span>
 
@@ -741,20 +731,20 @@ export function QuantumLab() {
                 navigate(`/quantum-lab/3d?c=${encodeURIComponent(encoded)}&v=${stageView}`);
               }}
               title="Open dedicated full-screen 3D Quantum Stage page"
-              className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-[11px]"
+              className="h-8 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              <span>3D Stage</span>
+              <span>Full 3D</span>
             </button>
 
             <button
               type="button"
               onClick={() => setNoise((prev) => ({ ...prev, enabled: !prev.enabled }))}
               title="Toggle density-matrix Noise Mode"
-              className={`ql-btn ql-focus px-2.5 py-1.5 text-[11px] ${
+              className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
                 noise.enabled
-                  ? 'border border-amber-400 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'ql-btn-surface'
+                  ? 'border-cyan-500 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
               }`}
             >
               <Waves className="w-3.5 h-3.5" />
@@ -763,9 +753,23 @@ export function QuantumLab() {
 
             <button
               type="button"
+              onClick={() => setPropertiesOpen((v) => !v)}
+              title="Toggle qubit properties panel"
+              className={`hidden lg:inline-flex h-8 px-2.5 rounded-lg border text-xs font-medium items-center gap-1.5 cursor-pointer ${
+                propertiesOpen
+                  ? 'border-cyan-500 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span>Properties</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleShareUrl}
               title="Copy shareable circuit URL"
-              className="ql-btn ql-btn-surface ql-focus p-1.5"
+              className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer hover:border-cyan-500"
               aria-label="Share circuit link"
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -775,7 +779,7 @@ export function QuantumLab() {
               type="button"
               onClick={() => setTourStep(0)}
               title="Open 4-step guided tour"
-              className="ql-btn ql-btn-surface ql-focus p-1.5"
+              className="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center cursor-pointer hover:border-cyan-500"
               aria-label="Open guided tour"
             >
               <HelpCircle className="w-4 h-4" />
@@ -786,14 +790,14 @@ export function QuantumLab() {
                 type="button"
                 onClick={reset}
                 title="Reset quantum register"
-                className="ql-btn ql-focus px-2.5 py-1.5 border border-rose-300/60 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 text-[11px] font-bold"
+                className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-cyan-500 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Reset</span>
               </button>
             )}
           </div>
-        </header>
+        </div>
 
         {/* Noise Mode Controls Bar */}
         {noise.enabled && (
@@ -861,8 +865,14 @@ export function QuantumLab() {
           />
         )}
 
-        {/* Main 3-Column Studio: Gate Dock | Hero 3D Stage | State & Entanglement */}
-        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_300px] gap-4 items-start">
+        {/* Main Studio: Gate Dock | Full-Canvas 3D Stage | Optional Properties Panel (opens on selection) */}
+        <div
+          className={`flex-1 grid grid-cols-1 gap-4 items-start ${
+            propertiesOpen
+              ? 'lg:grid-cols-[240px_minmax(0,1fr)_304px]'
+              : 'lg:grid-cols-[240px_minmax(0,1fr)]'
+          }`}
+        >
           {/* Left Gate Dock (Desktop) */}
           <div className="hidden lg:block">
             <GateDock
@@ -1026,9 +1036,13 @@ export function QuantumLab() {
                         isDark={isDark}
                         autoRotate={autoRotate}
                         selected={selected === i}
-                        onSelect={() => setSelected(i)}
+                        onSelect={() => {
+                          setSelected(i);
+                          setPropertiesOpen(true);
+                        }}
                         onDropGate={(g) => {
                           setSelected(i);
+                          setPropertiesOpen(true);
                           gate(g, i);
                         }}
                         label={`Qubit ${i}`}
@@ -1060,7 +1074,10 @@ export function QuantumLab() {
                       resetSignal={resetViewSignal}
                       trailResetKey={trailResetKey}
                       collapseSignal={collapseSignal}
-                      onSelect={setSelected}
+                      onSelect={(i) => {
+                        setSelected(i);
+                        setPropertiesOpen(true);
+                      }}
                     />
                   </Suspense>
                 )}
@@ -1085,31 +1102,89 @@ export function QuantumLab() {
             </div>
           </section>
 
-          {/* Right Telemetry Panel (Desktop) */}
-          <div className="hidden lg:block">
-            <StateInspectorPanel
-              n={n}
-              hasState={Boolean(state)}
-              stateEq={stateEq}
-              equation={equation}
-              matrix={matrix}
-              probs={probs}
-              reds={reds}
-              conc={conc}
-              measured={measured}
-              shots={shots}
-              noiseActive={noise.enabled}
-              onMeasure={measure}
-            />
-          </div>
+          {/* Right Properties Panel (Desktop) — opens only when a qubit is selected or toggled */}
+          {propertiesOpen && (
+            <div className="hidden lg:block space-y-2 border-l border-slate-200 dark:border-slate-800 pl-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Properties · q{selected}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPropertiesOpen(false)}
+                  aria-label="Close properties panel"
+                  className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-2 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <StateInspectorPanel
+                n={n}
+                hasState={Boolean(state)}
+                stateEq={stateEq}
+                equation={equation}
+                matrix={matrix}
+                probs={probs}
+                reds={reds}
+                conc={conc}
+                measured={measured}
+                shots={shots}
+                noiseActive={noise.enabled}
+                onMeasure={measure}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Bottom Circuit Timeline: scrub, play, step, speed, undo + SVG */}
-        {state && (
-          <section
-            aria-label="Circuit Timeline"
-            className="pt-4 border-t border-slate-200/60 dark:border-slate-800/70 space-y-3"
-          >
+        {/* Collapsible Output & Circuit Timeline Panel */}
+        <section
+          aria-label="Output and Circuit Timeline"
+          className="border-t border-slate-200 dark:border-slate-800 pt-2"
+        >
+          <div className="flex items-center justify-between gap-2 min-h-[40px]">
+            <button
+              type="button"
+              onClick={() => setOutputOpen((v) => !v)}
+              aria-expanded={outputOpen}
+              className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-cyan-600 dark:hover:text-cyan-400 cursor-pointer"
+            >
+              <ChevronUp
+                className={`w-4 h-4 transition-transform ${outputOpen ? 'rotate-180' : ''}`}
+              />
+              <span>Output & Circuit Timeline</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {cursor}/{steps.length} steps
+              </span>
+            </button>
+
+            {state && !outputOpen && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={replay}
+                  disabled={!steps.length || replaying}
+                  className="h-8 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 disabled:opacity-40 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{replaying ? 'Playing…' : 'Play'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={undo}
+                  disabled={!steps.length || replaying}
+                  className="h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-800 disabled:opacity-40 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Undo</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {outputOpen && (
+            <div className="pt-4 space-y-4">
+              {state && (
+                <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em] flex items-center gap-1.5 mr-2">
@@ -1397,11 +1472,11 @@ export function QuantumLab() {
                 )}
               </svg>
             </div>
-          </section>
-        )}
+            </div>
+          )}
 
-        {/* Detailed Inspector Tabs (Desktop) */}
-        <section className="hidden lg:block pt-5 border-t border-slate-200/60 dark:border-slate-800/70 space-y-4">
+          {/* Detailed Inspector Tabs (Desktop) */}
+          <div className="hidden lg:block pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
             {[
               { id: 'state' as const, label: 'State Vector & Interference' },
@@ -1576,6 +1651,9 @@ export function QuantumLab() {
                   {l}
                 </div>
               ))}
+            </div>
+          )}
+          </div>
             </div>
           )}
         </section>

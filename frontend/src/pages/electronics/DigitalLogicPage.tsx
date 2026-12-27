@@ -52,29 +52,33 @@ export const DigitalLogicPage: React.FC = () => {
   }, [mode, info.usesCin]);
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-5xl">
+    <div className="w-full min-h-[calc(100vh-56px)] font-sans p-4 flex flex-col gap-4 bg-[#f4f6fc] dark:bg-[#050816] text-slate-900 dark:text-slate-100">
       <SEOHead
         title="Digital Logic Designer | KaizenQ Electronics Lab"
         description="Interactive logic gates, Half/Full Adders, Boolean expressions, and live truth tables."
       />
 
-      <header className="space-y-1 pb-4 border-b border-slate-200/60 dark:border-slate-800/70">
-        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold flex items-center gap-2">
-          <Binary className="w-6 h-6 text-amber-500 dark:text-cyan-400" />
+      <div className="space-y-1 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <h1 className="text-lg font-semibold flex items-center gap-2">
+          <Binary className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
           Digital Logic Designer
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-xs text-slate-600 dark:text-slate-400">
           Toggle binary inputs, inspect Boolean equations, and verify live truth tables.
         </p>
-      </header>
+      </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {MODES.map((m) => (
           <button
             key={m.id}
             type="button"
             onClick={() => setMode(m.id)}
-            className={`ql-btn ql-focus px-3 py-1.5 text-xs ${mode === m.id ? 'ql-btn-primary' : 'ql-btn-surface'}`}
+            className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer border ${
+              mode === m.id
+                ? 'bg-cyan-600 border-cyan-600 text-white'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+            }`}
           >
             {m.label}
           </button>

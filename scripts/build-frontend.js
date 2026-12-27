@@ -28,6 +28,10 @@ try {
   });
   console.log('[VERCEL-BUILD] Vite build completed successfully.');
 
+  // Prerender static SEO metadata HTML for /quantum-lab and public sub-routes
+  const { prerenderQuantumSeo } = require('./prerender-quantum-seo');
+  prerenderQuantumSeo(path.join(frontendDir, 'dist'));
+
   // Sync dist to multiple expected locations to guarantee Vercel finds it
   const frontendDist = path.join(frontendDir, 'dist');
   if (fs.existsSync(frontendDist)) {

@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronUp,
   Download,
   Gauge,
   RotateCw,
   Trash2,
   Undo2,
-  Zap,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SEOHead } from '@/components/seo/SEOHead';
@@ -49,7 +50,8 @@ export const CircuitDesignerPage: React.FC = () => {
     } catch {}
     return STARTER_WIRES;
   });
-  const [selectedId, setSelectedId] = useState<string | null>('r1');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [outputOpen, setOutputOpen] = useState(false);
   const [wireStart, setWireStart] = useState<WireEndpoint | null>(null);
   const [history, setHistory] = useState<Array<{ components: PlacedComponent[]; wires: Wire[] }>>([]);
   const dragRef = useRef<{ id: string; ox: number; oy: number } | null>(null);
@@ -162,58 +164,58 @@ export const CircuitDesignerPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full px-3 sm:px-6 lg:px-8 py-4 space-y-4">
+    <div className="w-full min-h-[calc(100vh-56px)] font-sans p-2 sm:p-4 flex flex-col gap-4 bg-[#f4f6fc] dark:bg-[#050816] text-slate-900 dark:text-slate-100">
       <SEOHead
         title="2D Schematic Circuit Designer | KaizenQ Electronics Lab"
         description="Interactive snap-to-grid schematic editor with live netlist generation and connectivity validation."
       />
 
-      {/* Top Toolbar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800/70">
-        <div>
-          <h1 className="font-heading text-xl sm:text-2xl font-extrabold flex items-center gap-2">
-            <Zap className="w-5 h-5 text-amber-500 dark:text-cyan-400" />
-            Schematic Circuit Designer
-          </h1>
-          <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-            Click pins to wire • Drag components to move (20px grid snap)
-          </p>
+      {/* Compact Canvas Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="text-xs text-slate-600 dark:text-slate-400">
+          Circuit Designer · Click pins to wire · Drag to snap (20px grid)
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={undo} disabled={!history.length} className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={undo} disabled={!history.length} className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer">
             <Undo2 className="w-3.5 h-3.5" /> Undo
           </button>
-          <button type="button" onClick={rotateSelected} disabled={!selected} className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs">
+          <button type="button" onClick={rotateSelected} disabled={!selected} className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer">
             <RotateCw className="w-3.5 h-3.5" /> Rotate
           </button>
-          <button type="button" onClick={deleteSelected} disabled={!selected} className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs text-rose-500">
+          <button type="button" onClick={deleteSelected} disabled={!selected} className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1 disabled:opacity-40 text-slate-700 dark:text-slate-300 hover:border-cyan-500 cursor-pointer">
             <Trash2 className="w-3.5 h-3.5" /> Delete
           </button>
-          <button type="button" onClick={exportJson} className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs">
+          <button type="button" onClick={exportJson} className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium inline-flex items-center gap-1 cursor-pointer">
             <Download className="w-3.5 h-3.5" /> Export
           </button>
-          <Link to="/quantum-lab/electronics/simulator" className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-xs">
-            <Gauge className="w-3.5 h-3.5" /> Simulate →
+          <Link to="/quantum-lab/electronics/simulator" className="h-8 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium inline-flex items-center gap-1">
+            <Gauge className="w-3.5 h-3.5" /> Simulate
           </Link>
         </div>
-      </header>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[210px_minmax(0,1fr)_270px] gap-4 items-start">
+      <div
+        className={`flex-1 grid grid-cols-1 gap-4 items-start ${
+          selected
+            ? 'lg:grid-cols-[200px_minmax(0,1fr)_272px]'
+            : 'lg:grid-cols-[200px_minmax(0,1fr)]'
+        }`}
+      >
         {/* Left Component Palette */}
-        <aside className="space-y-2 lg:pr-3 lg:border-r border-slate-200/60 dark:border-slate-800/70">
-          <div className="text-[11px] font-heading font-bold uppercase tracking-wider text-slate-500">
-            Add Component
+        <aside className="space-y-2 lg:pr-4 lg:border-r border-slate-200 dark:border-slate-800">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Components
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-1 gap-1.5 max-h-[420px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 max-h-[480px] overflow-y-auto pr-1">
             {COMPONENT_LIBRARY.slice(0, 12).map((spec) => (
               <button
                 key={spec.type}
                 type="button"
                 onClick={() => addComponent(spec.type)}
-                className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px] justify-between"
+                className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-cyan-500 text-xs font-medium flex items-center justify-between cursor-pointer"
               >
                 <span className="truncate">{spec.name}</span>
-                <span className="font-mono text-[10px] text-indigo-600 dark:text-cyan-400">
+                <span className="text-[11px] text-cyan-600 dark:text-cyan-400">
                   {spec.prefix}
                 </span>
               </button>
@@ -222,7 +224,12 @@ export const CircuitDesignerPage: React.FC = () => {
         </aside>
 
         {/* Center 2D Grid SVG Canvas */}
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/80 dark:bg-[#070b1a]">
+        <div
+          className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070b1a]"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedId(null);
+          }}
+        >
           <svg
             ref={svgRef}
             viewBox="0 0 680 420"
@@ -246,7 +253,12 @@ export const CircuitDesignerPage: React.FC = () => {
                 <circle cx={1} cy={1} r={0.9} fill="rgba(148,163,184,0.35)" />
               </pattern>
             </defs>
-            <rect width="680" height="420" fill="url(#elGrid)" />
+            <rect
+              width="680"
+              height="420"
+              fill="url(#elGrid)"
+              onClick={() => setSelectedId(null)}
+            />
 
             {/* Wires (orthogonal routing) */}
             {wires.map((w) => {
@@ -348,83 +360,97 @@ export const CircuitDesignerPage: React.FC = () => {
           </svg>
         </div>
 
-        {/* Right Properties & Live Validation */}
-        <aside className="space-y-4 lg:pl-3 lg:border-l border-slate-200/60 dark:border-slate-800/70">
-          <div className="space-y-2">
-            <h2 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-500">
-              Properties
-            </h2>
-            {selected ? (
-              <div className="space-y-2 text-xs">
-                <label className="block space-y-1">
-                  <span className="text-slate-500">Label</span>
-                  <input
-                    value={selected.label}
-                    onChange={(e) =>
-                      setComponents((prev) =>
-                        prev.map((c) => (c.id === selected.id ? { ...c, label: e.target.value } : c))
+        {/* Right Properties Panel — opens only when a component is selected */}
+        {selected && (
+          <aside className="space-y-4 lg:pl-4 lg:border-l border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Properties · {selected.label}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                aria-label="Close properties panel"
+                className="p-1 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <label className="block space-y-1">
+                <span className="text-slate-500">Label</span>
+                <input
+                  value={selected.label}
+                  onChange={(e) =>
+                    setComponents((prev) =>
+                      prev.map((c) => (c.id === selected.id ? { ...c, label: e.target.value } : c))
+                    )
+                  }
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:border-cyan-500"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-slate-500">Value ({selected.unit})</span>
+                <input
+                  type="number"
+                  value={selected.value}
+                  onChange={(e) =>
+                    setComponents((prev) =>
+                      prev.map((c) =>
+                        c.id === selected.id ? { ...c, value: Number(e.target.value) } : c
                       )
-                    }
-                    className="ql-focus w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 font-mono"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-slate-500">Value ({selected.unit})</span>
-                  <input
-                    type="number"
-                    value={selected.value}
-                    onChange={(e) =>
-                      setComponents((prev) =>
-                        prev.map((c) =>
-                          c.id === selected.id ? { ...c, value: Number(e.target.value) } : c
-                        )
-                      )
-                    }
-                    className="ql-focus w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 font-mono"
-                  />
-                </label>
-              </div>
+                    )
+                  }
+                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:border-cyan-500"
+                />
+              </label>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Collapsible Output & Netlist Validation Panel */}
+      <section aria-label="Output and Validation" className="border-t border-slate-200 dark:border-slate-800 pt-2">
+        <div className="flex items-center justify-between gap-2 min-h-[40px]">
+          <button
+            type="button"
+            onClick={() => setOutputOpen((v) => !v)}
+            aria-expanded={outputOpen}
+            className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-cyan-600 dark:hover:text-cyan-400 cursor-pointer"
+          >
+            <ChevronUp className={`w-4 h-4 transition-transform ${outputOpen ? 'rotate-180' : ''}`} />
+            <span>Output & Validation</span>
+            <span className="text-xs text-slate-500">
+              {netlist.nodes.length} nodes · {netlist.elements.length} elements
+            </span>
+          </button>
+          {errorCount === 0 ? (
+            <span className="text-cyan-600 dark:text-cyan-400 inline-flex items-center gap-1 text-xs font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Valid
+            </span>
+          ) : (
+            <span className="text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 text-xs font-medium">
+              <AlertTriangle className="w-3.5 h-3.5" /> {errorCount} error(s)
+            </span>
+          )}
+        </div>
+
+        {outputOpen && (
+          <div className="pt-2 space-y-1 text-xs max-h-40 overflow-y-auto">
+            {issues.length === 0 ? (
+              <p className="text-cyan-600 dark:text-cyan-400">
+                Netlist ready: {netlist.nodes.length} nodes, {netlist.elements.length} elements.
+              </p>
             ) : (
-              <p className="text-xs text-slate-500">Select a component to edit properties.</p>
+              issues.map((iss, idx) => (
+                <div key={idx} className="text-slate-600 dark:text-slate-300">
+                  • [{iss.severity}] {iss.message}
+                </div>
+              ))
             )}
           </div>
-
-          <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800/70 space-y-2">
-            <div className="flex items-center justify-between text-xs font-heading font-bold uppercase tracking-wider text-slate-500">
-              <span>Validation</span>
-              {errorCount === 0 ? (
-                <span className="text-emerald-500 inline-flex items-center gap-1 normal-case font-mono text-[10px]">
-                  <CheckCircle2 className="w-3 h-3" /> Valid
-                </span>
-              ) : (
-                <span className="text-rose-500 inline-flex items-center gap-1 normal-case font-mono text-[10px]">
-                  <AlertTriangle className="w-3 h-3" /> {errorCount} error(s)
-                </span>
-              )}
-            </div>
-            <div className="space-y-1 text-[11px] max-h-40 overflow-y-auto">
-              {issues.length === 0 ? (
-                <p className="text-emerald-600 dark:text-emerald-400">
-                  Netlist ready: {netlist.nodes.length} nodes, {netlist.elements.length} elements.
-                </p>
-              ) : (
-                issues.map((iss, idx) => (
-                  <div
-                    key={idx}
-                    className={
-                      iss.severity === 'error'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-amber-600 dark:text-amber-400'
-                    }
-                  >
-                    • {iss.message}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </aside>
-      </div>
+        )}
+      </section>
     </div>
   );
 };
