@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Atom,
   Award,
@@ -14,6 +15,7 @@ import {
   HelpCircle,
   Info,
   Layers,
+  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -77,6 +79,7 @@ function detectWebGL(): boolean {
 }
 
 export function QuantumLab() {
+  const navigate = useNavigate();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -193,8 +196,6 @@ export function QuantumLab() {
           if (m) {
             setDone((d) => ({ ...d, [id]: true }));
             setXp((x) => x + m.pts);
-            say(`🏆 Mission complete: ${m.title} (+${m.pts} XP)`);
-            toast.success(`Mission complete: ${m.title} (+${m.pts} XP)`);
           }
         }
       }
@@ -206,8 +207,6 @@ export function QuantumLab() {
         if (stateFidelity(st, targetSt) > 0.99) {
           setSolvedChallenges((prev) => ({ ...prev, [ch.id]: true }));
           setXp((x) => x + ch.pts);
-          say(`🎯 Challenge solved: ${ch.title} (+${ch.pts} XP)`);
-          toast.success(`Challenge solved: ${ch.title} (+${ch.pts} XP)`);
         }
       }
     },
@@ -640,7 +639,7 @@ export function QuantumLab() {
                   key={p.id}
                   type="button"
                   onClick={() => preset(p.id)}
-                  className="ql-focus px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-cyan-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px]"
                 >
                   {p.label}
                 </button>
@@ -654,9 +653,22 @@ export function QuantumLab() {
 
             <button
               type="button"
+              onClick={() => {
+                const encoded = encodeCircuitParam(bits, steps.slice(0, cursor));
+                navigate(`/quantum-lab/3d?c=${encodeURIComponent(encoded)}&v=${stageView}`);
+              }}
+              title="Open dedicated full-screen 3D Quantum Stage page"
+              className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-[11px]"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span>3D Stage Page</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleShareUrl}
               title="Copy shareable circuit URL"
-              className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px]"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Share</span>
@@ -666,10 +678,10 @@ export function QuantumLab() {
               type="button"
               onClick={() => setNoise((prev) => ({ ...prev, enabled: !prev.enabled }))}
               title="Toggle density-matrix Noise Mode"
-              className={`ql-focus px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+              className={`ql-btn ql-focus px-2.5 py-1.5 text-[11px] ${
                 noise.enabled
-                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80'
+                  ? 'border border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'ql-btn-surface'
               }`}
             >
               <Waves className="w-3.5 h-3.5" />
@@ -680,7 +692,7 @@ export function QuantumLab() {
               type="button"
               onClick={() => setTourStep(0)}
               title="Open 4-step guided tour"
-              className="ql-focus p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-300 cursor-pointer"
+              className="ql-btn ql-btn-surface ql-focus p-1.5"
               aria-label="Open guided tour"
             >
               <HelpCircle className="w-4 h-4" />
@@ -690,7 +702,7 @@ export function QuantumLab() {
               <button
                 type="button"
                 onClick={reset}
-                className="ql-focus px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                className="ql-btn ql-focus px-2.5 py-1.5 border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
@@ -836,7 +848,7 @@ export function QuantumLab() {
                     <button
                       type="button"
                       onClick={() => convert()}
-                      className="ql-focus px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-cyan-500 dark:to-indigo-500 text-white dark:text-slate-950 text-xs font-heading font-bold shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+                      className="ql-btn ql-btn-primary ql-focus px-4 py-2 text-xs font-heading font-bold"
                     >
                       <Zap className="w-3.5 h-3.5" />
                       <span>Convert Bits → Qubits</span>
@@ -876,9 +888,21 @@ export function QuantumLab() {
                 )}
                 <button
                   type="button"
+                  onClick={() => {
+                    const encoded = encodeCircuitParam(bits, steps.slice(0, cursor));
+                    navigate(`/quantum-lab/3d?c=${encodeURIComponent(encoded)}&v=${stageView}`);
+                  }}
+                  title="Open dedicated full-screen 3D page"
+                  className="ql-btn ql-btn-primary ql-focus px-2.5 py-1.5 text-xs"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Full 3D</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setResetViewSignal((s) => s + 1)}
                   title="Reset 3D camera view"
-                  className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Reset View</span>
@@ -887,10 +911,10 @@ export function QuantumLab() {
                   type="button"
                   onClick={() => setLiteMode((v) => !v)}
                   title="Toggle between 3D WebGL and 2D Lite fallback"
-                  className={`ql-focus px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                  className={`ql-btn ql-focus px-2.5 py-1.5 text-xs ${
                     liteMode
-                      ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                      : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80'
+                      ? 'border border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'ql-btn-surface'
                   }`}
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -899,7 +923,7 @@ export function QuantumLab() {
                 <button
                   type="button"
                   onClick={() => setAutoRotate((v) => !v)}
-                  className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs"
                 >
                   {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                   <span>{autoRotate ? 'Pause' : 'Spin'}</span>
@@ -1025,7 +1049,7 @@ export function QuantumLab() {
                   onClick={() => scrubTo(cursor - 1)}
                   disabled={cursor <= 0 || replaying}
                   aria-label="Step backward"
-                  className="ql-focus p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -1033,7 +1057,7 @@ export function QuantumLab() {
                   type="button"
                   onClick={replay}
                   disabled={!steps.length || replaying}
-                  className="ql-focus px-3 py-1.5 rounded-lg bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-xs"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>{replaying ? 'Playing...' : 'Play'}</span>
@@ -1043,7 +1067,7 @@ export function QuantumLab() {
                   onClick={() => scrubTo(cursor + 1)}
                   disabled={cursor >= steps.length || replaying}
                   aria-label="Step forward"
-                  className="ql-focus p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -1090,7 +1114,7 @@ export function QuantumLab() {
                   type="button"
                   onClick={undo}
                   disabled={!steps.length || replaying}
-                  className="ql-focus px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                   <span>Undo</span>
@@ -1098,7 +1122,7 @@ export function QuantumLab() {
                 <button
                   type="button"
                   onClick={handleCopyQasm}
-                  className="ql-focus px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="ql-btn ql-btn-surface ql-focus px-3 py-1.5 text-xs"
                 >
                   {copiedQasm ? (
                     <Check className="w-3.5 h-3.5 text-emerald-400" />

@@ -92,7 +92,7 @@ export const GateDock: React.FC<GateDockProps> = ({
               }}
               onClick={() => onApplyGate(key)}
               title={`${def.name}: ${def.desc} (Shortcut: ${key})`}
-              className="ql-focus group relative p-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-cyan-600 dark:to-indigo-600 hover:from-indigo-500 hover:to-violet-500 dark:hover:from-cyan-500 dark:hover:to-indigo-500 text-white shadow-sm cursor-grab active:cursor-grabbing flex flex-col items-center transition-transform active:scale-97 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="ql-btn ql-focus group relative p-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 dark:from-cyan-600 dark:to-indigo-600 hover:from-indigo-500 hover:to-violet-500 dark:hover:from-cyan-500 dark:hover:to-indigo-500 text-white shadow-md shadow-indigo-500/20 dark:shadow-cyan-500/15 border border-white/15 cursor-grab active:cursor-grabbing flex flex-col items-center"
             >
               <span className="font-heading font-bold text-sm tracking-wide">{key}</span>
               <span className="text-[9px] font-medium opacity-85 truncate max-w-full">
@@ -149,7 +149,7 @@ export const GateDock: React.FC<GateDockProps> = ({
               disabled={disabled}
               onClick={() => onApplyRot(g)}
               title={`Rotate ${angle}° around the ${g[1]} axis`}
-              className="ql-focus py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 hover:border-indigo-400 dark:hover:border-cyan-400 text-[11px] font-mono font-bold cursor-pointer disabled:opacity-40"
+              className="ql-btn ql-btn-surface ql-focus py-1.5 px-2 text-[11px] font-mono font-bold"
             >
               {g}({angle}°)
             </button>
@@ -203,7 +203,7 @@ export const GateDock: React.FC<GateDockProps> = ({
                 disabled={disabled}
                 onClick={() => onApplyTwo(g.id)}
                 title={g.tip}
-                className="ql-focus py-1.5 px-2 rounded-lg border border-amber-300/70 dark:border-violet-500/40 bg-amber-50 dark:bg-violet-950/40 hover:border-amber-500 dark:hover:border-violet-400 text-amber-800 dark:text-violet-200 text-[11px] font-heading font-bold cursor-pointer disabled:opacity-40"
+                className="ql-btn ql-focus py-1.5 px-2 rounded-xl border border-amber-300/70 dark:border-violet-500/40 bg-amber-50 dark:bg-violet-950/40 hover:border-amber-500 dark:hover:border-violet-400 text-amber-800 dark:text-violet-200 text-[11px] font-heading font-bold"
               >
                 {g.label}
               </button>
@@ -261,7 +261,7 @@ export const GateDock: React.FC<GateDockProps> = ({
             disabled={disabled}
             onClick={() => onApplyThree('CCX')}
             title="Toffoli (CCX): Flips target qubit when both control qubits are |1⟩."
-            className="ql-focus w-full py-1.5 px-2 rounded-lg border border-emerald-300/70 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 hover:border-emerald-500 text-emerald-800 dark:text-emerald-200 text-[11px] font-heading font-bold cursor-pointer disabled:opacity-40"
+            className="ql-btn ql-focus w-full py-1.5 px-2 rounded-xl border border-emerald-300/70 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 hover:border-emerald-500 text-emerald-800 dark:text-emerald-200 text-[11px] font-heading font-bold"
           >
             CCX (Toffoli)
           </button>

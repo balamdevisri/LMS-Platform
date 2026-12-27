@@ -471,6 +471,7 @@ interface QuantumStage3DProps {
   resetSignal: number;
   trailResetKey: number;
   collapseSignal: number;
+  fullHeight?: boolean;
   onSelect: (i: number) => void;
 }
 
@@ -490,6 +491,7 @@ const QuantumStage3D: React.FC<QuantumStage3DProps> = ({
   resetSignal,
   trailResetKey,
   collapseSignal,
+  fullHeight = false,
   onSelect,
 }) => {
   const camZ = reds.length >= 3 ? 6.8 : reds.length === 2 ? 5.3 : 4.2;
@@ -500,7 +502,11 @@ const QuantumStage3D: React.FC<QuantumStage3DProps> = ({
       window.matchMedia('(pointer: coarse)').matches);
 
   return (
-    <div className="relative w-full h-[360px] sm:h-[420px] rounded-xl overflow-hidden">
+    <div
+      className={`relative w-full rounded-xl overflow-hidden ${
+        fullHeight ? 'h-[calc(100vh-210px)] min-h-[460px]' : 'h-[360px] sm:h-[420px]'
+      }`}
+    >
       <Canvas
         dpr={isMobile ? [1, 1.5] : [1, 2]}
         frameloop={animating || replaying || autoRotate || collapseSignal > 0 ? 'always' : 'demand'}

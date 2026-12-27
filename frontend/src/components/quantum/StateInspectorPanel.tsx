@@ -97,21 +97,21 @@ export const StateInspectorPanel: React.FC<StateInspectorPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onMeasure(1)}
-                className="ql-focus py-1.5 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 text-[11px] font-bold cursor-pointer"
+                className="ql-btn ql-btn-primary ql-focus py-1.5 px-2 text-[11px]"
               >
                 Measure
               </button>
               <button
                 type="button"
                 onClick={() => onMeasure(100)}
-                className="ql-focus py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-mono font-semibold cursor-pointer"
+                className="ql-btn ql-btn-surface ql-focus py-1.5 px-2 text-[11px] font-mono"
               >
                 100 Shots
               </button>
               <button
                 type="button"
                 onClick={() => onMeasure(1000)}
-                className="ql-focus py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-mono font-semibold cursor-pointer"
+                className="ql-btn ql-btn-surface ql-focus py-1.5 px-2 text-[11px] font-mono"
               >
                 1k Shots
               </button>
