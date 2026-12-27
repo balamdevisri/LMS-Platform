@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Atom,
-  Award,
   CheckCircle2,
   Circle,
   Copy,
@@ -501,7 +500,6 @@ export function QuantumLab() {
   const [matrix, setMatrix] = useState<string[]>([]);
   const [measured, setMeasured] = useState<string | null>(null);
   const [shots, setShots] = useState<Record<string, number>>({});
-  const [xp, setXp] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [replaying, setReplaying] = useState(false);
 
@@ -519,28 +517,27 @@ export function QuantumLab() {
 
   const say = (s: string) => setLog((l) => [s, ...l].slice(0, 12));
 
-  const award = (id: string, pts: number, msg: string) => {
+  const award = (id: string, msg: string) => {
     if (!done[id]) {
       setDone((d) => ({ ...d, [id]: true }));
-      setXp((x) => x + pts);
-      say(`🏆 Challenge complete: ${msg} (+${pts} XP)`);
-      toast.success(`Challenge complete: ${msg} (+${pts} XP)`);
+      say(`🏆 Mission complete: ${msg}`);
+      toast.success(`Mission complete: ${msg}`);
     }
   };
 
   const checkChallenges = (st: C[], nn: number) => {
     const p = st.map(abs2);
     if (nn >= 1 && p.some((x) => Math.abs(x - 0.5) < 0.01) && p.filter((x) => x > 0.01).length === 2) {
-      award('super', 10, 'Created a superposition');
+      award('super', 'Created a superposition');
     }
     if (nn === 2 && Math.abs(p[0] - 0.5) < 0.01 && Math.abs(p[3] - 0.5) < 0.01) {
-      award('bell', 25, 'Bell state entanglement');
+      award('bell', 'Bell state entanglement');
     }
     if (nn === 3 && Math.abs(p[0] - 0.5) < 0.01 && Math.abs(p[7] - 0.5) < 0.01) {
-      award('ghz', 40, 'GHZ 3-qubit entanglement');
+      award('ghz', 'GHZ 3-qubit entanglement');
     }
     if (st.some((a) => a.re < -0.1)) {
-      award('phase', 15, 'Negative amplitude / phase interference');
+      award('phase', 'Negative amplitude / phase interference');
     }
   };
 
@@ -747,10 +744,10 @@ export function QuantumLab() {
   const completedCount = ['super', 'phase', 'bell', 'ghz'].filter((k) => done[k]).length;
 
   const CHALLENGES = [
-    { id: 'super', title: 'Create Superposition', pts: 10, hint: 'Convert to qubits and apply H gate to q0.' },
-    { id: 'phase', title: 'Phase Interference', pts: 15, hint: 'Apply X then H, or H then Z to create negative amplitude.' },
-    { id: 'bell', title: 'Bell Entanglement (2 Qubits)', pts: 25, hint: 'Use 2 qubits: H on q0, then CNOT q0→q1.' },
-    { id: 'ghz', title: 'GHZ State (3 Qubits)', pts: 40, hint: 'Use 3 qubits: H on q0, CNOT q0→q1, then CNOT q0→q2.' },
+    { id: 'super', title: 'Create Superposition', hint: 'Convert to qubits and apply H gate to q0.' },
+    { id: 'phase', title: 'Phase Interference', hint: 'Apply X then H, or H then Z to create negative amplitude.' },
+    { id: 'bell', title: 'Bell Entanglement (2 Qubits)', hint: 'Use 2 qubits: H on q0, then CNOT q0→q1.' },
+    { id: 'ghz', title: 'GHZ State (3 Qubits)', hint: 'Use 3 qubits: H on q0, CNOT q0→q1, then CNOT q0→q2.' },
   ];
 
   return (
@@ -778,9 +775,9 @@ export function QuantumLab() {
                 <Atom className="w-3.5 h-3.5" />
                 3D Quantum Simulator
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-mono tabular-nums text-[11px] font-semibold">
-                <Award className="w-3.5 h-3.5" />
-                {xp} / 90 XP ({completedCount}/4 Missions)
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-mono tabular-nums text-[11px] font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {completedCount}/4 Missions
               </span>
             </div>
 
@@ -1446,7 +1443,11 @@ export function QuantumLab() {
                       <div className="space-y-1">
                         <div className="text-xs font-extrabold flex items-center gap-2">
                           <span>{ch.title}</span>
-                          <span className="text-amber-600 dark:text-amber-400">+{ch.pts} XP</span>
+                          {done[ch.id] && (
+                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              Completed
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                           <Info className="w-3 h-3 shrink-0" />
