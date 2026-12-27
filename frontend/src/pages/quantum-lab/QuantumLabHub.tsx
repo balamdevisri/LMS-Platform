@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -13,27 +13,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { SEOHead } from '@/components/seo/SEOHead';
-import { reducedDensity, replaySteps } from '@/quantum/engine';
 import { LESSONS, MISSIONS, PRESETS } from '@/quantum/presets';
 import { encodeCircuitParam } from '@/quantum/share';
 
-const QuantumStage3D = lazy(() => import('@/components/quantum/QuantumStage3D'));
-
 export function QuantumLabHub() {
   const { user, userProfile } = useAuth();
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
   const displayName = userProfile?.name || user?.displayName || 'Engineer';
-
-  // Live Bell state preview computed by the real engine
-  const bell = useMemo(() => {
-    const p = PRESETS[0];
-    const st = replaySteps(p.bs, p.seq);
-    const reds = p.bs.map((_, i) => reducedDensity(st, i, p.bs.length));
-    return { p, st, reds };
-  }, []);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
@@ -43,8 +29,8 @@ export function QuantumLabHub() {
       />
 
       {/* Hero Section */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-center pb-8 border-b border-slate-200/60 dark:border-slate-800/70">
-        <div className="xl:col-span-7 space-y-4">
+      <section className="pb-8 border-b border-slate-200/60 dark:border-slate-800/70">
+        <div className="max-w-3xl space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 dark:bg-cyan-500/15 text-indigo-700 dark:text-cyan-300 border border-indigo-400/25 dark:border-cyan-400/30 text-[11px] font-mono font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
             Welcome back, {displayName}
@@ -74,46 +60,6 @@ export function QuantumLabHub() {
               <Cpu className="w-4 h-4" />
               <span>Explore Electronics Lab</span>
             </Link>
-          </div>
-        </div>
-
-        {/* Live 3D Hero Preview (Engine-backed Bell State) */}
-        <div className="xl:col-span-5">
-          <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-white/40 dark:bg-slate-950/40 overflow-hidden">
-            <Suspense
-              fallback={
-                <div className="h-[290px] flex items-center justify-center text-xs font-mono text-slate-500">
-                  Loading live 3D Bell state preview…
-                </div>
-              }
-            >
-              <QuantumStage3D
-                state={bell.st}
-                reds={bell.reds}
-                conc={1}
-                steps={bell.p.seq}
-                cursor={bell.p.seq.length}
-                replaying={false}
-                stageView="bloch"
-                isDark={isDark}
-                selected={0}
-                autoRotate={false}
-                animating={false}
-                resetSignal={0}
-                trailResetKey={0}
-                collapseSignal={0}
-                onSelect={() => {}}
-              />
-            </Suspense>
-            <div className="px-4 py-2 border-t border-slate-200/60 dark:border-slate-800/70 flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              <span>Live Engine Preview: Bell State |Φ+⟩</span>
-              <Link
-                to="/quantum-lab/3d"
-                className="text-indigo-600 dark:text-cyan-400 font-semibold hover:underline"
-              >
-                Open Full 3D →
-              </Link>
-            </div>
           </div>
         </div>
       </section>
