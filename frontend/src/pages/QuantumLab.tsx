@@ -1,498 +1,128 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Atom,
-  CheckCircle2,
-  Circle,
-  Copy,
+  Award,
   Check,
-  Cpu,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Circle,
+  Compass,
+  Copy,
+  Eye,
+  HelpCircle,
+  Info,
+  Layers,
+  Pause,
   Play,
   RotateCcw,
-  Sliders,
+  Share2,
   Sparkles,
-  Terminal,
   Undo2,
-  Pause,
-  Compass,
+  Waves,
   Zap,
-  Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '@/contexts/ThemeContext';
 import { SEOHead } from '@/components/seo/SEOHead';
+import type { StageView } from '@/components/quantum/QuantumStage3D';
+import { BlochCanvas2D } from '@/components/quantum/BlochCanvas2D';
+import { ChallengePanel, PAR_CHALLENGES } from '@/components/quantum/ChallengePanel';
+import type { ParChallenge } from '@/components/quantum/ChallengePanel';
+import { GateDock } from '@/components/quantum/GateDock';
+import { GuidedTour } from '@/components/quantum/GuidedTour';
+import { LessonPanel } from '@/components/quantum/LessonPanel';
+import { StateInspectorPanel } from '@/components/quantum/StateInspectorPanel';
+import { basis, fmt, fmtC, mag, phaseDeg } from '@/quantum/complex';
+import {
+  applyStep,
+  collapseToBasis,
+  concurrence,
+  formatDirac,
+  initialState,
+  MAX_QUBITS,
+  probabilities as calcProbabilities,
+  reducedDensity,
+  replaySteps,
+  sampleShots,
+  toOpenQasm,
+} from '@/quantum/engine';
+import { GATES, rotGate } from '@/quantum/gates';
+import {
+  applyNoiseChannel,
+  densityFromStateVector,
+  probabilitiesFromDensity,
+  reducedFromDensity,
+} from '@/quantum/noise';
+import { evaluateMissions, LESSONS, MISSIONS, PRESETS } from '@/quantum/presets';
+import { decodeCircuitParam, encodeCircuitParam, stateFidelity } from '@/quantum/share';
+import type { C, LessonDef, NoiseConfig, NoiseKind, Step } from '@/quantum/types';
+import '@/quantum/tokens.css';
 
-/* Advanced Quantum Lab — exact state-vector simulator (1–3 qubits).
-   Scientific representation: Dirac notation, amplitudes + phases, reduced
-   density matrices, interactive 3D Bloch vectors (θ, φ, purity), von Neumann
-   entropy, concurrence (2 qubits), expectation values, circuit diagram,
-   OpenQASM 2.0 export, and interference visualization. */
+type LabMode = 'learn' | 'free' | 'challenge';
 
-type C = { re: number; im: number };
-const c = (re = 0, im = 0): C => ({ re, im });
-const add = (a: C, b: C) => c(a.re + b.re, a.im + b.im);
-const mul = (a: C, b: C) => c(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
-const conj = (a: C) => c(a.re, -a.im);
-const abs2 = (a: C) => a.re * a.re + a.im * a.im;
-const fmt = (x: number, d = 3) => (Math.abs(x) < 0.0005 ? '0' : x.toFixed(d).replace(/0+$/, '').replace(/\.$/, ''));
-const fmtC = (a: C) =>
-  Math.abs(a.im) < 0.0005 ? fmt(a.re) : `${fmt(a.re)}${a.im >= 0 ? '+' : ''}${fmt(a.im)}i`;
-const basis = (i: number, n: number) => i.toString(2).padStart(n, '0');
-const bitAt = (i: number, q: number, n: number) => (i >> (n - 1 - q)) & 1;
-const S = Math.SQRT1_2;
+const TOUR_STORAGE_KEY = 'kq_quantum_tour_done';
 
-type GateDef = { m: C[][]; eq: string; desc: string; name: string };
-const GATES: Record<string, GateDef> = {
-  H: { name: 'Hadamard', m: [[c(S), c(S)], [c(S), c(-S)]], eq: 'H = (1/√2)[[1,1],[1,−1]]', desc: 'Creates an equal superposition (50-50).' },
-  X: { name: 'Pauli-X (NOT)', m: [[c(0), c(1)], [c(1), c(0)]], eq: 'X = [[0,1],[1,0]]', desc: 'Flips the qubit: |0⟩ ↔ |1⟩.' },
-  Y: { name: 'Pauli-Y', m: [[c(0), c(0, -1)], [c(0, 1), c(0)]], eq: 'Y = [[0,−i],[i,0]]', desc: 'Bit flip combined with a phase factor of i.' },
-  Z: { name: 'Pauli-Z', m: [[c(1), c(0)], [c(0), c(-1)]], eq: 'Z = [[1,0],[0,−1]]', desc: 'Phase flip: |1⟩ → −|1⟩. Probabilities unchanged.' },
-  S: { name: 'Phase (π/2)', m: [[c(1), c(0)], [c(0), c(0, 1)]], eq: 'S = [[1,0],[0,i]]', desc: 'Rotates the phase by 90° around Z.' },
-  T: { name: 'T-Gate (π/4)', m: [[c(1), c(0)], [c(0), c(S, S)]], eq: 'T = [[1,0],[0,e^{iπ/4}]]', desc: 'Rotates the phase by 45° around Z.' },
-};
+const QuantumStage3D = lazy(() => import('@/components/quantum/QuantumStage3D'));
 
-const rotGate = (axis: string, deg: number): GateDef => {
-  const t = (deg * Math.PI) / 180;
-  const co = Math.cos(t / 2);
-  const si = Math.sin(t / 2);
-  if (axis === 'Rx') {
-    return { name: `Rx(${deg}°)`, m: [[c(co), c(0, -si)], [c(0, -si), c(co)]], eq: `Rx(${deg}°) = cos(θ/2)I − i·sin(θ/2)X`, desc: `Rotation of ${deg}° about the X axis.` };
+function detectWebGL(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const cv = document.createElement('canvas');
+    return Boolean(cv.getContext('webgl2') || cv.getContext('webgl'));
+  } catch {
+    return false;
   }
-  if (axis === 'Ry') {
-    return { name: `Ry(${deg}°)`, m: [[c(co), c(-si)], [c(si), c(co)]], eq: `Ry(${deg}°) = [[cos θ/2, −sin θ/2],[sin θ/2, cos θ/2]]`, desc: `Rotation of ${deg}° about the Y axis.` };
-  }
-  return { name: `Rz(${deg}°)`, m: [[c(co, -si), c(0)], [c(0), c(co, si)]], eq: `Rz(${deg}°) = diag(e^{−iθ/2}, e^{iθ/2})`, desc: `Phase rotation of ${deg}° about the Z axis.` };
-};
-
-function applyMatrix(state: C[], m: C[][], q: number, n: number): C[] {
-  const out = state.map((x) => ({ ...x }));
-  for (let i = 0; i < state.length; i++) {
-    if (bitAt(i, q, n) === 0) {
-      const j = i | (1 << (n - 1 - q));
-      const a = state[i];
-      const b = state[j];
-      out[i] = add(mul(m[0][0], a), mul(m[0][1], b));
-      out[j] = add(mul(m[1][0], a), mul(m[1][1], b));
-    }
-  }
-  return out;
-}
-
-function applyTwo(state: C[], kind: string, a: number, b: number, n: number): C[] {
-  const out = state.map((x) => ({ ...x }));
-  for (let i = 0; i < state.length; i++) {
-    const ba = bitAt(i, a, n);
-    const bb = bitAt(i, b, n);
-    if (kind === 'CNOT' && ba === 1 && bb === 0) {
-      const j = i | (1 << (n - 1 - b));
-      out[i] = state[j];
-      out[j] = state[i];
-    }
-    if (kind === 'CZ' && ba === 1 && bb === 1) {
-      out[i] = c(-state[i].re, -state[i].im);
-    }
-    if (kind === 'SWAP' && ba === 0 && bb === 1) {
-      const j = (i | (1 << (n - 1 - a))) & ~(1 << (n - 1 - b));
-      out[i] = state[j];
-      out[j] = state[i];
-    }
-  }
-  return out;
-}
-
-/* Reduced density matrix ρ_q and Bloch vector r = (⟨X⟩, ⟨Y⟩, ⟨Z⟩) */
-function reduced(state: C[], q: number, n: number) {
-  let r00 = 0;
-  let r11 = 0;
-  let r01 = c();
-  for (let i = 0; i < state.length; i++) {
-    if (bitAt(i, q, n) === 0) {
-      r00 += abs2(state[i]);
-      const j = i | (1 << (n - 1 - q));
-      r01 = add(r01, mul(state[i], conj(state[j])));
-    } else {
-      r11 += abs2(state[i]);
-    }
-  }
-  const vec: [number, number, number] = [2 * r01.re, -2 * r01.im, r00 - r11];
-  const len = Math.min(1, Math.hypot(...vec));
-  const purity = (1 + len * len) / 2;
-  const l1 = (1 + len) / 2;
-  const l2 = (1 - len) / 2;
-  const entropy =
-    -(l1 > 1e-12 ? l1 * Math.log2(l1) : 0) - (l2 > 1e-12 ? l2 * Math.log2(l2) : 0);
-  const theta = (Math.acos(Math.max(-1, Math.min(1, vec[2] / (len || 1)))) * 180) / Math.PI;
-  const phi = (Math.atan2(vec[1], vec[0]) * 180) / Math.PI;
-  return { r00, r11, r01, vec, len, purity, entropy, theta, phi };
-}
-
-function concurrence(state: C[], n: number): number | null {
-  if (n !== 2) return null;
-  const yy = applyMatrix(applyMatrix(state.map(conj), GATES.Y.m, 0, n), GATES.Y.m, 1, n);
-  let s = c();
-  for (let i = 0; i < 4; i++) s = add(s, mul(conj(state[i]), yy[i]));
-  return Math.min(1, Math.hypot(s.re, s.im));
-}
-
-type Step = { label: string; gate: string; q?: number; a?: number; b?: number; deg?: number };
-
-function toOpenQasm(n: number, bits: number[], steps: Step[]): string {
-  const lines = [
-    'OPENQASM 2.0;',
-    'include "qelib1.inc";',
-    `qreg q[${n}];`,
-    `creg c[${n}];`,
-  ];
-  bits.forEach((b, i) => {
-    if (b === 1) lines.push(`x q[${i}];`);
-  });
-  for (const s of steps) {
-    if (s.gate === 'CNOT') lines.push(`cx q[${s.a}],q[${s.b}];`);
-    else if (s.gate === 'CZ') lines.push(`cz q[${s.a}],q[${s.b}];`);
-    else if (s.gate === 'SWAP') lines.push(`swap q[${s.a}],q[${s.b}];`);
-    else if (s.gate === 'Rx' || s.gate === 'Ry' || s.gate === 'Rz') {
-      const rad = (((s.deg || 0) * Math.PI) / 180).toFixed(4);
-      lines.push(`${s.gate.toLowerCase()}(${rad}) q[${s.q}];`);
-    } else {
-      lines.push(`${s.gate.toLowerCase()} q[${s.q}];`);
-    }
-  }
-  lines.push('measure q -> c;');
-  return lines.join('\n');
-}
-
-interface BlochCanvasProps {
-  vec: [number, number, number];
-  label: string;
-  sub: string;
-  isDark: boolean;
-  autoRotate: boolean;
-  selected?: boolean;
-  onSelect?: () => void;
-}
-
-function BlochCanvas({
-  vec,
-  label,
-  sub,
-  isDark,
-  autoRotate,
-  selected,
-  onSelect,
-}: BlochCanvasProps) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const cur = useRef<[number, number, number]>([0, 0, 1]);
-  const vecRef = useRef(vec);
-  vecRef.current = vec;
-  const autoRotateRef = useRef(autoRotate);
-  autoRotateRef.current = autoRotate;
-  const isDarkRef = useRef(isDark);
-  isDarkRef.current = isDark;
-
-  const orbitRef = useRef({ yaw: 0.65, tilt: 0.42, dragging: false, lastX: 0, lastY: 0 });
-
-  const isMobile =
-    typeof window !== 'undefined' &&
-    (window.matchMedia('(max-width: 768px)').matches ||
-      window.matchMedia('(pointer: coarse)').matches);
-  const cssSize = isMobile ? 220 : 270;
-
-  useEffect(() => {
-    const cv = ref.current;
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(cssSize * dpr);
-    cv.height = Math.round(cssSize * dpr);
-
-    const seg = isMobile ? 40 : 64;
-    const latCount: number = isMobile ? 3 : 5;
-    const lonCount = isMobile ? 4 : 6;
-    const frameMs = isMobile ? 1000 / 30 : 0;
-    const lerp = isMobile ? 0.12 : 0.08;
-
-    let raf = 0;
-    let running = false;
-    let last = 0;
-
-    const draw = (t: number) => {
-      if (!running) return;
-      raf = requestAnimationFrame(draw);
-      if (frameMs && t - last < frameMs) return;
-      const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
-      last = t;
-
-      if (autoRotateRef.current && !orbitRef.current.dragging) {
-        orbitRef.current.yaw += dt * 0.42;
-      }
-
-      const target = vecRef.current;
-      cur.current = cur.current.map((v, i) => v + (target[i] - v) * lerp) as [
-        number,
-        number,
-        number,
-      ];
-      const [vx, vy, vz] = cur.current;
-      const dark = isDarkRef.current;
-
-      const W = cv.width;
-      const cx = W / 2;
-      const cy = W / 2;
-      const R = W * 0.34;
-      const ang = orbitRef.current.yaw;
-      const tilt = orbitRef.current.tilt;
-
-      const proj = (x: number, y: number, z: number) => {
-        const xr = x * Math.cos(ang) - y * Math.sin(ang);
-        const yr = x * Math.sin(ang) + y * Math.cos(ang);
-        const y2 = yr * Math.cos(tilt) - z * Math.sin(tilt);
-        const z2 = yr * Math.sin(tilt) + z * Math.cos(tilt);
-        const s = R * (1 + z2 * 0.12);
-        return [cx + xr * s, cy - y2 * s, z2] as const;
-      };
-
-      ctx.clearRect(0, 0, W, W);
-
-      // Sphere Ambient Backdrop
-      const g = ctx.createRadialGradient(cx - R * 0.4, cy - R * 0.45, R * 0.06, cx, cy, R * 1.25);
-      if (dark) {
-        g.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-        g.addColorStop(0.55, 'rgba(99, 102, 241, 0.18)');
-        g.addColorStop(1, 'rgba(15, 23, 42, 0.65)');
-      } else {
-        g.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
-        g.addColorStop(0.55, 'rgba(199, 210, 254, 0.55)');
-        g.addColorStop(1, 'rgba(99, 102, 241, 0.15)');
-      }
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.strokeStyle = dark ? 'rgba(56, 189, 248, 0.45)' : 'rgba(99, 102, 241, 0.55)';
-      ctx.lineWidth = 1.6 * dpr;
-      ctx.stroke();
-
-      const ring = (pts: [number, number, number][], col: string, w = 1) => {
-        ctx.beginPath();
-        pts.forEach((p, i) => {
-          const [px, py] = proj(...p);
-          if (i) ctx.lineTo(px, py);
-          else ctx.moveTo(px, py);
-        });
-        ctx.strokeStyle = col;
-        ctx.lineWidth = w * dpr;
-        ctx.stroke();
-      };
-
-      // Latitude rings
-      for (let k = 0; k < latCount; k++) {
-        const z = latCount === 1 ? 0 : -2 / 3 + (4 / 3) * (k / (latCount - 1));
-        const r = Math.sqrt(Math.max(0, 1 - z * z));
-        const equator = Math.abs(z) < 0.01;
-        ring(
-          Array.from({ length: seg + 1 }, (_, s) => {
-            const a = (s / seg) * 2 * Math.PI;
-            return [r * Math.cos(a), r * Math.sin(a), z] as [number, number, number];
-          }),
-          equator
-            ? dark
-              ? 'rgba(251, 146, 60, 0.78)'
-              : 'rgba(234, 88, 12, 0.8)'
-            : dark
-              ? 'rgba(148, 163, 184, 0.22)'
-              : 'rgba(99, 102, 241, 0.24)',
-          equator ? 1.8 : 0.9
-        );
-      }
-
-      // Longitude meridians
-      for (let k = 0; k < lonCount; k++) {
-        const ph = (k * Math.PI) / lonCount;
-        ring(
-          Array.from({ length: seg + 1 }, (_, s) => {
-            const th = (s / seg) * 2 * Math.PI;
-            return [
-              Math.sin(th) * Math.cos(ph),
-              Math.sin(th) * Math.sin(ph),
-              Math.cos(th),
-            ] as [number, number, number];
-          }),
-          dark ? 'rgba(56, 189, 248, 0.16)' : 'rgba(99, 102, 241, 0.18)',
-          0.9
-        );
-      }
-
-      // Axes + basis labels
-      const axis = (v: [number, number, number], txt: string, col: string) => {
-        const [x1, y1] = proj(-v[0] * 1.1, -v[1] * 1.1, -v[2] * 1.1);
-        const [x2, y2] = proj(v[0] * 1.22, v[1] * 1.22, v[2] * 1.22);
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1.2 * dpr;
-        ctx.setLineDash([4 * dpr, 4 * dpr]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = col;
-        ctx.font = `600 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px 'JetBrains Mono', ui-monospace, monospace`;
-        ctx.textAlign = 'center';
-        ctx.fillText(txt, x2, y2 - 4 * dpr);
-      };
-      axis([1, 0, 0], 'x |+⟩', dark ? '#34d399' : '#059669');
-      axis([0, 1, 0], 'y |+i⟩', dark ? '#38bdf8' : '#0284c7');
-      axis([0, 0, 1], 'z |0⟩', dark ? '#a78bfa' : '#6d28d9');
-
-      const [bx, by] = proj(0, 0, -1.28);
-      ctx.fillStyle = dark ? '#fb923c' : '#ea580c';
-      ctx.font = `600 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px 'JetBrains Mono', ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.fillText('|1⟩', bx, by + 12 * dpr);
-
-      // Phase arc φ
-      const phi = Math.atan2(vy, vx);
-      const rr = Math.hypot(vx, vy);
-      if (rr > 0.08) {
-        ring(
-          Array.from({ length: (isMobile ? 16 : 32) + 1 }, (_, s) => {
-            const a = (phi * s) / (isMobile ? 16 : 32);
-            return [Math.cos(a), Math.sin(a), 0] as [number, number, number];
-          }),
-          dark ? 'rgba(56, 189, 248, 0.92)' : 'rgba(2, 132, 199, 0.9)',
-          2.6
-        );
-      }
-
-      // State vector arrow
-      const [ax, ay] = proj(vx, vy, vz);
-      if (!isMobile) {
-        ctx.shadowColor = '#f97316';
-        ctx.shadowBlur = 12 * dpr;
-      }
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(ax, ay);
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 4 * dpr;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(ax, ay, 7.5 * dpr, 0, Math.PI * 2);
-      ctx.fillStyle = '#fb923c';
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3.5 * dpr, 0, Math.PI * 2);
-      ctx.fillStyle = dark ? '#e2e8f0' : '#312e81';
-      ctx.fill();
-    };
-
-    const start = () => {
-      if (!running && !document.hidden) {
-        running = true;
-        last = 0;
-        raf = requestAnimationFrame(draw);
-      }
-    };
-    const stop = () => {
-      running = false;
-      cancelAnimationFrame(raf);
-    };
-
-    const io =
-      'IntersectionObserver' in window
-        ? new IntersectionObserver(
-            (entries) => entries.forEach((e) => (e.isIntersecting ? start() : stop())),
-            { rootMargin: '80px' }
-          )
-        : null;
-    if (io) io.observe(cv);
-    else start();
-
-    const onVis = () => (document.hidden ? stop() : start());
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      stop();
-      io?.disconnect();
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [cssSize, isMobile]);
-
-  return (
-    <div
-      onClick={onSelect}
-      className={`p-3 transition-all cursor-pointer flex flex-col items-center rounded-xl ${
-        selected
-          ? 'ring-2 ring-indigo-500/60 dark:ring-cyan-400/60 bg-indigo-500/5 dark:bg-cyan-500/5'
-          : 'hover:bg-slate-900/5 dark:hover:bg-white/5'
-      }`}
-    >
-      <canvas
-        ref={ref}
-        onPointerDown={(e) => {
-          orbitRef.current.dragging = true;
-          orbitRef.current.lastX = e.clientX;
-          orbitRef.current.lastY = e.clientY;
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }}
-        onPointerMove={(e) => {
-          if (!orbitRef.current.dragging) return;
-          const dx = e.clientX - orbitRef.current.lastX;
-          const dy = e.clientY - orbitRef.current.lastY;
-          orbitRef.current.lastX = e.clientX;
-          orbitRef.current.lastY = e.clientY;
-          orbitRef.current.yaw += dx * 0.012;
-          orbitRef.current.tilt = Math.max(
-            -1.35,
-            Math.min(1.35, orbitRef.current.tilt + dy * 0.012)
-          );
-        }}
-        onPointerUp={(e) => {
-          orbitRef.current.dragging = false;
-          try {
-            e.currentTarget.releasePointerCapture(e.pointerId);
-          } catch {}
-        }}
-        style={{
-          width: `min(${cssSize}px, 76vw)`,
-          height: 'auto',
-          aspectRatio: '1',
-          touchAction: 'none',
-        }}
-        className="block cursor-grab active:cursor-grabbing select-none"
-        aria-label={`Interactive 3D Bloch sphere ${label}`}
-      />
-      <div className="mt-2 flex items-center gap-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
-        <span>{label}</span>
-        {selected && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
-            Active
-          </span>
-        )}
-      </div>
-      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 text-center mt-0.5">
-        {sub}
-      </div>
-    </div>
-  );
 }
 
 export function QuantumLab() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+
+  const [mode, setMode] = useState<LabMode>('free');
   const [bits, setBits] = useState<number[]>([0, 0]);
   const [state, setState] = useState<C[] | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
+  const [cursor, setCursor] = useState<number>(0);
   const [selected, setSelected] = useState(0);
   const [control, setControl] = useState(0);
+  const [control2, setControl2] = useState(1);
   const [target, setTarget] = useState(1);
+  const [activeLessonId, setActiveLessonId] = useState<string>(LESSONS[0].id);
+  const [lessonStepIndex, setLessonStepIndex] = useState(0);
+  const [activeChallengeId, setActiveChallengeId] = useState<string>(PAR_CHALLENGES[0].id);
+  const [solvedChallenges, setSolvedChallenges] = useState<Record<string, boolean>>({});
+  const [noise, setNoise] = useState<NoiseConfig>({
+    enabled: false,
+    kind: 'depolarizing',
+    probability: 0.15,
+  });
   const [angle, setAngle] = useState(90);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
+  const [liteMode, setLiteMode] = useState<boolean>(() => !detectWebGL());
+  const [resetViewSignal, setResetViewSignal] = useState(0);
+  const [trailResetKey, setTrailResetKey] = useState(0);
+  const [collapseSignal, setCollapseSignal] = useState(0);
+  const [stageView, setStageView] = useState<StageView>('bloch');
+  const [animating, setAnimating] = useState(false);
+  const animRafRef = useRef<number>(0);
   const [copiedQasm, setCopiedQasm] = useState(false);
-  const [activeInspectorTab, setActiveInspectorTab] = useState<'state' | 'density' | 'challenges'>('state');
+  const [activeInspectorTab, setActiveInspectorTab] = useState<
+    'state' | 'density' | 'challenges' | 'log'
+  >('state');
+  const [mobileSheetTab, setMobileSheetTab] = useState<'gates' | 'telemetry' | 'inspector'>(
+    'gates'
+  );
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(true);
+  const [tourStep, setTourStep] = useState<number>(() => {
+    try {
+      return localStorage.getItem(TOUR_STORAGE_KEY) === '1' ? -1 : 0;
+    } catch {
+      return -1;
+    }
+  });
   const [log, setLog] = useState<string[]>([
     'Step 1: Configure classical bits (0 or 1), then click Convert Bits → Qubits.',
   ]);
@@ -500,94 +130,193 @@ export function QuantumLab() {
   const [matrix, setMatrix] = useState<string[]>([]);
   const [measured, setMeasured] = useState<string | null>(null);
   const [shots, setShots] = useState<Record<string, number>>({});
+  const [xp, setXp] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [replaying, setReplaying] = useState(false);
 
   const n = bits.length;
-  const probs = useMemo(() => (state ? state.map(abs2) : []), [state]);
-  const reds = useMemo(() => (state ? bits.map((_, i) => reduced(state, i, n)) : []), [state, bits, n]);
-  const conc = state ? concurrence(state, n) : null;
-  const stateEq = state
-    ? '|ψ⟩ = ' +
-      state
-        .map((a, i) => (Math.hypot(a.re, a.im) > 0.0005 ? `(${fmtC(a)})|${basis(i, n)}⟩` : null))
-        .filter(Boolean)
-        .join(' + ')
-    : '—';
 
-  const say = (s: string) => setLog((l) => [s, ...l].slice(0, 12));
+  // Apply density-matrix noise channels when Noise Mode is active
+  const noisyDensity = useMemo(() => {
+    if (!state || !noise.enabled) return null;
+    let rho = densityFromStateVector(state);
+    for (let q = 0; q < n; q++) {
+      rho = applyNoiseChannel(rho, q, n, noise);
+    }
+    return rho;
+  }, [state, noise, n]);
 
-  const award = (id: string, msg: string) => {
-    if (!done[id]) {
-      setDone((d) => ({ ...d, [id]: true }));
-      say(`🏆 Mission complete: ${msg}`);
-      toast.success(`Mission complete: ${msg}`);
-    }
-  };
+  const probs = useMemo(() => {
+    if (!state) return [];
+    return noisyDensity ? probabilitiesFromDensity(noisyDensity) : calcProbabilities(state);
+  }, [state, noisyDensity]);
 
-  const checkChallenges = (st: C[], nn: number) => {
-    const p = st.map(abs2);
-    if (nn >= 1 && p.some((x) => Math.abs(x - 0.5) < 0.01) && p.filter((x) => x > 0.01).length === 2) {
-      award('super', 'Created a superposition');
-    }
-    if (nn === 2 && Math.abs(p[0] - 0.5) < 0.01 && Math.abs(p[3] - 0.5) < 0.01) {
-      award('bell', 'Bell state entanglement');
-    }
-    if (nn === 3 && Math.abs(p[0] - 0.5) < 0.01 && Math.abs(p[7] - 0.5) < 0.01) {
-      award('ghz', 'GHZ 3-qubit entanglement');
-    }
-    if (st.some((a) => a.re < -0.1)) {
-      award('phase', 'Negative amplitude / phase interference');
-    }
-  };
+  const reds = useMemo(() => {
+    if (!state) return [];
+    return bits.map((_, i) =>
+      noisyDensity ? reducedFromDensity(noisyDensity, i, n) : reducedDensity(state, i, n)
+    );
+  }, [state, noisyDensity, bits, n]);
 
-  const initial = (bs: number[]) => {
-    const idx = parseInt(bs.join(''), 2);
-    return Array.from({ length: 2 ** bs.length }, (_, i) => c(i === idx ? 1 : 0));
+  const conc = state && !noise.enabled ? concurrence(state, n) : null;
+  const stateEq = formatDirac(state, n);
+  const completedCount = MISSIONS.filter((m) => done[m.id]).length;
+
+  const say = useCallback((s: string) => setLog((l) => [s, ...l].slice(0, 12)), []);
+
+  // Load shared circuit from URL (?c=...) on initial mount
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const param = new URLSearchParams(window.location.search).get('c');
+    if (!param) return;
+    const decoded = decodeCircuitParam(param);
+    if (!decoded) return;
+    setBits(decoded.bits);
+    setSelected(0);
+    setControl(0);
+    setTarget(decoded.bits.length > 1 ? 1 : 0);
+    const st = replaySteps(decoded.bits, decoded.steps);
+    setState(st);
+    setSteps(decoded.steps);
+    setCursor(decoded.steps.length);
+    setEquation(`Loaded shared circuit (${decoded.bits.length} qubits, ${decoded.steps.length} gates)`);
+    say('Loaded circuit from shared URL.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const checkChallenges = useCallback(
+    (st: C[], nn: number) => {
+      const unlocked = evaluateMissions(st, nn);
+      for (const id of unlocked) {
+        if (!done[id]) {
+          const m = MISSIONS.find((item) => item.id === id);
+          if (m) {
+            setDone((d) => ({ ...d, [id]: true }));
+            setXp((x) => x + m.pts);
+            say(`🏆 Mission complete: ${m.title} (+${m.pts} XP)`);
+            toast.success(`Mission complete: ${m.title} (+${m.pts} XP)`);
+          }
+        }
+      }
+
+      // Check active Target-State Challenge
+      const ch = PAR_CHALLENGES.find((c) => c.id === activeChallengeId);
+      if (ch && nn === ch.bits.length && !solvedChallenges[ch.id]) {
+        const targetSt = replaySteps(ch.bits, ch.targetSteps);
+        if (stateFidelity(st, targetSt) > 0.99) {
+          setSolvedChallenges((prev) => ({ ...prev, [ch.id]: true }));
+          setXp((x) => x + ch.pts);
+          say(`🎯 Challenge solved: ${ch.title} (+${ch.pts} XP)`);
+          toast.success(`Challenge solved: ${ch.title} (+${ch.pts} XP)`);
+        }
+      }
+    },
+    [activeChallengeId, done, say, solvedChallenges]
+  );
+
+  const finishTour = () => {
+    setTourStep(-1);
+    try {
+      localStorage.setItem(TOUR_STORAGE_KEY, '1');
+    } catch {}
   };
 
   const convert = (bs = bits) => {
-    const st = initial(bs);
+    cancelAnimationFrame(animRafRef.current);
+    setAnimating(false);
+    setTrailResetKey((k) => k + 1);
+    const st = initialState(bs);
     setState(st);
     setSteps([]);
+    setCursor(0);
     setMeasured(null);
     setShots({});
     setSelected(0);
     setControl(0);
     setTarget(bs.length > 1 ? 1 : 0);
-    setEquation(`|${bs.join('')}⟩ → state vector initialized with ${2 ** bs.length} amplitudes (2^${bs.length})`);
+    setEquation(
+      `|${bs.join('')}⟩ → state vector initialized with ${2 ** bs.length} amplitudes (2^${bs.length})`
+    );
     setMatrix([]);
     say(`Converted bits ${bs.join('')} → quantum register |${bs.join('')}⟩.`);
   };
 
-  const pushStep = (st: C[], step: Step, eq: string, mat: C[][] | null, msg: string) => {
-    setState(st);
-    setSteps((s) => [...s, step]);
-    setMeasured(null);
-    setEquation(eq);
-    setMatrix(mat ? mat.map((r) => '[ ' + r.map(fmtC).join('   ') + ' ]') : []);
-    say(msg);
-    checkChallenges(st, n);
-  };
+  const animateStep = useCallback(
+    (baseState: C[], step: Step, eq: string, mat: C[][] | null, msg: string) => {
+      cancelAnimationFrame(animRafRef.current);
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const gate = (g: string) => {
-    if (!state) return;
-    const d = GATES[g];
-    pushStep(
-      applyMatrix(state, d.m, selected, n),
-      { label: `${g} q${selected}`, gate: g, q: selected },
-      `${d.eq}  on q${selected}`,
-      d.m,
-      `${g} gate on q${selected}: ${d.desc}`
-    );
-  };
+      const finalState = applyStep(baseState, step, n, 1);
+      setSteps((prev) => {
+        const next = [...prev.slice(0, cursor), step];
+        setCursor(next.length);
+        return next;
+      });
+      setMeasured(null);
+      setEquation(eq);
+      setMatrix(mat ? mat.map((r) => '[ ' + r.map(fmtC).join('   ') + ' ]') : []);
+      say(msg);
+      checkChallenges(finalState, n);
+
+      if (reducedMotion) {
+        setState(finalState);
+        setAnimating(false);
+        return;
+      }
+
+      setAnimating(true);
+      const durationMs = Math.round(420 / speed);
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        const rawT = Math.min(1, elapsed / durationMs);
+        // Smooth ease-in-out
+        const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        setState(applyStep(baseState, step, n, t));
+        if (rawT < 1) {
+          animRafRef.current = requestAnimationFrame(tick);
+        } else {
+          setState(finalState);
+          setAnimating(false);
+        }
+      };
+
+      animRafRef.current = requestAnimationFrame(tick);
+    },
+    [checkChallenges, cursor, n, say, speed]
+  );
+
+  useEffect(() => () => cancelAnimationFrame(animRafRef.current), []);
+
+  const gate = useCallback(
+    (g: string, targetQubit = selected) => {
+      if (!state) return;
+      const d = GATES[g];
+      if (!d) return;
+      const step: Step = { label: `${g} q${targetQubit}`, gate: g, q: targetQubit };
+      const baseState = cursor < steps.length ? replaySteps(bits, steps, cursor) : state;
+      animateStep(
+        baseState,
+        step,
+        `${d.eq}  on q${targetQubit}`,
+        d.m,
+        `${g} gate on q${targetQubit}: ${d.desc}`
+      );
+    },
+    [animateStep, bits, cursor, selected, state, steps]
+  );
 
   const rot = (axis: string) => {
     if (!state) return;
     const d = rotGate(axis, angle);
-    pushStep(
-      applyMatrix(state, d.m, selected, n),
-      { label: `${axis}(${angle}°) q${selected}`, gate: axis, q: selected, deg: angle },
+    const step: Step = { label: `${axis}(${angle}°) q${selected}`, gate: axis, q: selected, deg: angle };
+    const baseState = cursor < steps.length ? replaySteps(bits, steps, cursor) : state;
+    animateStep(
+      baseState,
+      step,
       `${d.eq}  on q${selected}`,
       d.m,
       `${axis}(${angle}°) on q${selected}: ${d.desc}`
@@ -604,27 +333,137 @@ export function QuantumLab() {
     const eqs: Record<string, string> = {
       CNOT: `CNOT q${control}→q${target}: |10⟩↔|11⟩ (flips target when control = 1)`,
       CZ: `CZ q${control},q${target}: |11⟩ → −|11⟩ (phase entanglement)`,
+      CU1: `CU1(${angle}°) q${control},q${target}: |11⟩ → e^{i·${angle}°}|11⟩`,
       SWAP: `SWAP q${control}↔q${target}: swaps qubit states`,
     };
-    pushStep(
-      applyTwo(state, kind, control, target, n),
-      { label: `${kind} q${control}→q${target}`, gate: kind, a: control, b: target },
+    const step: Step = {
+      label: kind === 'CU1' ? `CU1(${angle}°) q${control}→q${target}` : `${kind} q${control}→q${target}`,
+      gate: kind,
+      a: control,
+      b: target,
+      ...(kind === 'CU1' ? { deg: angle } : {}),
+    };
+    const baseState = cursor < steps.length ? replaySteps(bits, steps, cursor) : state;
+    animateStep(
+      baseState,
+      step,
       eqs[kind],
       null,
       `${kind} applied between q${control} and q${target}.`
     );
   };
 
-  const applyStepTo = (st: C[], s: Step, nn: number) =>
-    s.gate === 'CNOT' || s.gate === 'CZ' || s.gate === 'SWAP'
-      ? applyTwo(st, s.gate, s.a!, s.b!, nn)
-      : applyMatrix(st, (GATES[s.gate] || rotGate(s.gate, s.deg || 90)).m, s.q!, nn);
+  const three = (kind: string) => {
+    if (!state) return;
+    if (control === control2 || control === target || control2 === target) {
+      toast.warning('Toffoli (CCX) requires 3 distinct qubits.');
+      say('Toffoli (CCX) requires 3 distinct qubits.');
+      return;
+    }
+    const step: Step = {
+      label: `${kind} q${control},q${control2}→q${target}`,
+      gate: kind,
+      a: control,
+      b: control2,
+      c: target,
+    };
+    const baseState = cursor < steps.length ? replaySteps(bits, steps, cursor) : state;
+    animateStep(
+      baseState,
+      step,
+      `CCX q${control},q${control2}→q${target}: flips q${target} when q${control}=1 and q${control2}=1`,
+      null,
+      `Toffoli (${kind}) applied on controls q${control}, q${control2} → target q${target}.`
+    );
+  };
+
+  const startChallenge = (ch: ParChallenge) => {
+    cancelAnimationFrame(animRafRef.current);
+    setAnimating(false);
+    setTrailResetKey((k) => k + 1);
+    setActiveChallengeId(ch.id);
+    setBits(ch.bits);
+    setSelected(0);
+    setControl(0);
+    setTarget(ch.bits.length > 1 ? 1 : 0);
+    setState(initialState(ch.bits));
+    setSteps([]);
+    setCursor(0);
+    setMeasured(null);
+    setShots({});
+    setMatrix([]);
+    setEquation(`Challenge: ${ch.title} — Reach ${ch.targetLabel} in ≤ ${ch.par} gates`);
+    say(`Started challenge: ${ch.title}`);
+  };
+
+  const handleShareUrl = async () => {
+    const encoded = encodeCircuitParam(bits, steps.slice(0, cursor));
+    const url = new URL(window.location.href);
+    url.searchParams.set('c', encoded);
+    window.history.replaceState(null, '', url.toString());
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      toast.success('Shareable circuit URL copied!');
+    } catch {
+      toast.success('Shareable URL updated in address bar.');
+    }
+  };
+  const startLesson = (lesson: LessonDef) => {
+    setAnimating(false);
+    setTrailResetKey((k) => k + 1);
+    setActiveLessonId(lesson.id);
+    setLessonStepIndex(0);
+    setBits(lesson.initialBits);
+    setSelected(0);
+    setControl(0);
+    setControl2(lesson.qubits > 2 ? 1 : 0);
+    setTarget(lesson.qubits > 1 ? 1 : 0);
+    setState(initialState(lesson.initialBits));
+    setSteps([]);
+    setCursor(0);
+    setMeasured(null);
+    setShots({});
+    setMatrix([]);
+    setEquation(`Lesson: ${lesson.title} — Initialized |${lesson.initialBits.join('')}⟩`);
+    say(`Started lesson: ${lesson.title}`);
+  };
+
+  const lessonNext = () => {
+    const lesson = LESSONS.find((l) => l.id === activeLessonId) || LESSONS[0];
+    if (lessonStepIndex >= lesson.steps.length) return;
+    const item = lesson.steps[lessonStepIndex];
+    if (item.step) {
+      const baseState = cursor < steps.length ? replaySteps(bits, steps, cursor) : state || initialState(bits);
+      animateStep(baseState, item.step, `${item.title}: ${item.step.label}`, null, `${item.title}: ${item.explanation}`);
+    }
+    setLessonStepIndex((i) => i + 1);
+  };
+
+  const lessonPrev = () => {
+    if (lessonStepIndex <= 0) return;
+    const nextIdx = lessonStepIndex - 1;
+    setLessonStepIndex(nextIdx);
+    scrubTo(nextIdx);
+  };
+
+  const scrubTo = (nextCursor: number) => {
+    const clamped = Math.max(0, Math.min(steps.length, nextCursor));
+    setCursor(clamped);
+    setState(replaySteps(bits, steps, clamped));
+    setMeasured(null);
+    setEquation(
+      clamped === 0
+        ? `Initial register |${bits.join('')}⟩`
+        : `Step ${clamped}/${steps.length}: ${steps[clamped - 1].label}`
+    );
+  };
 
   const undo = () => {
     if (!steps.length) return;
     const rest = steps.slice(0, -1);
-    setState(rest.reduce((st, s) => applyStepTo(st, s, n), initial(bits)));
     setSteps(rest);
+    setCursor(rest.length);
+    setState(replaySteps(bits, rest));
     setMeasured(null);
     say('Undid last gate.');
   };
@@ -632,58 +471,34 @@ export function QuantumLab() {
   const replay = async () => {
     if (replaying || !steps.length) return;
     setReplaying(true);
-    let st = initial(bits);
+    let st = initialState(bits);
     setState(st);
+    setCursor(0);
     say('▶ Replay started: step-by-step state evolution…');
-    for (const s of steps) {
-      await new Promise((r) => setTimeout(r, 850));
-      st = applyStepTo(st, s, n);
+    const delay = Math.round(850 / speed);
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      await new Promise((r) => setTimeout(r, delay));
+      st = applyStep(st, s, n);
       setState(st);
-      setEquation(`Replay: ${s.label}`);
+      setCursor(i + 1);
+      setEquation(`Replay (${speed}×): ${s.label}`);
     }
     setReplaying(false);
     say('Replay complete.');
   };
 
   const preset = (name: string) => {
-    const conf: Record<string, { bs: number[]; seq: Step[]; note: string }> = {
-      bell: {
-        bs: [0, 0],
-        seq: [{ label: 'H q0', gate: 'H', q: 0 }, { label: 'CNOT q0→q1', gate: 'CNOT', a: 0, b: 1 }],
-        note: 'Bell state |Φ+⟩ = (|00⟩+|11⟩)/√2 — maximal 2-qubit entanglement.',
-      },
-      ghz: {
-        bs: [0, 0, 0],
-        seq: [
-          { label: 'H q0', gate: 'H', q: 0 },
-          { label: 'CNOT q0→q1', gate: 'CNOT', a: 0, b: 1 },
-          { label: 'CNOT q0→q2', gate: 'CNOT', a: 0, b: 2 },
-        ],
-        note: 'GHZ state (|000⟩+|111⟩)/√2 — 3-qubit entanglement.',
-      },
-      interf: {
-        bs: [0],
-        seq: [
-          { label: 'H q0', gate: 'H', q: 0 },
-          { label: 'Z q0', gate: 'Z', q: 0 },
-          { label: 'H q0', gate: 'H', q: 0 },
-        ],
-        note: 'Quantum Interference: H→Z→H maps |0⟩ → |1⟩ via phase inversion.',
-      },
-      phase: {
-        bs: [0],
-        seq: [{ label: 'H q0', gate: 'H', q: 0 }, { label: 'S q0', gate: 'S', q: 0 }],
-        note: 'Phase state (|0⟩+i|1⟩)/√2 — Bloch vector points along +Y.',
-      },
-    };
-    const p = conf[name];
+    const p = PRESETS.find((item) => item.id === name);
+    if (!p) return;
     setBits(p.bs);
     setSelected(0);
     setControl(0);
     setTarget(p.bs.length > 1 ? 1 : 0);
-    const st = p.seq.reduce((s, step) => applyStepTo(s, step, p.bs.length), initial(p.bs));
+    const st = replaySteps(p.bs, p.seq);
     setState(st);
     setSteps(p.seq);
+    setCursor(p.seq.length);
     setMeasured(null);
     setShots({});
     setEquation(p.note);
@@ -694,25 +509,21 @@ export function QuantumLab() {
 
   const measure = (times = 1) => {
     if (!state) return;
+    const sampled = sampleShots(probs, n, times);
     const counts = { ...shots };
-    let last = '';
-    for (let s = 0; s < times; s++) {
-      let r = Math.random();
-      let i = 0;
-      while (i < probs.length - 1 && r > probs[i]) {
-        r -= probs[i];
-        i++;
-      }
-      last = basis(i, n);
-      counts[last] = (counts[last] || 0) + 1;
+    for (const [k, v] of Object.entries(sampled.counts)) {
+      counts[k] = (counts[k] || 0) + v;
     }
     setShots(counts);
-    setMeasured(last);
+    setMeasured(sampled.last);
     if (times === 1) {
-      const idx = parseInt(last, 2);
-      setState(state.map((_, i) => c(i === idx ? 1 : 0)));
-      setEquation(`Born rule collapse: P(|${last}⟩) = ${fmt(probs[idx])} → measured |${last}⟩`);
-      say(`Collapsed to |${last}⟩.`);
+      const idx = parseInt(sampled.last, 2);
+      setCollapseSignal((s) => s + 1);
+      setState(collapseToBasis(state, sampled.last));
+      setEquation(
+        `Born rule collapse: P(|${sampled.last}⟩) = ${fmt(probs[idx])} → measured |${sampled.last}⟩`
+      );
+      say(`Collapsed to |${sampled.last}⟩.`);
     } else {
       say(`Sampled ${times} non-destructive shots. Compare histogram with theory.`);
     }
@@ -721,6 +532,7 @@ export function QuantumLab() {
   const reset = () => {
     setState(null);
     setSteps([]);
+    setCursor(0);
     setMeasured(null);
     setShots({});
     setEquation('Classical register: b ∈ {0, 1}ⁿ');
@@ -729,7 +541,7 @@ export function QuantumLab() {
   };
 
   const handleCopyQasm = async () => {
-    const qasm = toOpenQasm(n, bits, steps);
+    const qasm = toOpenQasm(n, bits, steps.slice(0, cursor));
     try {
       await navigator.clipboard.writeText(qasm);
       setCopiedQasm(true);
@@ -740,743 +552,1016 @@ export function QuantumLab() {
     }
   };
 
-  const totalShots = Object.values(shots).reduce((a, b) => a + b, 0);
-  const completedCount = ['super', 'phase', 'bell', 'ghz'].filter((k) => done[k]).length;
-
-  const CHALLENGES = [
-    { id: 'super', title: 'Create Superposition', hint: 'Convert to qubits and apply H gate to q0.' },
-    { id: 'phase', title: 'Phase Interference', hint: 'Apply X then H, or H then Z to create negative amplitude.' },
-    { id: 'bell', title: 'Bell Entanglement (2 Qubits)', hint: 'Use 2 qubits: H on q0, then CNOT q0→q1.' },
-    { id: 'ghz', title: 'GHZ State (3 Qubits)', hint: 'Use 3 qubits: H on q0, CNOT q0→q1, then CNOT q0→q2.' },
-  ];
+  // Keyboard shortcuts: H, X, Y, Z, S, T
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!state || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      const k = e.key.toUpperCase();
+      if (k in GATES) {
+        e.preventDefault();
+        gate(k);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gate, state]);
 
   return (
-    <div
-      className="relative w-full min-h-screen font-sans antialiased text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-8 lg:px-14 transition-colors overflow-x-hidden"
-      style={{
-        backgroundColor: isDark ? '#050816' : '#f4f6fc',
-        backgroundImage: isDark
-          ? 'radial-gradient(960px 520px at 10% -4%, rgba(56,189,248,0.16), transparent 60%), radial-gradient(880px 480px at 92% 2%, rgba(139,92,246,0.18), transparent 58%), radial-gradient(rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(180deg, #050816 0%, #090d1f 55%, #050816 100%)'
-          : 'radial-gradient(960px 520px at 10% -4%, rgba(99,102,241,0.16), transparent 60%), radial-gradient(880px 480px at 92% 2%, rgba(249,115,22,0.13), transparent 58%), radial-gradient(rgba(100,116,139,0.14) 1px, transparent 1px), linear-gradient(180deg, #eef2ff 0%, #f6f8fd 48%, #fff7ed 100%)',
-        backgroundSize: 'auto, auto, 24px 24px, auto',
-      }}
-    >
+    <div className="ql-root ql-stage-bg relative w-full min-h-screen font-sans antialiased py-4 px-3 sm:px-6 lg:px-8 transition-colors overflow-x-hidden pb-28 lg:pb-8">
       <SEOHead
         title="KaizenQ 3D Quantum Lab | Interactive State-Vector Simulator"
-        description="Interactive 1–3 qubit state-vector quantum simulator with drag-to-orbit 3D Bloch spheres, Dirac notation, circuit builder, and OpenQASM 2.0 export."
+        description="Interactive 1–3 qubit state-vector quantum simulator with drag-to-orbit 3D Bloch spheres, Dirac notation, circuit timeline, and OpenQASM 2.0 export."
       />
 
-      <div className="w-full space-y-6">
-        {/* Top Hero & Telemetry Strip */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-slate-200 dark:border-slate-800">
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-cyan-300 border border-indigo-200 dark:border-cyan-500/30 font-heading text-[11px] font-bold uppercase tracking-[0.1em]">
-                <Atom className="w-3.5 h-3.5" />
-                3D Quantum Simulator
+      {/* Screen-reader live state readout */}
+      <div className="sr-only" aria-live="polite">
+        {state
+          ? `Active quantum state ${stateEq}. ${reds
+              .map((r, i) => `Qubit ${i}: theta ${fmt(r.theta, 0)} degrees, phi ${fmt(r.phi, 0)} degrees.`)
+              .join(' ')}`
+          : 'Classical register ready. Convert bits to qubits to begin.'}
+      </div>
+
+      <div className="w-full space-y-4">
+        {/* Top Command Bar */}
+        <header className="ql-panel rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="p-2 rounded-xl bg-indigo-50 dark:bg-cyan-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-200/70 dark:border-cyan-500/30">
+                <Atom className="w-5 h-5" />
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-mono tabular-nums text-[11px] font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {completedCount}/4 Missions
-              </span>
+              <div>
+                <h1 className="font-heading text-lg sm:text-xl font-extrabold tracking-[-0.02em] text-slate-900 dark:text-white leading-tight">
+                  KaizenQ Quantum Lab
+                </h1>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Interactive 3D State-Vector Studio
+                </p>
+              </div>
             </div>
 
-            <h1 className="font-heading text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold tracking-[-0.025em] leading-[1.12] text-slate-900 dark:text-white">
-              KaizenQ Quantum Lab
-            </h1>
-            <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300/90">
-              Exact 1–3 qubit state-vector engine with interactive 3D Bloch spheres (drag to orbit), live Dirac equations, density matrices, and OpenQASM 2.0 export.
-            </p>
+            {/* Mode Switcher */}
+            <div
+              role="group"
+              aria-label="Lab Mode"
+              className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            >
+              {(['learn', 'free', 'challenge'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setMode(m);
+                    if (m === 'challenge') setActiveInspectorTab('challenges');
+                    if (m === 'learn') {
+                      const l = LESSONS.find((item) => item.id === activeLessonId) || LESSONS[0];
+                      startLesson(l);
+                    }
+                  }}
+                  className={`ql-focus px-2.5 py-1 rounded-lg text-[11px] font-heading font-bold capitalize cursor-pointer transition-colors ${
+                    mode === m
+                      ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Preset Experiments Bar */}
+          {/* Presets + XP + Tour */}
           <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: 'bell', label: 'Bell State' },
-              { id: 'ghz', label: 'GHZ (3Q)' },
-              { id: 'interf', label: 'Interference' },
-              { id: 'phase', label: 'Phase +Y' },
-            ].map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => preset(p.id)}
-                className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-cyan-500 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Step 1: Register Initialization */}
-        <section className="py-5 border-b border-slate-200/70 dark:border-slate-800/70 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-                <span>1. Quantum Register ({n} {n === 1 ? 'Qubit' : 'Qubits'})</span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {state
-                  ? 'Quantum register active. Apply gates below or reset to change qubit count.'
-                  : 'Click a bit to toggle 0/1, adjust qubit count (1–3), then convert to qubits.'}
-              </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => preset(p.id)}
+                  className="ql-focus px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-cyan-400 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
+
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-mono tabular-nums text-[11px] font-semibold">
+              <Award className="w-3.5 h-3.5" />
+              {xp} / 90 XP ({completedCount}/4)
+            </span>
+
+            <button
+              type="button"
+              onClick={handleShareUrl}
+              title="Copy shareable circuit URL"
+              className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Share</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setNoise((prev) => ({ ...prev, enabled: !prev.enabled }))}
+              title="Toggle density-matrix Noise Mode"
+              className={`ql-focus px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                noise.enabled
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80'
+              }`}
+            >
+              <Waves className="w-3.5 h-3.5" />
+              <span>{noise.enabled ? 'Noise On' : 'Noise'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTourStep(0)}
+              title="Open 4-step guided tour"
+              className="ql-focus p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-300 cursor-pointer"
+              aria-label="Open guided tour"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
 
             {state && (
               <button
                 type="button"
                 onClick={reset}
-                className="px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="ql-focus px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Register</span>
+                <span>Reset</span>
               </button>
             )}
           </div>
+        </header>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {bits.map((b, i) => (
-              <button
-                key={i}
-                type="button"
-                disabled={Boolean(state)}
-                onClick={() => setBits(bits.map((x, j) => (j === i ? 1 - x : x)))}
-                className={`w-16 h-20 rounded-2xl border-2 flex flex-col items-center justify-center font-black transition-all ${
-                  b
-                    ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
-                    : 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-cyan-300'
-                } ${state ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:scale-105'}`}
-              >
-                <span className="text-2xl leading-none">{b}</span>
-                <span className="text-[10px] font-mono mt-1 opacity-80">q{i}</span>
-              </button>
-            ))}
-
-            {!state && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={n >= 3}
-                  onClick={() => setBits([...bits, 0])}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                >
-                  + Add Qubit
-                </button>
-                <button
-                  type="button"
-                  disabled={n <= 1}
-                  onClick={() => setBits(bits.slice(0, -1))}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold disabled:opacity-40 cursor-pointer"
-                >
-                  − Remove
-                </button>
-                <button
-                  type="button"
-                  onClick={() => convert()}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-black shadow-lg shadow-indigo-500/20 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Convert Bits → Qubits</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Live Dirac Equation Telemetry Banner */}
-        <section className="py-5 border-b border-slate-200/70 dark:border-slate-800/70 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-cyan-400 flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5" />
-              Live Dirac State &amp; Operator Telemetry
-            </span>
-            {state && (
-              <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-                Σ|αᵢ|² = {fmt(probs.reduce((a, b) => a + b, 0))} ✓
+        {/* Noise Mode Controls Bar */}
+        {noise.enabled && (
+          <div className="ql-panel rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-heading font-bold text-amber-700 dark:text-amber-300">
+                Noise Channel (Density Matrix):
               </span>
-            )}
+              {(['bit-flip', 'phase-flip', 'depolarizing'] as NoiseKind[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setNoise((prev) => ({ ...prev, kind: k }))}
+                  className={`ql-focus px-2.5 py-1 rounded-lg font-mono text-[11px] cursor-pointer ${
+                    noise.kind === k
+                      ? 'bg-amber-500 text-white font-bold'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 font-mono text-[11px]">
+              <span>p = {Math.round(noise.probability * 100)}%</span>
+              <input
+                aria-label="Noise probability"
+                type="range"
+                min={0}
+                max={40}
+                step={5}
+                value={Math.round(noise.probability * 100)}
+                onChange={(e) =>
+                  setNoise((prev) => ({ ...prev, probability: +e.target.value / 100 }))
+                }
+                className="ql-focus w-28 accent-amber-500"
+              />
+            </div>
           </div>
-          <div className="font-mono text-xs sm:text-sm space-y-1.5 break-words">
-            <div className="text-slate-700 dark:text-slate-300">{equation}</div>
-            <div className="text-amber-600 dark:text-amber-300 text-sm sm:text-base font-bold">{stateEq}</div>
-            {matrix.length > 0 && (
-              <div className="text-indigo-600 dark:text-indigo-300 text-xs pt-1 space-y-0.5">
-                {matrix.map((r, i) => (
-                  <div key={i}>{r}</div>
-                ))}
-              </div>
-            )}
-            {conc !== null && (
-              <div className="text-xs text-sky-700 dark:text-cyan-300 pt-1">
-                Concurrence C = {fmt(conc)}{' '}
-                {conc > 0.99 ? '(Maximally Entangled)' : conc < 0.01 ? '(Separable)' : '(Partially Entangled)'}
-              </div>
-            )}
-          </div>
-        </section>
+        )}
 
-        {state && (
-          <>
-            {/* Main 2-Column Interactive Studio */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-              {/* Left (7 cols): 3D Bloch Spheres + Circuit */}
-              <div className="xl:col-span-7 space-y-6">
-                {/* 3D Bloch Spheres */}
-                <section className="py-2 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
-                        <Compass className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-                        <span>2. Interactive 3D Bloch Spheres</span>
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Drag any sphere to orbit in 3D. Shorter arrow (|r| &lt; 1) indicates entanglement.
-                      </p>
-                    </div>
+        {/* Target-State Challenge Mode */}
+        {mode === 'challenge' && (
+          <ChallengePanel
+            activeId={activeChallengeId}
+            state={state}
+            gateCount={cursor}
+            solvedIds={solvedChallenges}
+            onSelectChallenge={startChallenge}
+          />
+        )}
+
+        {/* Interactive Lessons Panel (Learn Mode) */}
+        {mode === 'learn' && (
+          <LessonPanel
+            activeLessonId={activeLessonId}
+            lessonStepIndex={lessonStepIndex}
+            onSelectLesson={startLesson}
+            onNextStep={lessonNext}
+            onPrevStep={lessonPrev}
+            onRestartLesson={() => {
+              const l = LESSONS.find((item) => item.id === activeLessonId) || LESSONS[0];
+              startLesson(l);
+            }}
+          />
+        )}
+
+        {/* Main 3-Column Studio: Gate Dock | Hero 3D Stage | State & Entanglement */}
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_300px] gap-4 items-start">
+          {/* Left Gate Dock (Desktop) */}
+          <div className="hidden lg:block">
+            <GateDock
+              n={n}
+              disabled={!state}
+              selected={selected}
+              onSelectQubit={setSelected}
+              control={control}
+              control2={control2}
+              target={target}
+              onChangeControl={setControl}
+              onChangeControl2={setControl2}
+              onChangeTarget={setTarget}
+              angle={angle}
+              onChangeAngle={setAngle}
+              onApplyGate={(g) => gate(g)}
+              onApplyRot={rot}
+              onApplyTwo={two}
+              onApplyThree={three}
+            />
+          </div>
+
+          {/* Center Hero 3D Stage */}
+          <section
+            aria-label="3D Quantum Stage"
+            className="ql-panel rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm min-h-[420px] flex flex-col justify-between"
+          >
+            {/* Stage Sub-header: Classical-to-Quantum Register + Spin Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/80">
+              <div className="flex flex-wrap items-center gap-2">
+                {bits.map((b, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={Boolean(state)}
+                    onClick={() => setBits(bits.map((x, j) => (j === i ? 1 - x : x)))}
+                    aria-label={`Classical bit q${i}, value ${b}`}
+                    className={`ql-focus w-11 h-12 rounded-xl border-2 flex flex-col items-center justify-center font-heading font-bold transition-all ${
+                      b
+                        ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300'
+                        : 'border-indigo-500 dark:border-cyan-500 bg-indigo-50 dark:bg-cyan-950/30 text-indigo-700 dark:text-cyan-300'
+                    } ${state ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer hover:scale-105'}`}
+                  >
+                    <span className="text-base leading-none">{b}</span>
+                    <span className="text-[9px] font-mono opacity-80">q{i}</span>
+                  </button>
+                ))}
+
+                {!state && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setAutoRotate((v) => !v)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      disabled={n >= MAX_QUBITS}
+                      onClick={() => setBits([...bits, 0])}
+                      className="ql-focus px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold disabled:opacity-40 cursor-pointer"
                     >
-                      {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{autoRotate ? 'Pause Spin' : 'Auto-Spin'}</span>
+                      + Qubit (max {MAX_QUBITS})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={n <= 1}
+                      onClick={() => setBits(bits.slice(0, -1))}
+                      className="ql-focus px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => convert()}
+                      className="ql-focus px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-cyan-500 dark:to-indigo-500 text-white dark:text-slate-950 text-xs font-heading font-bold shadow-md inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Convert Bits → Qubits</span>
                     </button>
                   </div>
+                )}
+              </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {state && !liteMode && (
+                  <div
+                    role="group"
+                    aria-label="3D Stage View"
+                    className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/80 p-0.5 text-[11px] font-semibold"
+                  >
+                    {(
+                      [
+                        { id: 'bloch', label: 'Bloch' },
+                        { id: 'towers', label: 'Towers' },
+                        { id: 'circuit', label: '3D Circuit' },
+                      ] as const
+                    ).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setStageView(v.id)}
+                        className={`ql-focus px-2 py-1 rounded-lg cursor-pointer transition-colors ${
+                          stageView === v.id
+                            ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 font-bold'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setResetViewSignal((s) => s + 1)}
+                  title="Reset 3D camera view"
+                  className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Reset View</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLiteMode((v) => !v)}
+                  title="Toggle between 3D WebGL and 2D Lite fallback"
+                  className={`ql-focus px-2.5 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                    liteMode
+                      ? 'border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{liteMode ? '2D Lite' : '3D WebGL'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoRotate((v) => !v)}
+                  className="ql-focus px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{autoRotate ? 'Pause' : 'Spin'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3D Bloch Spheres Stage */}
+            {state ? (
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'copy';
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const g = e.dataTransfer.getData('text/plain');
+                  if (g) gate(g, selected);
+                }}
+                className="w-full"
+              >
+                {liteMode ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 place-items-center py-2">
                     {reds.map((r, i) => (
-                      <BlochCanvas
+                      <BlochCanvas2D
                         key={i}
                         vec={r.vec}
                         isDark={isDark}
                         autoRotate={autoRotate}
                         selected={selected === i}
                         onSelect={() => setSelected(i)}
+                        onDropGate={(g) => {
+                          setSelected(i);
+                          gate(g, i);
+                        }}
                         label={`Qubit ${i}`}
                         sub={`|r|=${fmt(r.len, 2)} • θ=${fmt(r.theta, 0)}° • φ=${fmt(r.phi, 0)}°`}
                       />
                     ))}
                   </div>
-                </section>
+                ) : (
+                  <Suspense
+                    fallback={
+                      <div className="h-[360px] sm:h-[420px] flex items-center justify-center text-xs font-mono text-slate-500 dark:text-slate-400">
+                        Loading 3D WebGL Quantum Stage…
+                      </div>
+                    }
+                  >
+                    <QuantumStage3D
+                      state={state}
+                      reds={reds}
+                      conc={conc}
+                      steps={steps}
+                      cursor={cursor}
+                      replaying={replaying}
+                      stageView={stageView}
+                      noiseActive={noise.enabled}
+                      isDark={isDark}
+                      selected={selected}
+                      autoRotate={autoRotate}
+                      animating={animating}
+                      resetSignal={resetViewSignal}
+                      trailResetKey={trailResetKey}
+                      collapseSignal={collapseSignal}
+                      onSelect={setSelected}
+                    />
+                  </Suspense>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 space-y-3">
+                <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-cyan-500/15 border border-indigo-200 dark:border-cyan-500/30 flex items-center justify-center text-indigo-600 dark:text-cyan-300">
+                  <Compass className="w-8 h-8" />
+                </div>
+                <h2 className="font-heading text-base font-bold text-slate-900 dark:text-white">
+                  Ready to Launch {n}-Qubit Stage
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
+                  Toggle your classical bits above and click <strong>Convert Bits → Qubits</strong>, or choose a preset in the top bar to jump straight into Bell or GHZ entanglement.
+                </p>
+              </div>
+            )}
 
-                {/* Quantum Circuit Diagram + OpenQASM Export */}
-                <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-                      <span>3. Quantum Circuit Diagram</span>
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={undo}
-                        disabled={!steps.length}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <Undo2 className="w-3.5 h-3.5" />
-                        <span>Undo</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={replay}
-                        disabled={!steps.length || replaying}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        <span>{replaying ? 'Playing...' : 'Replay'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleCopyQasm}
-                        className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedQasm ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedQasm ? 'Copied QASM' : 'Copy OpenQASM'}</span>
-                      </button>
-                    </div>
-                  </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+              <span>Drag any sphere to orbit in 3D • Drop gates directly onto a sphere</span>
+              <span className="font-mono">Shorter |r| &lt; 1 = Entangled / Mixed</span>
+            </div>
+          </section>
 
-                  <div className="overflow-x-auto rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3">
-                    <svg
-                      width={Math.max(420, 130 + steps.length * 92)}
-                      height={n * 56 + 30}
-                      role="img"
-                      aria-label="Quantum circuit"
+          {/* Right Telemetry Panel (Desktop) */}
+          <div className="hidden lg:block">
+            <StateInspectorPanel
+              n={n}
+              hasState={Boolean(state)}
+              stateEq={stateEq}
+              equation={equation}
+              matrix={matrix}
+              probs={probs}
+              reds={reds}
+              conc={conc}
+              measured={measured}
+              shots={shots}
+              noiseActive={noise.enabled}
+              onMeasure={measure}
+            />
+          </div>
+        </div>
+
+        {/* Bottom Circuit Timeline: scrub, play, step, speed, undo + SVG */}
+        {state && (
+          <section
+            aria-label="Circuit Timeline"
+            className="ql-panel rounded-2xl border p-4 space-y-3 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em] flex items-center gap-1.5 mr-2">
+                  <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-cyan-400" />
+                  <span>Circuit Timeline</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => scrubTo(cursor - 1)}
+                  disabled={cursor <= 0 || replaying}
+                  aria-label="Step backward"
+                  className="ql-focus p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={replay}
+                  disabled={!steps.length || replaying}
+                  className="ql-focus px-3 py-1.5 rounded-lg bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{replaying ? 'Playing...' : 'Play'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrubTo(cursor + 1)}
+                  disabled={cursor >= steps.length || replaying}
+                  aria-label="Step forward"
+                  className="ql-focus p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Speed */}
+                <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-[11px] font-mono">
+                  {([0.5, 1, 2] as const).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setSpeed(sp)}
+                      className={`ql-focus px-2 py-1 cursor-pointer ${
+                        speed === sp
+                          ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 font-bold'
+                          : 'bg-white/70 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300'
+                      }`}
                     >
-                      {bits.map((_, q) => (
-                        <g key={q}>
-                          <text
-                            x={8}
-                            y={q * 56 + 40}
-                            fontWeight="bold"
-                            fontSize={13}
-                            fill={isDark ? '#38bdf8' : '#4c1d95'}
-                          >
-                            q{q} |{bits[q]}⟩
-                          </text>
-                          <line
-                            x1={70}
-                            y1={q * 56 + 35}
-                            x2={120 + steps.length * 92}
-                            y2={q * 56 + 35}
-                            stroke={isDark ? '#334155' : '#a78bfa'}
-                            strokeWidth={2}
-                          />
-                        </g>
-                      ))}
-                      {steps.map((s, i) => {
-                        const x = 100 + i * 92;
-                        if (s.a !== undefined) {
-                          return (
-                            <g key={i}>
-                              <line
-                                x1={x}
-                                y1={s.a * 56 + 35}
-                                x2={x}
-                                y2={s.b! * 56 + 35}
-                                stroke="#f97316"
-                                strokeWidth={2.5}
-                              />
-                              <circle cx={x} cy={s.a * 56 + 35} r={6.5} fill="#f97316" />
-                              <circle
-                                cx={x}
-                                cy={s.b! * 56 + 35}
-                                r={15}
-                                fill={isDark ? '#0f172a' : '#fff'}
-                                stroke="#f97316"
-                                strokeWidth={2.5}
-                              />
-                              <text
-                                x={x}
-                                y={s.b! * 56 + 40}
-                                textAnchor="middle"
-                                fontWeight="bold"
-                                fill="#f97316"
-                              >
-                                {s.gate === 'SWAP' ? '×' : s.gate === 'CZ' ? 'Z' : '⊕'}
-                              </text>
-                              <text
-                                x={x}
-                                y={n * 56 + 24}
-                                textAnchor="middle"
-                                fontSize={10.5}
-                                fill={isDark ? '#94a3b8' : '#6d28d9'}
-                              >
-                                {s.label}
-                              </text>
-                            </g>
-                          );
-                        }
-                        return (
-                          <g key={i}>
-                            <rect
-                              x={x - 24}
-                              y={s.q! * 56 + 13}
-                              width={48}
-                              height={44}
-                              rx={10}
-                              fill={isDark ? '#0284c7' : '#6d28d9'}
-                            />
-                            <text
-                              x={x}
-                              y={s.q! * 56 + 40}
-                              textAnchor="middle"
-                              fontWeight="bold"
-                              fill="#fff"
-                              fontSize={s.gate.length > 2 ? 10.5 : 15}
-                            >
-                              {s.gate}
-                              {s.deg ? `${s.deg}°` : ''}
-                            </text>
-                            <text
-                              x={x}
-                              y={n * 56 + 24}
-                              textAnchor="middle"
-                              fontSize={10.5}
-                              fill={isDark ? '#94a3b8' : '#6d28d9'}
-                            >
-                              {s.label}
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {steps.length === 0 && (
-                        <text x={90} y={40} fontSize={13} fill={isDark ? '#64748b' : '#6d28d9'}>
-                          Apply a quantum gate to build your circuit…
-                        </text>
-                      )}
-                    </svg>
-                  </div>
-                </section>
+                      {sp}×
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Right (5 cols): Gates + Measurement */}
-              <div className="xl:col-span-5 space-y-6">
-                {/* Gate Palette */}
-                <section className="py-2 space-y-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
-                      <Sliders className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-                      <span>4. Quantum Gate Palette</span>
-                    </h2>
-                    <select
-                      value={selected}
-                      onChange={(e) => setSelected(+e.target.value)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold"
-                    >
-                      {bits.map((_, i) => (
-                        <option key={i} value={i}>
-                          Target: Qubit {i}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Scrubber */}
+              <div className="flex-1 min-w-[180px] max-w-md flex items-center gap-2">
+                <input
+                  aria-label="Timeline step scrubber"
+                  type="range"
+                  min={0}
+                  max={steps.length}
+                  value={cursor}
+                  disabled={replaying || steps.length === 0}
+                  onChange={(e) => scrubTo(+e.target.value)}
+                  className="ql-focus w-full accent-indigo-600 dark:accent-cyan-400"
+                />
+                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                  {cursor}/{steps.length}
+                </span>
+              </div>
 
-                  <div className="grid grid-cols-3 gap-2">
-                    {Object.entries(GATES).map(([key, def]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => gate(key)}
-                        title={`${def.name}: ${def.desc}`}
-                        className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-heading font-bold text-sm shadow-sm cursor-pointer flex flex-col items-center transition-transform active:scale-97"
-                      >
-                        <span className="tracking-wide">{key}</span>
-                        <span className="font-sans text-[10px] font-medium opacity-85 truncate max-w-full">
-                          {def.name.split(' ')[0]}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Parametric Rotations */}
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold">Rotation Angle θ = {angle}°</span>
-                      <div className="flex gap-1">
-                        {[45, 90, 180, 270].map((a) => (
-                          <button
-                            key={a}
-                            type="button"
-                            onClick={() => setAngle(a)}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
-                              angle === a
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            {a}°
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={360}
-                      step={15}
-                      value={angle}
-                      onChange={(e) => setAngle(+e.target.value)}
-                      className="w-full accent-indigo-600"
-                    />
-                    <div className="grid grid-cols-3 gap-2">
-                      {['Rx', 'Ry', 'Rz'].map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => rot(g)}
-                          className="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-indigo-400 text-xs font-bold cursor-pointer"
-                        >
-                          {g}({angle}°)
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 2-Qubit Entangling Gates */}
-                  {n >= 2 && (
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold">2-Qubit Gates</span>
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={control}
-                            onChange={(e) => setControl(+e.target.value)}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold"
-                          >
-                            {bits.map((_, i) => (
-                              <option key={i} value={i}>
-                                Ctrl q{i}
-                              </option>
-                            ))}
-                          </select>
-                          <span>→</span>
-                          <select
-                            value={target}
-                            onChange={(e) => setTarget(+e.target.value)}
-                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold"
-                          >
-                            {bits.map((_, i) => (
-                              <option key={i} value={i}>
-                                Tgt q{i}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {['CNOT', 'CZ', 'SWAP'].map((g) => (
-                          <button
-                            key={g}
-                            type="button"
-                            onClick={() => two(g)}
-                            className="py-2 px-3 rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50 dark:bg-orange-950/30 hover:border-orange-400 text-orange-700 dark:text-orange-300 text-xs font-extrabold cursor-pointer"
-                          >
-                            {g}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+              {/* Undo + OpenQASM */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={undo}
+                  disabled={!steps.length || replaying}
+                  className="ql-focus px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                  <span>Undo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyQasm}
+                  className="ql-focus px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedQasm ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
                   )}
-                </section>
-
-                {/* Measurement & Shots */}
-                <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
-                  <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em]">
-                    5. Measurement &amp; Born Probabilities
-                  </h2>
-
-                  <div className="space-y-2.5">
-                    {probs.map((p, i) => (
-                      <div key={i} className="space-y-1">
-                        <div className="flex justify-between text-xs font-mono tabular-nums">
-                          <span className="font-bold">|{basis(i, n)}⟩</span>
-                          <span>{(p * 100).toFixed(1)}%</span>
-                        </div>
-                        <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-orange-500 transition-all duration-300"
-                            style={{ width: `${p * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => measure(1)}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
-                    >
-                      Measure (Collapse)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => measure(100)}
-                      className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
-                    >
-                      100 Shots
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => measure(1000)}
-                      className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
-                    >
-                      1000 Shots
-                    </button>
-                  </div>
-
-                  {measured && (
-                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                      Last Measurement Result: <span className="font-mono text-sm">|{measured}⟩</span>
-                    </div>
-                  )}
-
-                  {totalShots > 0 && (
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs space-y-1">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-sans font-bold">
-                        Shot Histogram ({totalShots} total)
-                      </div>
-                      {Object.entries(shots)
-                        .sort()
-                        .map(([k, v]) => (
-                          <div key={k} className="flex justify-between">
-                            <span>|{k}⟩</span>
-                            <span>
-                              {v} ({((v / totalShots) * 100).toFixed(1)}%)
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </section>
+                  <span>{copiedQasm ? 'Copied QASM' : 'Copy OpenQASM'}</span>
+                </button>
               </div>
             </div>
 
-            {/* Bottom Inspector Tabs: State Vector / Density Matrix / Missions */}
-            <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-                {[
-                  { id: 'state' as const, label: 'State Vector & Interference' },
-                  { id: 'density' as const, label: 'Reduced Density & Entropy' },
-                  { id: 'challenges' as const, label: `Guided Missions (${completedCount}/4)` },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveInspectorTab(tab.id)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                      activeInspectorTab === tab.id
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
+            {/* SVG Circuit */}
+            <div className="overflow-x-auto rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 p-3">
+              <svg
+                width={Math.max(420, 130 + steps.length * 92)}
+                height={n * 54 + 26}
+                role="img"
+                aria-label="Quantum circuit diagram"
+              >
+                {bits.map((_, q) => (
+                  <g key={q}>
+                    <text
+                      x={8}
+                      y={q * 54 + 38}
+                      fontWeight="bold"
+                      fontSize={12.5}
+                      fill={isDark ? '#22d3ee' : '#4f46e5'}
+                    >
+                      q{q} |{bits[q]}⟩
+                    </text>
+                    <line
+                      x1={70}
+                      y1={q * 54 + 33}
+                      x2={120 + steps.length * 92}
+                      y2={q * 54 + 33}
+                      stroke={isDark ? '#334155' : '#a5b4fc'}
+                      strokeWidth={2}
+                    />
+                  </g>
                 ))}
-              </div>
+                {steps.map((s, i) => {
+                  const x = 100 + i * 92;
+                  const active = i < cursor;
+                  const op = active ? 1 : 0.35;
+                  if (s.gate === 'CCX' && s.a !== undefined && s.b !== undefined && s.c !== undefined) {
+                    const ys = [s.a * 54 + 33, s.b * 54 + 33, s.c * 54 + 33];
+                    return (
+                      <g key={i} opacity={op} onClick={() => scrubTo(i + 1)} className="cursor-pointer">
+                        <line
+                          x1={x}
+                          y1={Math.min(...ys)}
+                          x2={x}
+                          y2={Math.max(...ys)}
+                          stroke="#10b981"
+                          strokeWidth={2.5}
+                        />
+                        <circle cx={x} cy={ys[0]} r={5.5} fill="#10b981" />
+                        <circle cx={x} cy={ys[1]} r={5.5} fill="#10b981" />
+                        <circle
+                          cx={x}
+                          cy={ys[2]}
+                          r={14}
+                          fill={isDark ? '#050816' : '#fff'}
+                          stroke="#10b981"
+                          strokeWidth={2.5}
+                        />
+                        <text x={x} y={ys[2] + 5} textAnchor="middle" fontWeight="bold" fill="#10b981">
+                          ⊕
+                        </text>
+                        <text x={x} y={n * 54 + 20} textAnchor="middle" fontSize={10} fill={isDark ? '#94a3b8' : '#4f46e5'}>
+                          {s.label}
+                        </text>
+                      </g>
+                    );
+                  }
+                  if (s.a !== undefined) {
+                    return (
+                      <g key={i} opacity={op} onClick={() => scrubTo(i + 1)} className="cursor-pointer">
+                        <line
+                          x1={x}
+                          y1={s.a * 54 + 33}
+                          x2={x}
+                          y2={s.b! * 54 + 33}
+                          stroke="#f59e0b"
+                          strokeWidth={2.5}
+                        />
+                        <circle cx={x} cy={s.a * 54 + 33} r={6} fill="#f59e0b" />
+                        <circle
+                          cx={x}
+                          cy={s.b! * 54 + 33}
+                          r={14}
+                          fill={isDark ? '#050816' : '#fff'}
+                          stroke="#f59e0b"
+                          strokeWidth={2.5}
+                        />
+                        <text
+                          x={x}
+                          y={s.b! * 54 + 38}
+                          textAnchor="middle"
+                          fontWeight="bold"
+                          fill="#f59e0b"
+                        >
+                          {s.gate === 'SWAP' ? '×' : s.gate === 'CZ' ? 'Z' : '⊕'}
+                        </text>
+                        <text
+                          x={x}
+                          y={n * 54 + 20}
+                          textAnchor="middle"
+                          fontSize={10}
+                          fill={isDark ? '#94a3b8' : '#4f46e5'}
+                        >
+                          {s.label}
+                        </text>
+                      </g>
+                    );
+                  }
+                  return (
+                    <g key={i} opacity={op} onClick={() => scrubTo(i + 1)} className="cursor-pointer">
+                      <rect
+                        x={x - 24}
+                        y={s.q! * 54 + 12}
+                        width={48}
+                        height={42}
+                        rx={10}
+                        fill={isDark ? '#0891b2' : '#4f46e5'}
+                      />
+                      <text
+                        x={x}
+                        y={s.q! * 54 + 38}
+                        textAnchor="middle"
+                        fontWeight="bold"
+                        fill="#fff"
+                        fontSize={s.gate.length > 2 ? 10.5 : 14}
+                      >
+                        {s.gate}
+                        {s.deg ? `${s.deg}°` : ''}
+                      </text>
+                      <text
+                        x={x}
+                        y={n * 54 + 20}
+                        textAnchor="middle"
+                        fontSize={10}
+                        fill={isDark ? '#94a3b8' : '#4f46e5'}
+                      >
+                        {s.label}
+                      </text>
+                    </g>
+                  );
+                })}
+                {steps.length === 0 && (
+                  <text x={90} y={38} fontSize={12.5} fill={isDark ? '#64748b' : '#4f46e5'}>
+                    Apply a quantum gate to build your circuit…
+                  </text>
+                )}
+              </svg>
+            </div>
+          </section>
+        )}
 
-              {activeInspectorTab === 'state' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-                        {['Basis', 'Amplitude α', '|α|', 'Phase ∠α', 'P = |α|²', 'Interference Re(α)'].map((h) => (
-                          <th key={h} className="p-2.5 border border-slate-200 dark:border-slate-800 text-left font-bold">
-                            {h}
-                          </th>
-                        ))}
+        {/* Detailed Inspector Tabs (Desktop) */}
+        <section className="hidden lg:block ql-panel rounded-2xl border p-4 space-y-4 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
+            {[
+              { id: 'state' as const, label: 'State Vector & Interference' },
+              { id: 'density' as const, label: 'Reduced Density & Entropy' },
+              { id: 'challenges' as const, label: `Guided Missions (${completedCount}/4)` },
+              { id: 'log' as const, label: 'Execution Log' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveInspectorTab(tab.id)}
+                className={`ql-focus px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                  activeInspectorTab === tab.id
+                    ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {activeInspectorTab === 'state' && state && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+                    {['Basis', 'Amplitude α', '|α|', 'Phase ∠α', 'P = |α|²', 'Interference Re(α)'].map(
+                      (h) => (
+                        <th
+                          key={h}
+                          className="p-2.5 border border-slate-200 dark:border-slate-800 text-left font-bold"
+                        >
+                          {h}
+                        </th>
+                      )
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.map((a, i) => {
+                    const m = mag(a);
+                    const ph = phaseDeg(a);
+                    return (
+                      <tr key={i} className={`font-mono tabular-nums ${m < 0.0005 ? 'opacity-45' : ''}`}>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-bold">
+                          |{basis(i, n)}⟩
+                        </td>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmtC(a)}</td>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(m)}</td>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                          {fmt(ph, 0)}°
+                        </td>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                          {(probs[i] * 100).toFixed(1)}%
+                        </td>
+                        <td className="p-2.5 border border-slate-200 dark:border-slate-800 min-w-[160px]">
+                          <div className="relative h-3 bg-slate-100 dark:bg-slate-800 rounded-full">
+                            <div className="absolute left-1/2 top-0 w-0.5 h-3 bg-slate-400" />
+                            <div
+                              className={`absolute top-0.5 h-2 rounded-full transition-all duration-300 ${
+                                a.re >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                              style={{
+                                left: a.re >= 0 ? '50%' : `${50 + a.re * 50}%`,
+                                width: `${Math.abs(a.re) * 50}%`,
+                              }}
+                            />
+                          </div>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {state.map((a, i) => {
-                        const mag = Math.hypot(a.re, a.im);
-                        const ph = mag > 1e-9 ? (Math.atan2(a.im, a.re) * 180) / Math.PI : 0;
-                        return (
-                          <tr
-                            key={i}
-                            className={`font-mono ${mag < 0.0005 ? 'opacity-45' : ''}`}
-                          >
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-bold">
-                              |{basis(i, n)}⟩
-                            </td>
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmtC(a)}</td>
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(mag)}</td>
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(ph, 0)}°</td>
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800">
-                              {(probs[i] * 100).toFixed(1)}%
-                            </td>
-                            <td className="p-2.5 border border-slate-200 dark:border-slate-800 min-w-[160px]">
-                              <div className="relative h-3 bg-slate-100 dark:bg-slate-800 rounded-full">
-                                <div className="absolute left-1/2 top-0 w-0.5 h-3 bg-slate-400" />
-                                <div
-                                  className={`absolute top-0.5 h-2 rounded-full transition-all duration-300 ${
-                                    a.re >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
-                                  }`}
-                                  style={{
-                                    left: a.re >= 0 ? '50%' : `${50 + a.re * 50}%`,
-                                    width: `${Math.abs(a.re) * 50}%`,
-                                  }}
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-              {activeInspectorTab === 'density' && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-                        {['Qubit', '⟨X⟩', '⟨Y⟩', '⟨Z⟩', 'Purity Tr(ρ²)', 'Entropy S (bits)', 'Reduced ρ diag'].map(
-                          (h) => (
-                            <th key={h} className="p-2.5 border border-slate-200 dark:border-slate-800 text-left font-bold">
-                              {h}
-                            </th>
-                          )
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reds.map((r, i) => (
-                        <tr key={i} className="font-mono">
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-bold">q{i}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(r.vec[0])}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(r.vec[1])}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(r.vec[2])}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(r.purity)}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">{fmt(r.entropy)}</td>
-                          <td className="p-2.5 border border-slate-200 dark:border-slate-800">
-                            ({fmt(r.r00)}, {fmt(r.r11)})
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+          {activeInspectorTab === 'density' && state && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
+                    {['Qubit', '⟨X⟩', '⟨Y⟩', '⟨Z⟩', 'Purity Tr(ρ²)', 'Entropy S (bits)', 'Reduced ρ diag'].map(
+                      (h) => (
+                        <th
+                          key={h}
+                          className="p-2.5 border border-slate-200 dark:border-slate-800 text-left font-bold"
+                        >
+                          {h}
+                        </th>
+                      )
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {reds.map((r, i) => (
+                    <tr key={i} className="font-mono tabular-nums">
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800 font-bold">
+                        q{i}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        {fmt(r.vec[0])}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        {fmt(r.vec[1])}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        {fmt(r.vec[2])}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        {fmt(r.purity)}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        {fmt(r.entropy)}
+                      </td>
+                      <td className="p-2.5 border border-slate-200 dark:border-slate-800">
+                        ({fmt(r.r00)}, {fmt(r.r11)})
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-              {activeInspectorTab === 'challenges' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {CHALLENGES.map((ch) => (
+          {activeInspectorTab === 'challenges' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {MISSIONS.map((ch) => (
+                <div
+                  key={ch.id}
+                  className={`p-4 rounded-xl border flex items-start gap-3 ${
+                    done[ch.id]
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
+                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  {done[ch.id] ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
+                  )}
+                  <div className="space-y-1">
+                    <div className="text-xs font-extrabold flex items-center gap-2">
+                      <span>{ch.title}</span>
+                      <span className="text-amber-600 dark:text-amber-400 font-mono">
+                        +{ch.pts} XP
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                      <Info className="w-3 h-3 shrink-0" />
+                      <span>{ch.hint}</span>
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {activeInspectorTab === 'log' && (
+            <div className="space-y-1 font-mono text-xs">
+              {log.map((l, i) => (
+                <div
+                  key={i}
+                  className={
+                    i === 0
+                      ? 'text-indigo-600 dark:text-cyan-400 font-semibold'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }
+                >
+                  {i === 0 ? '▶ ' : '• '}
+                  {l}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Mobile Bottom Sheet (< lg): Keeps 3D stage on top */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md shadow-2xl">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200/70 dark:border-slate-800">
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: 'gates', label: 'Gates' },
+                { id: 'telemetry', label: 'State & Prob' },
+                { id: 'inspector', label: 'Missions & Log' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setMobileSheetTab(t.id);
+                  setMobileSheetOpen(true);
+                }}
+                className={`ql-focus px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                  mobileSheetOpen && mobileSheetTab === t.id
+                    ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen((v) => !v)}
+            aria-label={mobileSheetOpen ? 'Collapse bottom sheet' : 'Expand bottom sheet'}
+            className="ql-focus p-1.5 rounded-lg text-slate-500 dark:text-slate-300 cursor-pointer"
+          >
+            <ChevronUp
+              className={`w-4 h-4 transition-transform ${mobileSheetOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+
+        {mobileSheetOpen && (
+          <div className="max-h-[46vh] overflow-y-auto p-3 space-y-3">
+            {mobileSheetTab === 'gates' && (
+              <GateDock
+                n={n}
+                disabled={!state}
+                selected={selected}
+                onSelectQubit={setSelected}
+                control={control}
+                control2={control2}
+                target={target}
+                onChangeControl={setControl}
+                onChangeControl2={setControl2}
+                onChangeTarget={setTarget}
+                angle={angle}
+                onChangeAngle={setAngle}
+                onApplyGate={(g) => gate(g)}
+                onApplyRot={rot}
+                onApplyTwo={two}
+                onApplyThree={three}
+              />
+            )}
+            {mobileSheetTab === 'telemetry' && (
+              <StateInspectorPanel
+                n={n}
+                hasState={Boolean(state)}
+                stateEq={stateEq}
+                equation={equation}
+                matrix={matrix}
+                probs={probs}
+                reds={reds}
+                conc={conc}
+                measured={measured}
+                shots={shots}
+                noiseActive={noise.enabled}
+                onMeasure={measure}
+              />
+            )}
+            {mobileSheetTab === 'inspector' && (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  {MISSIONS.map((ch) => (
                     <div
                       key={ch.id}
-                      className={`p-4 rounded-xl border flex items-start gap-3 ${
-                        done[ch.id]
-                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'
-                          : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
-                      }`}
+                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-start gap-2"
                     >
                       {done[ch.id] ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                       ) : (
-                        <Circle className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
+                        <Circle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                       )}
-                      <div className="space-y-1">
-                        <div className="text-xs font-extrabold flex items-center gap-2">
-                          <span>{ch.title}</span>
-                          {done[ch.id] && (
-                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                              Completed
-                            </span>
-                          )}
+                      <div className="text-xs">
+                        <div className="font-bold">
+                          {ch.title}{' '}
+                          <span className="text-amber-600 dark:text-amber-400 font-mono">
+                            +{ch.pts} XP
+                          </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                          <Info className="w-3 h-3 shrink-0" />
-                          <span>{ch.hint}</span>
-                        </p>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{ch.hint}</div>
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </section>
-          </>
-        )}
-
-        {/* Execution Log */}
-        <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-2.5">
-          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
-            Execution &amp; State Log
-          </h2>
-          <div className="space-y-1 font-mono text-xs">
-            {log.map((l, i) => (
-              <div key={i} className={i === 0 ? 'text-indigo-600 dark:text-cyan-400 font-semibold' : 'text-slate-500 dark:text-slate-400'}>
-                {i === 0 ? '▶ ' : '• '}
-                {l}
+                <div className="space-y-1 font-mono text-[11px] border-t border-slate-200 dark:border-slate-800 pt-2">
+                  {log.slice(0, 5).map((l, i) => (
+                    <div key={i} className="text-slate-600 dark:text-slate-300">
+                      {i === 0 ? '▶ ' : '• '}
+                      {l}
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
+            )}
           </div>
-        </section>
+        )}
       </div>
+
+      {/* 4-Step Guided Tour */}
+      <GuidedTour
+        step={tourStep}
+        onNext={() => (tourStep >= 3 ? finishTour() : setTourStep((s) => s + 1))}
+        onSkip={finishTour}
+      />
     </div>
   );
 }
