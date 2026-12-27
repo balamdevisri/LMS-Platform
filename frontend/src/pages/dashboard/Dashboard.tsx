@@ -65,6 +65,7 @@ const PortfolioBuilder = lazyComponent(() => import('../../components/portfolio/
 const PracticeHub = lazyComponent(() => import('../../components/courses/PracticeHub'), 'PracticeHub');
 const InterviewPrep = lazyComponent(() => import('../../components/courses/InterviewPrep'), 'InterviewPrep');
 const StudentInternshipsTab = lazyComponent(() => import('@/components/internship/StudentInternshipsTab'), 'StudentInternshipsTab');
+const QuantumLab = lazyComponent(() => import('@/pages/QuantumLab'), 'QuantumLab');
 
 export const Dashboard: React.FC = () => {
   const { user, userProfile } = useAuth();
@@ -1465,6 +1466,11 @@ export const Dashboard: React.FC = () => {
       {/* ------------------- 16. INTERNSHIPS & APPLICATIONS TAB ------------------- */}
       {(currentTab === 'internships' || currentTab === 'applications') && (
         <StudentInternshipsTab />
+      )}
+
+      {/* ------------------- 17. QUANTUM LAB TAB ------------------- */}
+      {currentTab === 'quantum-lab' && (
+        <QuantumLab />
       )}
 
       {/* ------------------- SETTINGS REDIRECT ------------------- */}

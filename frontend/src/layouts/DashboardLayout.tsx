@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import {
+  Atom,
   LayoutDashboard,
   BookOpen,
   FileText,
@@ -235,6 +236,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Internships', href: '/dashboard?tab=internships', icon: Briefcase },
         { name: 'Courses', href: '/dashboard/courses', icon: BookOpen },
         { name: 'Practice IDE', href: '/dashboard/practice-lab', icon: Terminal },
+        { name: 'Quantum Lab', href: '/dashboard?tab=quantum-lab', icon: Atom },
         { name: 'Interview Prep', href: '/dashboard?tab=interview-prep', icon: HelpCircle },
         { name: 'Resume Builder', href: '/dashboard?tab=resume-builder', icon: FileText },
         { name: 'Portfolio', href: '/dashboard?tab=portfolio-builder', icon: Globe },
@@ -259,6 +261,9 @@ export const DashboardLayout: React.FC = () => {
   const activeNavSections = isAdmin ? adminNavSections : (isInstructor ? instructorNavSections : studentNavSections);
   const showSidebar = isInstructor;
   const isPracticeLabRoute = location.pathname.startsWith('/dashboard/practice-lab');
+  const isQuantumLabTab =
+    location.pathname === '/dashboard' &&
+    new URLSearchParams(location.search).get('tab') === 'quantum-lab';
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-['Sora']">
@@ -689,7 +694,9 @@ export const DashboardLayout: React.FC = () => {
           className={
             isPracticeLabRoute && !showSidebar
               ? 'flex-1 w-full h-screen overflow-hidden p-0 m-0'
-              : 'flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-20 sm:pb-24 max-w-6xl w-full mx-auto overflow-x-hidden'
+              : isQuantumLabTab
+                ? 'flex-1 w-full p-0 m-0 overflow-x-hidden'
+                : 'flex-1 px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-20 sm:pb-24 max-w-6xl w-full mx-auto overflow-x-hidden'
           }
         >
           <Outlet />
