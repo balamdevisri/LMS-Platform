@@ -425,10 +425,10 @@ function BlochCanvas({
   return (
     <div
       onClick={onSelect}
-      className={`rounded-2xl p-4 border transition-all cursor-pointer flex flex-col items-center ${
+      className={`p-3 transition-all cursor-pointer flex flex-col items-center rounded-xl ${
         selected
-          ? 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-400 dark:border-cyan-500/60 shadow-lg shadow-indigo-500/10'
-          : 'bg-slate-50/80 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-slate-700'
+          ? 'ring-2 ring-indigo-500/60 dark:ring-cyan-400/60 bg-indigo-500/5 dark:bg-cyan-500/5'
+          : 'hover:bg-slate-900/5 dark:hover:bg-white/5'
       }`}
     >
       <canvas
@@ -754,13 +754,22 @@ export function QuantumLab() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-6 lg:px-10 transition-colors overflow-x-hidden">
+    <div
+      className="relative w-full min-h-screen text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-8 lg:px-14 transition-colors overflow-x-hidden"
+      style={{
+        backgroundColor: isDark ? '#050816' : '#f4f6fc',
+        backgroundImage: isDark
+          ? 'radial-gradient(960px 520px at 10% -4%, rgba(56,189,248,0.16), transparent 60%), radial-gradient(880px 480px at 92% 2%, rgba(139,92,246,0.18), transparent 58%), radial-gradient(rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(180deg, #050816 0%, #090d1f 55%, #050816 100%)'
+          : 'radial-gradient(960px 520px at 10% -4%, rgba(99,102,241,0.16), transparent 60%), radial-gradient(880px 480px at 92% 2%, rgba(249,115,22,0.13), transparent 58%), radial-gradient(rgba(100,116,139,0.14) 1px, transparent 1px), linear-gradient(180deg, #eef2ff 0%, #f6f8fd 48%, #fff7ed 100%)',
+        backgroundSize: 'auto, auto, 24px 24px, auto',
+      }}
+    >
       <SEOHead
         title="KaizenQ 3D Quantum Lab | Interactive State-Vector Simulator"
         description="Interactive 1–3 qubit state-vector quantum simulator with drag-to-orbit 3D Bloch spheres, Dirac notation, circuit builder, and OpenQASM 2.0 export."
       />
 
-      <div className="max-w-7xl mx-auto space-y-6">
+      <div className="w-full space-y-6">
         {/* Top Hero & Telemetry Strip */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div className="space-y-2 max-w-2xl">
@@ -804,7 +813,7 @@ export function QuantumLab() {
         </div>
 
         {/* Step 1: Register Initialization */}
-        <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+        <section className="py-5 border-b border-slate-200/70 dark:border-slate-800/70 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
@@ -880,30 +889,30 @@ export function QuantumLab() {
         </section>
 
         {/* Live Dirac Equation Telemetry Banner */}
-        <section className="p-5 sm:p-6 rounded-2xl bg-slate-900 dark:bg-slate-900/90 border border-slate-800 text-white shadow-xl space-y-2">
+        <section className="py-5 border-b border-slate-200/70 dark:border-slate-800/70 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-cyan-400 flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5" />
               Live Dirac State &amp; Operator Telemetry
             </span>
             {state && (
-              <span className="text-[11px] font-mono text-emerald-400">
+              <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
                 Σ|αᵢ|² = {fmt(probs.reduce((a, b) => a + b, 0))} ✓
               </span>
             )}
           </div>
           <div className="font-mono text-xs sm:text-sm space-y-1.5 break-words">
-            <div className="text-slate-300">{equation}</div>
-            <div className="text-amber-300 text-sm sm:text-base font-bold">{stateEq}</div>
+            <div className="text-slate-700 dark:text-slate-300">{equation}</div>
+            <div className="text-amber-600 dark:text-amber-300 text-sm sm:text-base font-bold">{stateEq}</div>
             {matrix.length > 0 && (
-              <div className="text-indigo-300 text-xs pt-1 space-y-0.5">
+              <div className="text-indigo-600 dark:text-indigo-300 text-xs pt-1 space-y-0.5">
                 {matrix.map((r, i) => (
                   <div key={i}>{r}</div>
                 ))}
               </div>
             )}
             {conc !== null && (
-              <div className="text-xs text-cyan-300 pt-1">
+              <div className="text-xs text-sky-700 dark:text-cyan-300 pt-1">
                 Concurrence C = {fmt(conc)}{' '}
                 {conc > 0.99 ? '(Maximally Entangled)' : conc < 0.01 ? '(Separable)' : '(Partially Entangled)'}
               </div>
@@ -918,7 +927,7 @@ export function QuantumLab() {
               {/* Left (7 cols): 3D Bloch Spheres + Circuit */}
               <div className="xl:col-span-7 space-y-6">
                 {/* 3D Bloch Spheres */}
-                <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+                <section className="py-2 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
@@ -956,7 +965,7 @@ export function QuantumLab() {
                 </section>
 
                 {/* Quantum Circuit Diagram + OpenQASM Export */}
-                <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+                <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
@@ -1109,7 +1118,7 @@ export function QuantumLab() {
               {/* Right (5 cols): Gates + Measurement */}
               <div className="xl:col-span-5 space-y-6">
                 {/* Gate Palette */}
-                <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+                <section className="py-2 space-y-5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
                       <Sliders className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
@@ -1237,7 +1246,7 @@ export function QuantumLab() {
                 </section>
 
                 {/* Measurement & Shots */}
-                <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+                <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
                   <h2 className="text-sm font-extrabold uppercase tracking-wider">
                     5. Measurement &amp; Born Probabilities
                   </h2>
@@ -1311,7 +1320,7 @@ export function QuantumLab() {
             </div>
 
             {/* Bottom Inspector Tabs: State Vector / Density Matrix / Missions */}
-            <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                 {[
                   { id: 'state' as const, label: 'State Vector & Interference' },
@@ -1453,7 +1462,7 @@ export function QuantumLab() {
         )}
 
         {/* Execution Log */}
-        <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
+        <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-2.5">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Execution &amp; State Log
           </h2>
