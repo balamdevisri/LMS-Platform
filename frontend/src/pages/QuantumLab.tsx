@@ -337,7 +337,7 @@ function BlochCanvas({
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = col;
-        ctx.font = `700 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px Inter, system-ui, sans-serif`;
+        ctx.font = `600 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px 'JetBrains Mono', ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.fillText(txt, x2, y2 - 4 * dpr);
       };
@@ -347,7 +347,7 @@ function BlochCanvas({
 
       const [bx, by] = proj(0, 0, -1.28);
       ctx.fillStyle = dark ? '#fb923c' : '#ea580c';
-      ctx.font = `700 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px Inter, system-ui, sans-serif`;
+      ctx.font = `600 ${Math.round((isMobile ? 11 : 12.5) * dpr)}px 'JetBrains Mono', ui-monospace, monospace`;
       ctx.textAlign = 'center';
       ctx.fillText('|1⟩', bx, by + 12 * dpr);
 
@@ -755,7 +755,7 @@ export function QuantumLab() {
 
   return (
     <div
-      className="relative w-full min-h-screen text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-8 lg:px-14 transition-colors overflow-x-hidden"
+      className="relative w-full min-h-screen font-sans antialiased text-slate-900 dark:text-slate-100 py-8 px-4 sm:px-8 lg:px-14 transition-colors overflow-x-hidden"
       style={{
         backgroundColor: isDark ? '#050816' : '#f4f6fc',
         backgroundImage: isDark
@@ -774,20 +774,20 @@ export function QuantumLab() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div className="space-y-2 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-cyan-300 border border-indigo-200 dark:border-cyan-500/30 text-[11px] font-extrabold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-cyan-300 border border-indigo-200 dark:border-cyan-500/30 font-heading text-[11px] font-bold uppercase tracking-[0.1em]">
                 <Atom className="w-3.5 h-3.5" />
                 3D Quantum Simulator
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-mono tabular-nums text-[11px] font-semibold">
                 <Award className="w-3.5 h-3.5" />
                 {xp} / 90 XP ({completedCount}/4 Missions)
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+            <h1 className="font-heading text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold tracking-[-0.025em] leading-[1.12] text-slate-900 dark:text-white">
               KaizenQ Quantum Lab
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600 dark:text-slate-300/90">
               Exact 1–3 qubit state-vector engine with interactive 3D Bloch spheres (drag to orbit), live Dirac equations, density matrices, and OpenQASM 2.0 export.
             </p>
           </div>
@@ -816,7 +816,7 @@ export function QuantumLab() {
         <section className="py-5 border-b border-slate-200/70 dark:border-slate-800/70 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
+              <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Cpu className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
                 <span>1. Quantum Register ({n} {n === 1 ? 'Qubit' : 'Qubits'})</span>
               </h2>
@@ -930,7 +930,7 @@ export function QuantumLab() {
                 <section className="py-2 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
+                      <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
                         <Compass className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
                         <span>2. Interactive 3D Bloch Spheres</span>
                       </h2>
@@ -967,7 +967,7 @@ export function QuantumLab() {
                 {/* Quantum Circuit Diagram + OpenQASM Export */}
                 <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
+                    <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
                       <span>3. Quantum Circuit Diagram</span>
                     </h2>
@@ -1120,7 +1120,7 @@ export function QuantumLab() {
                 {/* Gate Palette */}
                 <section className="py-2 space-y-5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-extrabold uppercase tracking-wider flex items-center gap-2">
+                    <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em] flex items-center gap-2">
                       <Sliders className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
                       <span>4. Quantum Gate Palette</span>
                     </h2>
@@ -1144,10 +1144,10 @@ export function QuantumLab() {
                         type="button"
                         onClick={() => gate(key)}
                         title={`${def.name}: ${def.desc}`}
-                        className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black text-sm shadow-sm cursor-pointer flex flex-col items-center transition-transform active:scale-97"
+                        className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-heading font-bold text-sm shadow-sm cursor-pointer flex flex-col items-center transition-transform active:scale-97"
                       >
-                        <span>{key}</span>
-                        <span className="text-[10px] font-medium opacity-85 truncate max-w-full">
+                        <span className="tracking-wide">{key}</span>
+                        <span className="font-sans text-[10px] font-medium opacity-85 truncate max-w-full">
                           {def.name.split(' ')[0]}
                         </span>
                       </button>
@@ -1247,14 +1247,14 @@ export function QuantumLab() {
 
                 {/* Measurement & Shots */}
                 <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-4">
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider">
+                  <h2 className="font-heading text-xs sm:text-[13px] font-bold uppercase tracking-[0.08em]">
                     5. Measurement &amp; Born Probabilities
                   </h2>
 
                   <div className="space-y-2.5">
                     {probs.map((p, i) => (
                       <div key={i} className="space-y-1">
-                        <div className="flex justify-between text-xs font-mono">
+                        <div className="flex justify-between text-xs font-mono tabular-nums">
                           <span className="font-bold">|{basis(i, n)}⟩</span>
                           <span>{(p * 100).toFixed(1)}%</span>
                         </div>
@@ -1463,7 +1463,7 @@ export function QuantumLab() {
 
         {/* Execution Log */}
         <section className="pt-6 border-t border-slate-200/70 dark:border-slate-800/70 space-y-2.5">
-          <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
             Execution &amp; State Log
           </h2>
           <div className="space-y-1 font-mono text-xs">
