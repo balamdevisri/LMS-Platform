@@ -32,6 +32,7 @@ interface BlochSphere3DProps {
 }
 
 const TRAIL_MAX = 32;
+const UP_VEC = new THREE.Vector3(0, 1, 0);
 
 const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
   index,
@@ -49,6 +50,16 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
   const collapseProgressRef = useRef(0);
   const trailPtsRef = useRef<THREE.Vector3[]>([]);
   const prevTipRef = useRef<THREE.Vector3 | null>(null);
+  const scratchDir = useRef(new THREE.Vector3());
+  const scratchQuat = useRef(new THREE.Quaternion());
+  const scratchTailCol = useRef(new THREE.Color());
+  const scratchHeadCol = useRef(new THREE.Color('#f97316'));
+  const scratchMixCol = useRef(new THREE.Color());
+
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(max-width: 768px)').matches ||
+      window.matchMedia('(pointer: coarse)').matches);
 
   const sceneVec = useMemo(() => blochToScene(reduced.vec), [reduced.vec]);
   const tipPos = useMemo(
@@ -98,17 +109,14 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
   }, [trailGeo, trailMaterial]);
 
   useFrame((_, delta) => {
-    const dir = tipPos.clone();
+    const dir = scratchDir.current.copy(tipPos);
     const len = dir.length();
 
     if (arrowGroupRef.current) {
       if (len > 1e-4) {
-        const normDir = dir.clone().normalize();
-        const quat = new THREE.Quaternion().setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0),
-          normDir
-        );
-        arrowGroupRef.current.quaternion.copy(quat);
+        dir.divideScalar(len);
+        scratchQuat.current.setFromUnitVectors(UP_VEC, dir);
+        arrowGroupRef.current.quaternion.copy(scratchQuat.current);
         arrowGroupRef.current.scale.set(1, Math.max(0.08, len), 1);
       } else {
         arrowGroupRef.current.scale.set(1, 0.08, 1);
@@ -129,26 +137,29 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
       }
     }
 
-    // Fading trail
+    // Fading trail (zero per-frame allocations after initial point push)
     if (!prevTipRef.current || prevTipRef.current.distanceToSquared(tipPos) > 0.0004) {
-      prevTipRef.current = tipPos.clone();
-      trailPtsRef.current.push(tipPos.clone());
-      if (trailPtsRef.current.length > TRAIL_MAX) {
-        trailPtsRef.current.shift();
+      if (!prevTipRef.current) prevTipRef.current = new THREE.Vector3();
+      prevTipRef.current.copy(tipPos);
+      if (trailPtsRef.current.length >= TRAIL_MAX) {
+        const recycled = trailPtsRef.current.shift()!;
+        recycled.copy(tipPos);
+        trailPtsRef.current.push(recycled);
+      } else {
+        trailPtsRef.current.push(tipPos.clone());
       }
       if (trailPtsRef.current.length >= 2) {
         const posAttr = trailGeo.getAttribute('position') as THREE.BufferAttribute;
         const colAttr = trailGeo.getAttribute('color') as THREE.BufferAttribute;
         const count = trailPtsRef.current.length;
-        const tailCol = new THREE.Color(isDark ? '#0b1124' : '#c7d2fe');
-        const headCol = new THREE.Color('#f97316');
+        scratchTailCol.current.set(isDark ? '#0b1124' : '#c7d2fe');
 
         for (let i = 0; i < count; i++) {
           const p = trailPtsRef.current[i];
           posAttr.setXYZ(i, p.x, p.y, p.z);
           const alpha = i / (count - 1);
-          const c = tailCol.clone().lerp(headCol, alpha);
-          colAttr.setXYZ(i, c.r, c.g, c.b);
+          scratchMixCol.current.copy(scratchTailCol.current).lerp(scratchHeadCol.current, alpha);
+          colAttr.setXYZ(i, scratchMixCol.current.r, scratchMixCol.current.g, scratchMixCol.current.b);
         }
         posAttr.needsUpdate = true;
         colAttr.needsUpdate = true;
@@ -158,7 +169,7 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
   });
 
   const { equatorPts, meridianXPts, meridianYPts } = useMemo(() => {
-    const seg = 64;
+    const seg = isMobile ? 36 : 64;
     const eq: [number, number, number][] = [];
     const mx: [number, number, number][] = [];
     const my: [number, number, number][] = [];
@@ -185,7 +196,7 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
           onSelect();
         }}
       >
-        <sphereGeometry args={[1, 36, 24]} />
+        <sphereGeometry args={[1, isMobile ? 20 : 36, isMobile ? 14 : 24]} />
         <meshPhysicalMaterial
           color={sphereColor}
           transparent
@@ -445,8 +456,7 @@ const SceneRig: React.FC<SceneRigProps> = ({
       <OrbitControls
         ref={controlsRef}
         enablePan={false}
-        minDistance={2.8}
-        maxDistance={13}
+        enableZoom={false}
         autoRotate={autoRotate && activeView === 'bloch'}
         autoRotateSpeed={1.2}
         onChange={() => invalidate()}
@@ -503,15 +513,18 @@ const QuantumStage3D: React.FC<QuantumStage3DProps> = ({
 
   return (
     <div
-      className={`relative w-full rounded-xl overflow-hidden ${
-        fullHeight ? 'h-[calc(100vh-210px)] min-h-[460px]' : 'h-[360px] sm:h-[420px]'
+      className={`relative w-full overflow-hidden ${
+        fullHeight
+          ? 'h-[calc(100vh-220px)] min-h-[340px] sm:min-h-[460px]'
+          : 'h-[290px] sm:h-[380px] lg:h-[420px]'
       }`}
     >
       <Canvas
-        dpr={isMobile ? [1, 1.5] : [1, 2]}
+        dpr={isMobile ? [1, 1.25] : [1, 2]}
         frameloop={animating || replaying || autoRotate || collapseSignal > 0 ? 'always' : 'demand'}
         camera={{ position: [0, 1.35, camZ], fov: 42 }}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        style={{ touchAction: 'pan-y' }}
+        gl={{ antialias: !isMobile, alpha: true, powerPreference: 'high-performance' }}
       >
         <SceneRig
           state={state}

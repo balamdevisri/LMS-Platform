@@ -51,7 +51,7 @@ export const GateDock: React.FC<GateDockProps> = ({
   return (
     <aside
       aria-label="Quantum Gate Dock"
-      className="ql-panel rounded-2xl border p-4 space-y-4 shadow-sm"
+      className="py-2 lg:pr-4 lg:border-r border-slate-200/60 dark:border-slate-800/70 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em] flex items-center gap-1.5 text-slate-800 dark:text-slate-100">

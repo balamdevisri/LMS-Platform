@@ -38,7 +38,7 @@ export const StateInspectorPanel: React.FC<StateInspectorPanelProps> = ({
   return (
     <aside
       aria-label="Quantum State, Probability and Entanglement Telemetry"
-      className="ql-panel rounded-2xl border p-4 space-y-4 shadow-sm"
+      className="py-2 lg:pl-4 lg:border-l border-slate-200/60 dark:border-slate-800/70 space-y-4"
     >
       {/* Live Dirac State */}
       <div className="space-y-1.5">
@@ -124,7 +124,7 @@ export const StateInspectorPanel: React.FC<StateInspectorPanelProps> = ({
             )}
 
             {totalShots > 0 && (
-              <div className="p-2 rounded-lg bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 font-mono text-[11px] space-y-0.5 tabular-nums">
+              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 font-mono text-[11px] space-y-0.5 tabular-nums">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400 font-sans font-bold">
                   Histogram ({totalShots} shots)
                 </div>

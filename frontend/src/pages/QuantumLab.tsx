@@ -102,7 +102,11 @@ export function QuantumLab() {
     probability: 0.15,
   });
   const [angle, setAngle] = useState(90);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(() =>
+    typeof window !== 'undefined'
+      ? !(window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches)
+      : true
+  );
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
   const [liteMode, setLiteMode] = useState<boolean>(() => !detectWebGL());
   const [resetViewSignal, setResetViewSignal] = useState(0);
@@ -118,7 +122,7 @@ export function QuantumLab() {
   const [mobileSheetTab, setMobileSheetTab] = useState<'gates' | 'telemetry' | 'inspector'>(
     'gates'
   );
-  const [mobileSheetOpen, setMobileSheetOpen] = useState(true);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number>(() => {
     try {
       return localStorage.getItem(TOUR_STORAGE_KEY) === '1' ? -1 : 0;
@@ -568,7 +572,7 @@ export function QuantumLab() {
   }, [gate, state]);
 
   return (
-    <div className="ql-root ql-stage-bg relative w-full min-h-screen font-sans antialiased py-4 px-3 sm:px-6 lg:px-8 transition-colors overflow-x-hidden pb-28 lg:pb-8">
+    <div className="ql-root ql-stage-bg relative w-full min-h-screen font-sans antialiased py-4 px-3 sm:px-6 lg:px-10 transition-colors overflow-x-hidden pb-36 lg:pb-8">
       <SEOHead
         title="KaizenQ 3D Quantum Lab | Interactive State-Vector Simulator"
         description="Interactive 1–3 qubit state-vector quantum simulator with drag-to-orbit 3D Bloch spheres, Dirac notation, circuit timeline, and OpenQASM 2.0 export."
@@ -585,7 +589,7 @@ export function QuantumLab() {
 
       <div className="w-full space-y-4">
         {/* Top Command Bar */}
-        <header className="ql-panel rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <header className="pb-4 border-b border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <span className="p-2 rounded-xl bg-indigo-50 dark:bg-cyan-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-200/70 dark:border-cyan-500/30">
@@ -631,24 +635,32 @@ export function QuantumLab() {
             </div>
           </div>
 
-          {/* Presets + XP + Tour */}
+          {/* Clean Menu Navigation Controls */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              aria-label="Load preset experiment"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  preset(e.target.value);
+                  e.target.value = '';
+                }
+              }}
+              className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px] font-semibold"
+            >
+              <option value="" disabled>
+                Presets…
+              </option>
               {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => preset(p.id)}
-                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px]"
-                >
+                <option key={p.id} value={p.id}>
                   {p.label}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
 
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-mono tabular-nums text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-amber-700 dark:text-amber-300 font-mono tabular-nums text-[11px] font-semibold">
               <Award className="w-3.5 h-3.5" />
-              {xp} / 90 XP ({completedCount}/4)
+              {xp} XP ({completedCount}/4)
             </span>
 
             <button
@@ -661,17 +673,7 @@ export function QuantumLab() {
               className="ql-btn ql-btn-primary ql-focus px-3 py-1.5 text-[11px]"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              <span>3D Stage Page</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleShareUrl}
-              title="Copy shareable circuit URL"
-              className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-[11px]"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Share</span>
+              <span>3D Stage</span>
             </button>
 
             <button
@@ -680,12 +682,22 @@ export function QuantumLab() {
               title="Toggle density-matrix Noise Mode"
               className={`ql-btn ql-focus px-2.5 py-1.5 text-[11px] ${
                 noise.enabled
-                  ? 'border border-amber-400 bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  ? 'border border-amber-400 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                   : 'ql-btn-surface'
               }`}
             >
               <Waves className="w-3.5 h-3.5" />
               <span>{noise.enabled ? 'Noise On' : 'Noise'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleShareUrl}
+              title="Copy shareable circuit URL"
+              className="ql-btn ql-btn-surface ql-focus p-1.5"
+              aria-label="Share circuit link"
+            >
+              <Share2 className="w-3.5 h-3.5" />
             </button>
 
             <button
@@ -702,10 +714,11 @@ export function QuantumLab() {
               <button
                 type="button"
                 onClick={reset}
-                className="ql-btn ql-focus px-2.5 py-1.5 border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-[11px] font-bold"
+                title="Reset quantum register"
+                className="ql-btn ql-focus px-2.5 py-1.5 border border-rose-300/60 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 text-[11px] font-bold"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
+                <span className="hidden sm:inline">Reset</span>
               </button>
             )}
           </div>
@@ -713,7 +726,7 @@ export function QuantumLab() {
 
         {/* Noise Mode Controls Bar */}
         {noise.enabled && (
-          <div className="ql-panel rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="py-2.5 border-b border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-heading font-bold text-amber-700 dark:text-amber-300">
                 Noise Channel (Density Matrix):
@@ -804,7 +817,7 @@ export function QuantumLab() {
           {/* Center Hero 3D Stage */}
           <section
             aria-label="3D Quantum Stage"
-            className="ql-panel rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm min-h-[420px] flex flex-col justify-between"
+            className="py-2 space-y-4 min-h-[340px] sm:min-h-[420px] flex flex-col justify-between"
           >
             {/* Stage Sub-header: Classical-to-Quantum Register + Spin Toggle */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/80">
@@ -862,7 +875,7 @@ export function QuantumLab() {
                   <div
                     role="group"
                     aria-label="3D Stage View"
-                    className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-900/80 p-0.5 text-[11px] font-semibold"
+                    className="inline-flex rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-0.5 text-[11px] font-semibold"
                   >
                     {(
                       [
@@ -886,18 +899,6 @@ export function QuantumLab() {
                     ))}
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const encoded = encodeCircuitParam(bits, steps.slice(0, cursor));
-                    navigate(`/quantum-lab/3d?c=${encodeURIComponent(encoded)}&v=${stageView}`);
-                  }}
-                  title="Open dedicated full-screen 3D page"
-                  className="ql-btn ql-btn-primary ql-focus px-2.5 py-1.5 text-xs"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Full 3D</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => setResetViewSignal((s) => s + 1)}
@@ -1036,7 +1037,7 @@ export function QuantumLab() {
         {state && (
           <section
             aria-label="Circuit Timeline"
-            className="ql-panel rounded-2xl border p-4 space-y-3 shadow-sm"
+            className="pt-4 border-t border-slate-200/60 dark:border-slate-800/70 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -1135,7 +1136,7 @@ export function QuantumLab() {
             </div>
 
             {/* SVG Circuit */}
-            <div className="overflow-x-auto rounded-xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 p-3">
+            <div className="overflow-x-auto py-2">
               <svg
                 width={Math.max(420, 130 + steps.length * 92)}
                 height={n * 54 + 26}
@@ -1283,7 +1284,7 @@ export function QuantumLab() {
         )}
 
         {/* Detailed Inspector Tabs (Desktop) */}
-        <section className="hidden lg:block ql-panel rounded-2xl border p-4 space-y-4 shadow-sm">
+        <section className="hidden lg:block pt-5 border-t border-slate-200/60 dark:border-slate-800/70 space-y-4">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/70 dark:border-slate-800 pb-3">
             {[
               { id: 'state' as const, label: 'State Vector & Interference' },
@@ -1463,8 +1464,8 @@ export function QuantumLab() {
         </section>
       </div>
 
-      {/* Mobile Bottom Sheet (< lg): Keeps 3D stage on top */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md shadow-2xl">
+      {/* Mobile Bottom Sheet (< lg): Zero-blur solid surface + collapsed by default so 3D stage stays unobstructed */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 rounded-t-2xl border-t border-slate-200 dark:border-slate-800 bg-white/98 dark:bg-[#080d1f]/98 shadow-2xl">
         <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200/70 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
             {(
@@ -1478,10 +1479,14 @@ export function QuantumLab() {
                 key={t.id}
                 type="button"
                 onClick={() => {
-                  setMobileSheetTab(t.id);
-                  setMobileSheetOpen(true);
+                  if (mobileSheetOpen && mobileSheetTab === t.id) {
+                    setMobileSheetOpen(false);
+                  } else {
+                    setMobileSheetTab(t.id);
+                    setMobileSheetOpen(true);
+                  }
                 }}
-                className={`ql-focus px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                className={`ql-focus px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
                   mobileSheetOpen && mobileSheetTab === t.id
                     ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950'
                     : 'text-slate-600 dark:text-slate-300'
@@ -1504,7 +1509,7 @@ export function QuantumLab() {
         </div>
 
         {mobileSheetOpen && (
-          <div className="max-h-[46vh] overflow-y-auto p-3 space-y-3">
+          <div className="max-h-[42vh] overflow-y-auto overscroll-contain p-3 space-y-3">
             {mobileSheetTab === 'gates' && (
               <GateDock
                 n={n}

@@ -28,7 +28,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
   return (
     <section
       aria-label="Interactive Quantum Lessons"
-      className="ql-panel rounded-2xl border p-4 space-y-3 shadow-sm"
+      className="py-3 border-b border-slate-200/60 dark:border-slate-800/70 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -56,7 +56,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         </div>
       </div>
 
-      <div className="rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="text-xs font-heading font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <span>{lesson.title}</span>

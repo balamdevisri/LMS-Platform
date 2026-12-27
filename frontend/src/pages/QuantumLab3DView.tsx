@@ -53,7 +53,11 @@ export function QuantumLab3DView() {
     initialView === 'towers' || initialView === 'circuit' ? initialView : 'bloch'
   );
   const [selected, setSelected] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(() =>
+    typeof window !== 'undefined'
+      ? !(window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches)
+      : true
+  );
   const [replaying, setReplaying] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [trailResetKey, setTrailResetKey] = useState(0);
@@ -108,7 +112,7 @@ export function QuantumLab3DView() {
       />
 
       {/* Top Navigation & Stage Controls */}
-      <header className="ql-panel rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-sm">
+      <header className="pb-3 border-b border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
@@ -135,8 +139,8 @@ export function QuantumLab3DView() {
         </div>
 
         {/* Presets & View Switcher */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden md:flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-0.5">
             {PRESETS.map((p) => (
               <button
                 key={p.id}
@@ -197,7 +201,7 @@ export function QuantumLab3DView() {
       </header>
 
       {/* Full-Viewport 3D Stage */}
-      <main className="ql-panel rounded-2xl border p-2 sm:p-3 flex-1 shadow-sm">
+      <main className="flex-1 w-full">
         <Suspense
           fallback={
             <div className="h-[calc(100vh-210px)] min-h-[460px] flex items-center justify-center text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -227,7 +231,7 @@ export function QuantumLab3DView() {
       </main>
 
       {/* Bottom Live Dirac Telemetry & Timeline Bar */}
-      <footer className="ql-panel rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <footer className="pt-3 border-t border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center justify-between gap-3">
         <div className="font-mono text-xs font-bold text-amber-700 dark:text-amber-300 truncate max-w-xl">
           {stateEq}
           {conc !== null && (
