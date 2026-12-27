@@ -11,6 +11,7 @@ import {
   Circle,
   Compass,
   Copy,
+  Download,
   Eye,
   HelpCircle,
   Info,
@@ -18,10 +19,13 @@ import {
   Maximize2,
   Pause,
   Play,
+  Redo2,
   RotateCcw,
   Share2,
   Sparkles,
+  Trash2,
   Undo2,
+  Upload,
   Waves,
   Zap,
 } from 'lucide-react';
@@ -87,7 +91,9 @@ export function QuantumLab() {
   const [bits, setBits] = useState<number[]>([0, 0]);
   const [state, setState] = useState<C[] | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
+  const [redoStack, setRedoStack] = useState<Step[]>([]);
   const [cursor, setCursor] = useState<number>(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState(0);
   const [control, setControl] = useState(0);
   const [control2, setControl2] = useState(1);
@@ -463,12 +469,77 @@ export function QuantumLab() {
 
   const undo = () => {
     if (!steps.length) return;
+    const removed = steps[steps.length - 1];
     const rest = steps.slice(0, -1);
+    setRedoStack((r) => [removed, ...r]);
     setSteps(rest);
     setCursor(rest.length);
     setState(replaySteps(bits, rest));
     setMeasured(null);
     say('Undid last gate.');
+  };
+
+  const redo = () => {
+    if (!redoStack.length) return;
+    const [nextStep, ...remaining] = redoStack;
+    const nextSteps = [...steps, nextStep];
+    setRedoStack(remaining);
+    setSteps(nextSteps);
+    setCursor(nextSteps.length);
+    setState(replaySteps(bits, nextSteps));
+    setMeasured(null);
+    say(`Redid gate: ${nextStep.label}`);
+  };
+
+  const deleteAtCursor = () => {
+    if (cursor <= 0 || cursor > steps.length) return;
+    const nextSteps = steps.filter((_, idx) => idx !== cursor - 1);
+    setSteps(nextSteps);
+    const nextCursor = Math.min(cursor - 1, nextSteps.length);
+    setCursor(nextCursor);
+    setState(replaySteps(bits, nextSteps, nextCursor));
+    setMeasured(null);
+    say(`Deleted gate at step ${cursor}.`);
+  };
+
+  const handleExportJson = () => {
+    const payload = JSON.stringify({ bits, steps }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kaizenq-quantum-${bits.length}q.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Circuit exported as JSON.');
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as { bits?: unknown; steps?: unknown };
+        if (!Array.isArray(parsed.bits) || !Array.isArray(parsed.steps) || parsed.bits.length < 1 || parsed.bits.length > MAX_QUBITS) {
+          toast.error('Invalid circuit JSON (expected 1–5 bits and steps array).');
+          return;
+        }
+        const cleanBits = parsed.bits.map((b) => (b === 1 ? 1 : 0));
+        const cleanSteps = parsed.steps as Step[];
+        setBits(cleanBits);
+        setSteps(cleanSteps);
+        setRedoStack([]);
+        setCursor(cleanSteps.length);
+        setState(replaySteps(cleanBits, cleanSteps));
+        setEquation(`Imported circuit (${cleanBits.length} qubits, ${cleanSteps.length} gates)`);
+        toast.success('Circuit imported successfully.');
+      } catch {
+        toast.error('Could not parse circuit JSON file.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const replay = async () => {
@@ -1109,21 +1180,67 @@ export function QuantumLab() {
                 </span>
               </div>
 
-              {/* Undo + OpenQASM */}
-              <div className="flex items-center gap-2">
+              {/* Undo / Redo / Delete / Import / Export / OpenQASM */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={undo}
                   disabled={!steps.length || replaying}
-                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs"
+                  title="Undo last gate"
+                  className="ql-btn ql-btn-surface ql-focus px-2 py-1.5 text-xs"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
-                  <span>Undo</span>
+                  <span className="hidden sm:inline">Undo</span>
                 </button>
                 <button
                   type="button"
+                  onClick={redo}
+                  disabled={!redoStack.length || replaying}
+                  title="Redo gate"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
+                  aria-label="Redo gate"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteAtCursor}
+                  disabled={cursor <= 0 || replaying}
+                  title="Delete gate at current step"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
+                  aria-label="Delete selected gate"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  title="Export circuit JSON"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
+                  aria-label="Export circuit JSON"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Import circuit JSON"
+                  className="ql-btn ql-btn-surface ql-focus p-1.5"
+                  aria-label="Import circuit JSON"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportJson}
+                  className="hidden"
+                />
+                <button
+                  type="button"
                   onClick={handleCopyQasm}
-                  className="ql-btn ql-btn-surface ql-focus px-3 py-1.5 text-xs"
+                  className="ql-btn ql-btn-surface ql-focus px-2.5 py-1.5 text-xs"
                 >
                   {copiedQasm ? (
                     <Check className="w-3.5 h-3.5 text-emerald-400" />

@@ -61,6 +61,27 @@ const VerifyEmail = lazyLoad(() => import('@/pages/auth/VerifyEmail'), 'VerifyEm
 const Unauthorized = lazyLoad(() => import('@/pages/auth/Unauthorized'), 'Unauthorized');
 const QuantumLab = lazyLoad(() => import('@/pages/QuantumLab'), 'QuantumLab');
 const QuantumLab3DView = lazyLoad(() => import('@/pages/QuantumLab3DView'), 'QuantumLab3DView');
+const QuantumLabLayout = lazyLoad(() => import('@/layouts/QuantumLabLayout'), 'QuantumLabLayout');
+const QuantumLabHub = lazyLoad(() => import('@/pages/quantum-lab/QuantumLabHub'), 'QuantumLabHub');
+const QuantumHubPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumHubPage');
+const QuantumFundamentalsPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumFundamentalsPage');
+const QuantumQubitsPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumQubitsPage');
+const QuantumGatesPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumGatesPage');
+const QuantumAlgorithmsPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumAlgorithmsPage');
+const QuantumMeasurementPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumMeasurementPage');
+const ElectronicsHubPage = lazyLoad(() => import('@/pages/quantum-lab/ElectronicsHubPage'), 'ElectronicsHubPage');
+const ComponentLibraryPage = lazyLoad(() => import('@/pages/electronics/ComponentLibraryPage'), 'ComponentLibraryPage');
+const CircuitDesignerPage = lazyLoad(() => import('@/pages/electronics/CircuitDesignerPage'), 'CircuitDesignerPage');
+const SimulatorPage = lazyLoad(() => import('@/pages/electronics/SimulatorPage'), 'SimulatorPage');
+const AnalysisPage = lazyLoad(() => import('@/pages/electronics/AnalysisPage'), 'AnalysisPage');
+const DigitalLogicPage = lazyLoad(() => import('@/pages/electronics/DigitalLogicPage'), 'DigitalLogicPage');
+const PcbStudioPage = lazyLoad(() => import('@/pages/electronics/PcbStudioPage'), 'PcbStudioPage');
+const MyProjectsPage = lazyLoad(() => import('@/pages/quantum-lab/MyProjectsPage'), 'MyProjectsPage');
+const AILabAssistantPage = lazyLoad(() => import('@/pages/quantum-lab/AILabAssistantPage'), 'AILabAssistantPage');
+const LearningPathsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages'), 'LearningPathsPage');
+const ChallengesHubPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages'), 'ChallengesHubPage');
+const LabReportsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages'), 'LabReportsPage');
+const AchievementsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages'), 'AchievementsPage');
 const LmsHub = lazyLoad(() => import('@/pages/lms/LmsHub').then(m => ({ LmsHub: m.LmsHub })), 'LmsHub');
 const Dashboard = lazyLoad(() => import('@/pages/dashboard/Dashboard'), 'Dashboard');
 const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage');
@@ -136,7 +157,33 @@ const router = createBrowserRouter([
       { path: 'internship/:slug', element: <CareersPage /> },
       { path: 'jobs', element: <Navigate to="/careers" replace /> },
       { path: 'lms', element: <LmsHub /> },
-      { path: 'quantum-lab', element: <QuantumLab /> },
+      {
+        path: 'quantum-lab',
+        element: <QuantumLabLayout />,
+        children: [
+          { index: true, element: <QuantumLabHub /> },
+          { path: 'quantum', element: <QuantumHubPage /> },
+          { path: 'quantum/fundamentals', element: <QuantumFundamentalsPage /> },
+          { path: 'quantum/qubits', element: <QuantumQubitsPage /> },
+          { path: 'quantum/gates', element: <QuantumGatesPage /> },
+          { path: 'quantum/circuit-studio', element: <QuantumLab /> },
+          { path: 'quantum/algorithms', element: <QuantumAlgorithmsPage /> },
+          { path: 'quantum/measurement', element: <QuantumMeasurementPage /> },
+          { path: 'electronics', element: <ElectronicsHubPage /> },
+          { path: 'electronics/components', element: <ComponentLibraryPage /> },
+          { path: 'electronics/circuit-designer', element: <CircuitDesignerPage /> },
+          { path: 'electronics/simulator', element: <SimulatorPage /> },
+          { path: 'electronics/digital-logic', element: <DigitalLogicPage /> },
+          { path: 'electronics/analysis', element: <AnalysisPage /> },
+          { path: 'electronics/pcb-studio', element: <PcbStudioPage /> },
+          { path: 'my-projects', element: <MyProjectsPage /> },
+          { path: 'ai-assistant', element: <AILabAssistantPage /> },
+          { path: 'learning-paths', element: <LearningPathsPage /> },
+          { path: 'challenges', element: <ChallengesHubPage /> },
+          { path: 'reports', element: <LabReportsPage /> },
+          { path: 'achievements', element: <AchievementsPage /> },
+        ],
+      },
       { path: 'quantum-lab/3d', element: <QuantumLab3DView /> },
       { path: 'text-courses/demo', element: <TextCourseViewerPage /> },
       { path: 'about', element: <AboutPage /> },

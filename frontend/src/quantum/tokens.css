@@ -1,30 +1,61 @@
-/* KaizenQ Quantum Lab Design Tokens */
+/* KaizenQ Quantum & Electronics Lab Design Tokens */
 .ql-root {
+  /* Core Palette — Light Mode */
   --ql-bg: #f4f6fc;
-  --ql-surface: rgba(255, 255, 255, 0.82);
+  --ql-surface: rgba(255, 255, 255, 0.84);
   --ql-surface-solid: #ffffff;
   --ql-border: rgba(148, 163, 184, 0.35);
   --ql-accent: #4f46e5;       /* Indigo */
   --ql-accent-2: #f59e0b;     /* Amber */
+  --ql-electric: #2563eb;     /* Electric Blue */
+  --ql-cyan: #0891b2;         /* Cyan */
   --ql-text: #0f172a;
   --ql-muted: #475569;
   --ql-glow-1: rgba(99, 102, 241, 0.16);
   --ql-glow-2: rgba(245, 158, 11, 0.13);
   --ql-dot: rgba(100, 116, 139, 0.14);
+
+  /* Type Scale */
+  --ql-font-display: 'Sora', 'Plus Jakarta Sans', sans-serif;
+  --ql-font-sans: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ql-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  /* Spacing & Radius */
+  --ql-space-1: 0.25rem;
+  --ql-space-2: 0.5rem;
+  --ql-space-3: 0.75rem;
+  --ql-space-4: 1rem;
+  --ql-space-6: 1.5rem;
+  --ql-space-8: 2rem;
+  --ql-radius-sm: 0.5rem;
+  --ql-radius-md: 0.75rem;
+  --ql-radius-lg: 1rem;
+  --ql-radius-xl: 1.25rem;
+
+  /* Glow & Motion */
+  --ql-glow-accent: 0 8px 28px -6px rgba(79, 70, 229, 0.28);
+  --ql-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ql-dur-fast: 160ms;
+  --ql-dur-med: 280ms;
+  --ql-dur-gate: 420ms;
 }
 
 .dark .ql-root {
+  /* Core Palette — Deep Navy Engineering Dark Mode */
   --ql-bg: #050816;
-  --ql-surface: rgba(15, 23, 42, 0.72);
+  --ql-surface: rgba(11, 17, 36, 0.76);
   --ql-surface-solid: #0b1124;
   --ql-border: rgba(51, 65, 85, 0.65);
   --ql-accent: #22d3ee;       /* Cyan */
   --ql-accent-2: #8b5cf6;     /* Violet */
+  --ql-electric: #3b82f6;     /* Electric Blue */
+  --ql-cyan: #22d3ee;         /* Cyan */
   --ql-text: #f1f5f9;
   --ql-muted: #94a3b8;
   --ql-glow-1: rgba(34, 211, 238, 0.14);
   --ql-glow-2: rgba(139, 92, 246, 0.16);
   --ql-dot: rgba(148, 163, 184, 0.12);
+  --ql-glow-accent: 0 8px 30px -6px rgba(34, 211, 238, 0.26);
 }
 
 .ql-stage-bg {
@@ -55,12 +86,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  border-radius: 0.75rem;
+  border-radius: var(--ql-radius-md);
   font-weight: 600;
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    background-color 180ms ease,
+  transition: transform var(--ql-dur-fast) var(--ql-ease-out),
+    box-shadow var(--ql-dur-fast) ease,
+    border-color var(--ql-dur-fast) ease,
+    background-color var(--ql-dur-fast) ease,
     opacity 150ms ease;
   cursor: pointer;
   user-select: none;
@@ -87,7 +118,7 @@
 }
 
 .dark .ql-btn-primary {
-  background: linear-gradient(135deg, #06b6d4 0%, #6366f1 100%);
+  background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
   color: #020617;
   border: 1px solid rgba(255, 255, 255, 0.25);
   box-shadow: 0 6px 20px -4px rgba(34, 211, 238, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
