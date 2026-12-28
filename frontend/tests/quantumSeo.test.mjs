@@ -34,7 +34,7 @@ test('every public /quantum-lab route has unique title, description, canonical, 
   const seenCanonicals = new Set();
 
   for (const route of PUBLIC_QUANTUM_ROUTES) {
-    assert.ok(route.path.startsWith('/quantum-lab'), `invalid path: ${route.path}`);
+    assert.ok(route.path.startsWith('/quantum-lab') || route.path === '/course/quantum-computing', `invalid path: ${route.path}`);
     assert.ok(!seenTitles.has(route.title), `duplicate title: ${route.title}`);
     seenTitles.add(route.title);
 

@@ -10,7 +10,7 @@ export interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     title: '1. Initialize Your Qubits',
-    body: 'Toggle classical bits (0 or 1), pick 1–3 qubits, and click Convert Bits → Qubits to enter the quantum register.',
+    body: 'Toggle classical bits (0 or 1), pick 1–5 qubits, and click Convert Bits → Qubits to enter the quantum register.',
     targetHint: 'Stage Header / Register Setup',
   },
   {

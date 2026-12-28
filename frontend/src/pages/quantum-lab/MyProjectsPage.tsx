@@ -34,14 +34,10 @@ export const MyProjectsPage: React.FC = () => {
 
   const createQuantumProject = async () => {
     const title = newTitle.trim() || `Quantum Circuit ${projects.length + 1}`;
-    await saveLabProject({
-      title,
-      type: 'quantum',
-      data: { bits: PRESETS[0].bs, steps: PRESETS[0].seq },
-    });
-    setNewTitle('');
-    toast.success('Quantum project saved.');
-    await load();
+    try {
+      await saveLabProject({ title, type: 'quantum', data: { bits: PRESETS[0].bs, steps: PRESETS[0].seq } });
+      setNewTitle(''); toast.success('Quantum project saved.'); await load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Project save failed. Please try again.'); }
   };
 
   const saveCurrentSchematic = async () => {
@@ -50,14 +46,10 @@ export const MyProjectsPage: React.FC = () => {
       const raw = localStorage.getItem(SCHEMATIC_STORAGE_KEY);
       if (raw) data = JSON.parse(raw) as Record<string, unknown>;
     } catch {}
-    await saveLabProject({
-      title: newTitle.trim() || `Schematic ${projects.length + 1}`,
-      type: 'schematic',
-      data,
-    });
-    setNewTitle('');
-    toast.success('Current schematic saved.');
-    await load();
+    try {
+      await saveLabProject({ title: newTitle.trim() || `Schematic ${projects.length + 1}`, type: 'schematic', data });
+      setNewTitle(''); toast.success('Current schematic saved.'); await load();
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Project save failed. Please try again.'); }
   };
 
   const handleDuplicate = async (proj: LabProjectRecord) => {

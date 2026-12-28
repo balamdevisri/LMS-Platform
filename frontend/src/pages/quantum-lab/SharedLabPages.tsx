@@ -154,10 +154,18 @@ export const AchievementsPage: React.FC = () => {
     }
   }, []);
 
+  const savedSteps = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('kq_lab_projects_v1');
+      const items = raw ? JSON.parse(raw) : [];
+      return items.flatMap((p: any) => p?.data?.steps ?? []);
+    } catch { return []; }
+  }, []);
+  const hasGate = (g: string) => savedSteps.some((s: any) => s?.gate === g);
   const badges = [
-    { id: 'q-super', title: 'Superposition Explorer', desc: 'Apply Hadamard (H) in Circuit Studio.', earned: false },
-    { id: 'q-bell', title: 'Bell Entangler', desc: 'Achieve Concurrence C = 1.0 on 2 qubits.', earned: false },
-    { id: 'q-ghz', title: 'GHZ Architect', desc: 'Prepare a 3-qubit GHZ state.', earned: false },
+    { id: 'q-super', title: 'Superposition Explorer', desc: 'Save a circuit using Hadamard (H) in My Projects.', earned: hasGate('H') },
+    { id: 'q-bell', title: 'Bell Entangler', desc: 'Save a circuit using H + CNOT in My Projects.', earned: hasGate('H') && hasGate('CNOT') },
+    { id: 'q-ghz', title: 'GHZ Architect', desc: 'Save a 3-qubit circuit with two CNOT gates.', earned: savedSteps.filter((s: any) => s?.gate === 'CNOT').length >= 2 },
     { id: 'e-dc', title: 'Ohm & Kirchhoff Verified', desc: 'Build and validate a schematic in Circuit Designer.', earned: hasSchematic },
     { id: 'e-bode', title: 'Frequency Analyst', desc: 'Explore RC cutoff frequency in Oscilloscope & Analysis.', earned: false },
     { id: 'e-adder', title: 'Digital Logic Builder', desc: 'Verify a Full Adder truth table.', earned: false },
