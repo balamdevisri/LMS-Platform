@@ -290,7 +290,9 @@ GENAI_CHUNK = _chunk(
     "images, audio or video, instead of only choosing a label, like "
     "writing a fresh email reply for a customer in seconds. Discriminative "
     "AI Definition: Discriminative AI is AI that sorts input into fixed "
-    "categories, like a spam filter deciding spam or not spam.",
+    "categories, like a spam filter deciding spam or not spam. "
+    "Real-World Example A support team uses a generative model to draft "
+    "replies from past tickets; a human approves before sending.",
     lesson="What Is Generative AI?", course="Generative AI",
     slug="generative-ai-agentic-ai")
 
@@ -303,7 +305,47 @@ def test_example_intent_leads_with_example_not_definitions():
     text = ans["answer"]
     assert text.startswith("Real-world example"), text
     first = [l for l in text.splitlines() if l.startswith("1.")][0]
-    assert "Example:" in first and "like writing a fresh email" in first, first
+    # Round 2: Definition: lines never lead an example answer, even the
+    # Generative AI definition with "like writing a fresh email reply".
+    assert "Example:" in first and "Definition:" not in first, first
+    assert "Discriminative" not in first, first
+
+
+def test_example_never_leads_with_opposite_definition_live_chunks():
+    # Exact live chunks 2026-12-28 19:07 IST: point 1 was the
+    # Discriminative AI definition ("like a spam filter"); the real
+    # examples are the support-team and startup FAQ lines.
+    core = _chunk(
+        "Core Concepts Discriminative AI Definition: Discriminative AI "
+        "is AI that sorts input into fixed categories, like a spam filter "
+        "deciding 'spam' or 'not spam'. Generative AI Definition: "
+        "Generative AI is AI that creates new content — text, code, "
+        "images, audio or video — instead of only choosing a label, like "
+        "writing a fresh email reply.",
+        lesson="What Is Generative AI?", course="Generative AI",
+        slug="generative-ai-agentic-ai")
+    support = _chunk(
+        "Real-World Example A support team uses a generative model to "
+        "draft replies from past tickets; a human approves before "
+        "sending. Drafting time drops from 6 minutes to 1 minute per "
+        "ticket, while accountability stays with the human.",
+        lesson="What Is Generative AI?", course="Generative AI",
+        slug="generative-ai-agentic-ai")
+    faq = _chunk(
+        "Real-World Example A startup routes FAQ answers to a small model "
+        "(fast, cheap) and escalates complex complaints to a large model. "
+        "Same quality where it matters, 70% lower API bill.",
+        lesson="The Generative AI Landscape and Choosing a Model",
+        course="Generative AI", slug="generative-ai-agentic-ai")
+    ans = compose_answer(
+        'Give me a practical real-world example of "What Is Generative AI?".',
+        [(3.0, core), (2.0, faq), (1.0, support)], mode="explain_simple",
+        lesson_title="What Is Generative AI?")
+    text = ans["answer"]
+    first = [l for l in text.splitlines() if l.startswith("1.")][0]
+    assert "Example:" in first, first
+    assert "Definition:" not in first and "Discriminative" not in first, first
+    assert "support team" in first or "startup routes FAQ" in first, first
 
 
 def test_cross_course_question_falls_back_to_all_courses():
