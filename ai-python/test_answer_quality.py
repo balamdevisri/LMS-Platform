@@ -461,11 +461,56 @@ def test_common_typos_and_fuzzy_correction():
     assert idx2.search("generativ ai")[0][1]["courseSlug"] == "genai"
 
 
+
+
+
+
+def test_vector_semantic_query_without_exact_keywords():
+    # Meaning-based questions: lesson never uses the student's words
+    # ("computer", "examples" / "store"), neighbour expansion must
+    # still retrieve the right lesson through the local vector index.
+    ml = _chunk(
+        "Machine learning is a method where a model learns patterns "
+        "from training data and improves predictions with more data. "
+        "Training a model on labelled data teaches it to classify new "
+        "inputs, and evaluation measures prediction accuracy.",
+        lesson="Machine Learning Basics", course="Artificial Intelligence",
+        slug="artificial-intelligence")
+    db = _chunk(
+        "A database management system organises data in tables made of "
+        "rows and columns. SQL queries read and update records in "
+        "relational tables, and keys connect one table to another.",
+        lesson="Database Basics", course="Database Management System",
+        slug="database-management-system")
+    cook = _chunk(
+        "Biryani is a rice dish layered with spices, saffron and "
+        "vegetables, cooked slowly in a sealed pot for flavour.",
+        lesson="Cooking", course="Food", slug="food")
+    idx = HybridIndex([dict(ml), dict(db), dict(cook)])
+    hits = idx.search("how does a computer learn from examples")
+    assert hits and hits[0][1]["courseSlug"] == "artificial-intelligence", hits
+    hits = idx.search("where do we store data in tables rows columns")
+    assert hits and hits[0][1]["courseSlug"] == \
+        "database-management-system", hits
+    # Vector stats are reported for /health.
+    stats = idx.vector_stats()
+    assert stats["type"] == "local-vector-index"
+    assert stats["vectors"] == 3 and stats["dimensions"] > 10
+
+
+def test_vector_off_topic_stays_no_match():
+    ml = _chunk(
+        "Machine learning models learn patterns from training data and "
+        "make predictions on new inputs after evaluation.",
+        lesson="Machine Learning Basics", course="Artificial Intelligence",
+        slug="artificial-intelligence")
+    idx = HybridIndex([dict(ml)])
+    assert idx.search("who won the cricket match yesterday") == []
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):
             fn()
             print("PASS", name)
     print("All answer-quality tests passed.")
-
-

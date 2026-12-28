@@ -19,7 +19,7 @@ from typing import Any
 _log = logging.getLogger("kaizenq.local_rag")
 _index = None
 _lock = threading.Lock()
-_stats = {"chunks": 0, "courses": 0, "kb_entries": 0, "engine": "kaizenq-llm-rag-v1"}
+_stats = {"chunks": 0, "courses": 0, "kb_entries": 0, "engine": "kaizenq-llm-rag-v1", "vector": {}}
 
 def _load_chunks() -> list[dict]:
     here = Path(__file__).resolve().parent
@@ -73,7 +73,8 @@ def get_index():
                     "courses": len({c.get("courseSlug") for c in chunks}
                                    - {"kaizenq-knowledge-base"}),
                     "kb_entries": sum(1 for c in chunks
-                                      if c.get("courseSlug") == "kaizenq-knowledge-base")})
+                                      if c.get("courseSlug") == "kaizenq-knowledge-base"),
+                    "vector": _index.vector_stats()})
                 _log.info("KaizenQ LLM+RAG index: %s", _stats)
     return _index
 
