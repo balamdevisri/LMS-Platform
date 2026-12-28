@@ -1,3 +1,4 @@
+import '../styles/app.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { isAdminUserEmail } from '@/utils/adminAuth';
