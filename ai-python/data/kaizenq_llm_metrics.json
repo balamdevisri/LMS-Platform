@@ -1,0 +1,79 @@
+{
+  "corpus": {
+    "courses": 83,
+    "lessons": 1715,
+    "chunks": 4670,
+    "chars": 2761261
+  },
+  "vocab": 2048,
+  "merges": 1945,
+  "tokens": 705432,
+  "params": 411776,
+  "training": [
+    {
+      "step": 1,
+      "loss": 7.622,
+      "train_ppl": 2042.6,
+      "val_ppl": 2036.4
+    },
+    {
+      "step": 250,
+      "loss": 4.7035,
+      "train_ppl": 110.3,
+      "val_ppl": 104.9
+    },
+    {
+      "step": 500,
+      "loss": 4.204,
+      "train_ppl": 67.0,
+      "val_ppl": 81.6
+    },
+    {
+      "step": 750,
+      "loss": 3.8038,
+      "train_ppl": 44.9,
+      "val_ppl": 72.6
+    },
+    {
+      "step": 1000,
+      "loss": 3.9977,
+      "train_ppl": 54.5,
+      "val_ppl": 66.0
+    },
+    {
+      "step": 1250,
+      "loss": 3.9445,
+      "train_ppl": 51.6,
+      "val_ppl": 61.4
+    },
+    {
+      "step": 1500,
+      "loss": 3.605,
+      "train_ppl": 36.8,
+      "val_ppl": 61.8
+    },
+    {
+      "step": 1750,
+      "loss": 2.8829,
+      "train_ppl": 17.9,
+      "val_ppl": 54.1
+    },
+    {
+      "step": 2000,
+      "loss": 3.0498,
+      "train_ppl": 21.1,
+      "val_ppl": 54.4
+    }
+  ],
+  "final_val_ppl": 54.4,
+  "instruction_pairs": 1580,
+  "retrieval_eval": {
+    "queries": 40,
+    "note": "topical lesson titles only; generic Module-notes titles excluded",
+    "hit_at_1": 0.975,
+    "hit_at_5": 1.0,
+    "course_at_5": 1.0,
+    "avg_latency_ms": 34.6
+  },
+  "train_seconds": 247
+}
