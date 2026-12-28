@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   AdaptiveEngine, ROLES, buildInterview, extractPdfText, extractResumeProfile,
-  questionDifficulty, scoreAnswer, summarise,
+  courseForTopic, questionDifficulty, scoreAnswer, summarise,
   type AnswerScore, type InterviewLevel, type InterviewQuestion, type InterviewRole,
 } from '@/services/aiInterviewer';
 
@@ -861,9 +861,22 @@ export const AiInterviewerPage: React.FC = () => {
                 ))}
               </div>
               {summary.weakTopics.length > 0 && (
-                <p className="text-sm text-amber-400">
-                  <b>Next practice:</b> {summary.weakTopics.join(', ')} — revise these in KaizenQ courses, then retry.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-sm font-bold text-amber-400">
+                    Answers kavali ante ee courses + skills nerchuko:
+                  </p>
+                  {[...new Map(summary.weakTopics.map((t) => {
+                    const c = courseForTopic(t); return [c.slug, { topic: t, course: c }];
+                  })).values()].map(({ topic, course }) => (
+                    <a key={course.slug} href={`/course/${course.slug}`}
+                      className="block rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-sm transition hover:border-indigo-400">
+                      <span className="font-bold text-indigo-300">{course.title}</span>
+                      <span className="block text-xs text-zinc-400">
+                        For weak topic: {topic} · Skills: {course.skills.join(', ')}
+                      </span>
+                    </a>
+                  ))}
+                </div>
               )}
               <button onClick={() => { stopSpeaking(); setStage('lobby'); }}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-3 font-extrabold text-white transition hover:bg-indigo-500">
