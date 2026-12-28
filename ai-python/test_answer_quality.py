@@ -207,6 +207,79 @@ def test_trailing_period_not_a_topic_word():
     assert idx.search("What is a qubit? Explain simply.")
 
 
+# --- Round 3 (retest after PR #113): course data itself lacked the
+# definition sentences for ML/DL, list/tuple, normalisation and qubit.
+# Definition lines were added to those lessons and the index regenerated
+# (173 -> 187 definition lines). These tests use the exact added text.
+
+def test_round3_ml_dl_added_definitions_both_sides():
+    chunk = _chunk(
+        "Definition: Deep learning is a part of machine learning that "
+        "uses neural networks with many layers to learn patterns from "
+        "large amounts of data, such as images, speech and text. "
+        "Definition: Machine learning is a way for computers to learn "
+        "patterns from data and use those patterns to make predictions "
+        "or decisions, instead of following only fixed rules written "
+        "by a programmer. A GPU is a processor that speeds up the many "
+        "parallel calculations in deep learning.",
+        lesson="Module 5 - Complete Notes",
+        course="Artificial Intelligence (AI/ML)", slug="ai")
+    sents = [s for _, s in _best_sentences(
+        "ML vs deep learning difference", [chunk])]
+    assert any("Machine learning is a way" in s for s in sents[:2])
+    assert any("Deep learning is a part" in s for s in sents[:2])
+    assert not any(s.startswith("A GPU") for s in sents[:2])
+
+
+def test_round3_list_tuple_added_definitions_both_sides():
+    chunk = _chunk(
+        "Definition: A list in Python is an ordered collection that is "
+        "mutable, which means its items can be changed, added or "
+        "removed after the list is created. Definition: A tuple in "
+        "Python is an ordered collection that is immutable, which "
+        "means its items cannot be changed after the tuple is created.",
+        lesson="Module 8 - Complete Notes",
+        course="Python Through OOPs", slug="python")
+    sents = [s for _, s in _best_sentences(
+        "Difference between list and tuple in Python", [chunk])]
+    assert any("list in Python is" in s and "mutable" in s
+               for s in sents[:2])
+    assert any("tuple in Python is" in s and "immutable" in s
+               for s in sents[:2])
+
+
+def test_round3_normalisation_added_definition_first():
+    chunk = _chunk(
+        "1NF and 2NF with Examples is a core DBMS concept every "
+        "developer and data professional uses daily. Definition: "
+        "Normalisation in DBMS is the process of organising tables "
+        "and columns to reduce data redundancy, which means storing "
+        "the same data again and again, and to avoid update, insert "
+        "and delete anomalies. Definition: The normal forms 1NF, 2NF, "
+        "3NF and BCNF are step-by-step rules that make a database "
+        "design cleaner.",
+        lesson="1NF and 2NF with Examples",
+        course="Database Management System (DBMS)", slug="dbms")
+    sents = [s for _, s in _best_sentences(
+        "What is normalisation in DBMS?", [chunk])]
+    assert sents and "Normalisation in DBMS is" in sents[0]
+    assert "reduce data redundancy" in sents[0]
+    assert "uses daily" not in " ".join(sents)
+
+
+def test_round3_qubit_added_definition_first():
+    chunk = _chunk(
+        "Definition: A qubit is the basic unit of quantum "
+        "information, like a bit in a normal computer, but a qubit "
+        "can be 0, 1, or a superposition, which means a combination "
+        "of 0 and 1, until it is measured. Superposition A qubit "
+        "existing as a combination of 0 and 1 until measured.",
+        lesson="Module 2 - Complete Notes",
+        course="Quantum Computing", slug="quantum")
+    sents = [s for _, s in _best_sentences("What is a qubit?", [chunk])]
+    assert sents and "basic unit of quantum information" in sents[0]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):
