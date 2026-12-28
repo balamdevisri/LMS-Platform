@@ -1,6 +1,7 @@
-"""KaizenQ RAG v2 — hybrid retrieval over own course data.
+"""KaizenQ RAG v3 — hybrid retrieval over own course data.
 
-BM25 (exact terms) + TF-IDF cosine (topic match) -> reciprocal-rank fusion
+BM25 (exact terms) + TF-IDF cosine (topic match) + local vector index
+(semantic neighbours, see vector_index.py) -> reciprocal-rank fusion
 -> MMR diversity -> grounded, cited answer composition. Stdlib only,
 no network, no API key, zero cost per question.
 """
@@ -120,6 +121,19 @@ class HybridIndex:
         for c in chunks:  # TF-IDF vector norm
             c["_norm"] = math.sqrt(sum(( (1 + math.log(f)) * self.idf.get(t, 0)) ** 2
                                        for t, f in c["_tf"].items())) or 1.0
+        # Local vector index (2026-12-28): semantic neighbour expansion
+        # so meaning-based questions match lessons that never use the
+        # student's exact words. Packed neighbours load when present,
+        # otherwise built in-process from the chunks.
+        from pathlib import Path as _Path
+        from .vector_index import LocalVectorIndex, load_packed_neighbours
+        packed = _Path(__file__).resolve().parent.parent / "data" \
+            / "vector_index.json.gz"
+        self.vector = LocalVectorIndex(
+            chunks, self.idf, load_packed_neighbours(packed))
+
+    def vector_stats(self) -> dict:
+        return self.vector.stats()
 
     def _correct_question(self, question: str) -> str:
         """Typo map + small edit-distance match against index vocabulary.
@@ -165,6 +179,8 @@ class HybridIndex:
         cand: set[int] = set()
         for t in set(terms):
             cand.update(self.postings.get(t, []))
+        vec_scores = self.vector.search(terms)
+        cand.update(vec_scores)
         qtf = Counter(terms)
         qnorm = math.sqrt(sum(((1 + math.log(f)) * self.idf.get(t, 0)) ** 2
                               for t, f in qtf.items())) or 1.0
@@ -182,8 +198,9 @@ class HybridIndex:
                 bm25 += idf * (f * 2.2) / (f + 1.2 * (0.25 + 0.75 * c["_len"] / self.avg_len))
                 cosine += ((1 + math.log(qtf[t])) * idf) * ((1 + math.log(f)) * idf)
             cosine /= (qnorm * c["_norm"])
-            if bm25 > 0:
-                scored.append((bm25, cosine, c))
+            vec = vec_scores.get(i, 0.0)
+            if bm25 > 0 or vec >= 0.15:
+                scored.append((bm25, cosine, vec, c))
         if not scored:
             return []
         # Relevance guard: top chunk must cover most of the student's own
@@ -200,20 +217,30 @@ class HybridIndex:
             def coverage(c):
                 ct = set(c["_tf"])
                 return sum(w for w, g in zip(weights, groups) if g & ct) / sum(weights)
-            scored = [x for x in scored if coverage(x[2]) >= 0.65]
+            # Exact coverage as before, OR a strong semantic vector
+            # match (meaning-based question, lesson uses other words).
+            # Vector-only hits still need real cosine strength so stray
+            # off-topic questions (cricket, biryani) stay no-match.
+            scored = [x for x in scored
+                      if coverage(x[3]) >= 0.65 or x[2] >= 0.22]
             if not scored:
                 return []
-            if len(groups) <= 2 and max(coverage(x[2]) for x in scored) < 1.0:
+            if len(groups) <= 2 and max(coverage(x[3]) for x in scored) < 1.0 \
+                    and max(x[2] for x in scored) < 0.30:
                 return []
         # Reciprocal-rank fusion of the two rankings.
         by_bm = sorted(scored, key=lambda x: x[0], reverse=True)
         by_cos = sorted(scored, key=lambda x: x[1], reverse=True)
-        rank_bm = {id(c): r for r, (_, _, c) in enumerate(by_bm)}
-        rank_cos = {id(c): r for r, (_, _, c) in enumerate(by_cos)}
-        fused = sorted(scored, key=lambda x: 1/(60+rank_bm[id(x[2])]) + 1/(60+rank_cos[id(x[2])]),
-                       reverse=True)
-        best_bm = by_bm[0][0]
-        fused = [x for x in fused if x[0] >= best_bm * 0.30][:30]
+        by_vec = sorted(scored, key=lambda x: x[2], reverse=True)
+        rank_bm = {id(c): r for r, (_, _, _, c) in enumerate(by_bm)}
+        rank_cos = {id(c): r for r, (_, _, _, c) in enumerate(by_cos)}
+        rank_vec = {id(c): r for r, (_, _, _, c) in enumerate(by_vec)}
+        fused = sorted(scored, key=lambda x: 1/(60+rank_bm[id(x[3])])
+                       + 1/(60+rank_cos[id(x[3])])
+                       + 1/(60+rank_vec[id(x[3])]), reverse=True)
+        best_bm = by_bm[0][0] or 1.0
+        fused = [x for x in fused
+                 if x[0] >= best_bm * 0.30 or x[2] >= 0.22][:30]
         # MMR: relevance minus overlap with already-picked lessons.
         # Title-match bonus: a lesson *about* the topic beats a lesson that
         # merely mentions the words (audit: "HTML vs CSS" retrieved a JSX
@@ -226,9 +253,9 @@ class HybridIndex:
         lesson_counts: Counter = Counter()
         while fused and len(picked) < top_k:
             pool = [x for x in fused
-                    if lesson_counts[(x[2]["courseSlug"], x[2]["lessonTitle"])] < 2] or fused
+                    if lesson_counts[(x[3]["courseSlug"], x[3]["lessonTitle"])] < 2] or fused
             best, best_score = None, -1e9
-            for bm, cos, c in pool:
+            for bm, cos, vec, c in pool:
                 title_terms = set(tokens(c["lessonTitle"] + " " + c["courseTitle"]))
                 title_bonus = 0.6 * len(qterms & title_terms) / max(1, len(qterms))
                 # Course-context boost: "normalisation in DBMS" must prefer
@@ -260,16 +287,20 @@ class HybridIndex:
                 # real course material wins when both match, KB answers
                 # only where lessons are thin or missing (2026-12-28).
                 kb_penalty = 0.45 if c["courseSlug"] == "kaizenq-knowledge-base" else 0.0
-                rel = bm / best_bm + cos + title_bonus + context_bonus \
-                    + side_bonus - overview_penalty - kb_penalty
+                # Vector cosine joins relevance; a vector-only hit gets
+                # an effective BM25 floor so local_rag's score gate and
+                # answer composition treat it as a real match.
+                rel = bm / best_bm + cos + vec + title_bonus \
+                    + context_bonus + side_bonus - overview_penalty \
+                    - kb_penalty
                 overlap = 0.0
                 ct = set(c["_tf"])
                 for pt in picked_terms:
                     overlap = max(overlap, len(ct & pt) / max(1, len(ct | pt)))
                 score = 0.75 * rel - 0.25 * overlap
                 if score > best_score:
-                    best, best_score = (bm, c), score
-            fused = [x for x in fused if x[2] is not best[1]]
+                    best, best_score = (max(bm, vec * 6), c), score
+            fused = [x for x in fused if x[3] is not best[1]]
             picked.append(best); picked_terms.append(set(best[1]["_tf"]))
             lesson_counts[(best[1]["courseSlug"], best[1]["lessonTitle"])] += 1
         return picked
