@@ -99,6 +99,7 @@ export const AiInterviewerPage: React.FC = () => {
     () => (stage === 'result' ? summarise(questions, scores) : null),
     [stage, questions, scores],
   );
+  const micOnlyMode = !cameraOn && (camPerm === 'denied' || camPerm === 'unsupported');
   const sttSupported = typeof window !== 'undefined'
     && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
@@ -577,6 +578,13 @@ export const AiInterviewerPage: React.FC = () => {
                   </button>
                 </div>
                 {camPerm === 'denied' && permHelp('Camera')}
+                {micOnlyMode && (
+                  <p className="rounded-xl bg-zinc-800 p-3 text-xs text-zinc-300">
+                    <b>Mic-only mode:</b> No camera on this device, no problem.
+                    Interview continues with voice + typing. Tab-switch rule still applies.
+                    This will be noted in your result.
+                  </p>
+                )}
                 {micPerm === 'denied' && permHelp('Microphone')}
                 {locPerm === 'denied' && (
                   <p className="text-xs text-amber-400">
@@ -792,6 +800,11 @@ export const AiInterviewerPage: React.FC = () => {
               <p className="text-sm text-zinc-400">
                 Rule violations (tab switch / camera off): <b>{violations}</b>
               </p>
+              {micOnlyMode && (
+                <p className="text-sm text-zinc-400">
+                  Mode: <b>Mic-only</b> (no camera on this device).
+                </p>
+              )}
               <p className="text-sm text-zinc-300">
                 {summary.percent >= 75
                   ? 'Strong interview. Keep practising to stay sharp.'
