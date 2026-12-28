@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { extractResumeProfile, buildInterview, scoreAnswer, summarise } =
+const { extractResumeProfile, buildInterview, scoreAnswer, summarise, extractPdfTextFromRaw, extractPdfStreamText } =
   await import('../src/services/aiInterviewer.ts');
 
 const RESUME = `
@@ -71,4 +71,26 @@ test('summary breakdown and weak topics', () => {
   assert.equal(sum.max, qs.length * 10);
   assert.ok(sum.breakdown[0].score >= 9);
   assert.ok(sum.weakTopics.length >= 1);
+});
+
+
+test('PDF text extraction regex compiles and extracts sample stream', () => {
+  // Regression: an extra ')' in this regex was a SyntaxError that crashed
+  // the whole AI Interviewer page chunk on load.
+  const sample = [
+    'BT /F1 12 Tf',
+    '(Sarabu Manoj Kumar) Tj',
+    '(Skills: Python, React \\(frontend\\), RAG) Tj',
+    '[(KaizenQ) 120 ( LMS) -80 ( Project)] TJ',
+    "ET",
+  ].join('\n');
+  const text = extractPdfStreamText(sample);
+  assert.match(text, /Sarabu Manoj Kumar/);
+  assert.match(text, /Python, React \(frontend\), RAG/);
+  assert.match(text, /KaizenQ/);
+  assert.match(text, /Project/);
+  const wrapped = `stream\n${sample}\nendstream`;
+  assert.match(extractPdfTextFromRaw(wrapped), /Sarabu Manoj Kumar/);
+  // Garbage input never throws — page must still load, paste fallback used.
+  assert.equal(extractPdfTextFromRaw('not a pdf at all'), '');
 });
