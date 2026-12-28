@@ -280,6 +280,60 @@ def test_round3_qubit_added_definition_first():
     assert sents and "basic unit of quantum information" in sents[0]
 
 
+
+
+GENAI_CHUNK = _chunk(
+    "Foundation Models Definition: A foundation model is one large model "
+    "trained on broad data that can be adapted to many tasks, like one "
+    "engine powering chat, summary and coding help. Generative AI "
+    "Definition: Generative AI is AI that creates new content, text, code, "
+    "images, audio or video, instead of only choosing a label, like "
+    "writing a fresh email reply for a customer in seconds. Discriminative "
+    "AI Definition: Discriminative AI is AI that sorts input into fixed "
+    "categories, like a spam filter deciding spam or not spam.",
+    lesson="What Is Generative AI?", course="Generative AI",
+    slug="generative-ai-agentic-ai")
+
+
+def test_example_intent_leads_with_example_not_definitions():
+    ans = compose_answer(
+        'Give me a practical real-world example of "What Is Generative AI?".',
+        [(1.0, GENAI_CHUNK)], mode="explain_simple",
+        lesson_title="What Is Generative AI?")
+    text = ans["answer"]
+    assert text.startswith("Real-world example"), text
+    first = [l for l in text.splitlines() if l.startswith("1.")][0]
+    assert "Example:" in first and "like writing a fresh email" in first, first
+
+
+def test_cross_course_question_falls_back_to_all_courses():
+    cloud = _chunk(
+        "Cloud concepts include regions, availability zones and virtual "
+        "machines that run applications on remote servers for teams.",
+        lesson="Module 1 Cloud Concepts & AWS", course="Cloud",
+        slug="cloud-aws")
+    idx = HybridIndex([dict(cloud), dict(GENAI_CHUNK)])
+    hits = idx.search("Explain Gen AI", course_slug="cloud-aws")
+    assert hits, "cross-course question returned no-match"
+    assert hits[0][1]["courseSlug"] == "generative-ai-agentic-ai", hits
+
+
+def test_summary_quiz_interview_intents_lead_right():
+    summary = compose_answer(
+        'Summarize the key concepts of "What Is Generative AI?" in bullet points.',
+        [(1.0, GENAI_CHUNK)], lesson_title="What Is Generative AI?")
+    assert summary["answer"].startswith("Summary"), summary["answer"]
+    quiz = compose_answer('Quiz me with 3 practical questions on "What Is Generative AI?".',
+                          [(1.0, GENAI_CHUNK)], mode="quiz")
+    assert "Quiz time" in quiz["answer"] and "______" in quiz["answer"]
+    interview = compose_answer(
+        'What are the top interview questions asked on "What Is Generative AI?"?',
+        [(1.0, GENAI_CHUNK)], mode="interview")
+    assert "Q1: What is What Is Generative AI??" in interview["answer"] \
+        or "Q1:" in interview["answer"]
+    assert "A:" in interview["answer"]
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):
