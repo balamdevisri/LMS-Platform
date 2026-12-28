@@ -14,6 +14,13 @@ const lazyLoad = (importFn: () => Promise<any>, name: string) => {
   const LazyComponent = lazy(async () => {
     try {
       const module = await importFn();
+      if (!module || typeof module[name] !== 'function') {
+        // Stale tab / mixed deploy: chunk loaded but the named export is
+        // missing (old bundle shape). Treat as chunk failure so the
+        // reload recovery below runs instead of React crashing with
+        // "Element type is invalid" on the error boundary.
+        throw new Error(`Failed to fetch dynamically imported module: ${name} export missing`);
+      }
       // Clear the reload guard on successful load.
       clearChunkReload(`chunk_failed_${name}`);
       return { default: module[name] };
@@ -292,6 +299,10 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/admin/dashboard" replace /> },
       { path: 'dashboard', element: <AdminDashboard /> },
+      // AI Interviewer must also exist under /admin: admins are redirected
+      // away from student routes, so /dashboard/ai-interviewer alone made
+      // the feature unreachable (error notice) for admin accounts.
+      { path: 'ai-interviewer', element: <AiInterviewerPage /> },
       { path: 'careers', element: <AdminInternships /> },
       { path: 'careers/new', element: <AdminInternshipStudio /> },
       { path: 'careers/edit/:id', element: <AdminInternshipStudio /> },

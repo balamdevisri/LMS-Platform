@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { LottieLoader } from '@/components/common/LottieLoader';
 
 export const StudentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, userProfile, loading } = useAuth();
+  const location = useLocation();
   const [timedOut, setTimedOut] = useState(false);
 
   // Safety fallback: Never keep mobile users stuck on loading screen longer than 2.2 seconds
@@ -44,7 +45,13 @@ export const StudentRoute: React.FC<{ children: React.ReactNode }> = ({ children
   // Redirect admins attempting to open student-only views
   const effectiveRole = userProfile?.role || cachedUser?.role;
   if (effectiveRole === 'admin') {
-    return <Navigate to="/admin/dashboard" replace />;
+    // Admins opening the student AI Interviewer link land on the admin
+    // copy of the same page instead of being bounced to the dashboard
+    // (which read as a crash / error notice to the admin user).
+    const target = location.pathname.endsWith('/ai-interviewer')
+      ? '/admin/ai-interviewer'
+      : '/admin/dashboard';
+    return <Navigate to={target} replace />;
   }
 
   return <>{children}</>;
