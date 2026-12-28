@@ -26,6 +26,7 @@ import { API_BASE_URL } from '@/config/api';
 import { CertificateService, AchievementService } from '@/services/achievementService';
 import type { Certificate } from '@/services/achievementService';
 import { courseService, clampProgressPercent } from '@/services/courseService';
+import { recommendCourses } from '@/utils/courseRecommendations';
 import type { ICourse } from '../../../../shared/types/course';
 import { courseTimeService } from '@/services/courseTimeService';
 import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
@@ -870,7 +871,9 @@ export const Dashboard: React.FC = () => {
         return sum + Math.max(cp?.percentage || 0, clampProgressPercent((e as any).progress));
       }, 0) / enrolledCourses.length)
     : 0;
-  const recommendedCourses = courses.filter((c) => !enrolledCourses.some((e) => String(e.id) === String(c.id))).slice(0, 3);
+  // Pattern-based ML recommendations: TF-IDF/cosine over course metadata
+  // vs the student's enrolled/completed profile, with a reason per course.
+  const recommendedCourses = recommendCourses(courses, enrolledCourses, 3);
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
 
   const firstName =
@@ -1202,12 +1205,13 @@ export const Dashboard: React.FC = () => {
                 <Link to="/dashboard/courses" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View catalog</Link>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {recommendedCourses.map((course: any) => (
+                {recommendedCourses.map(({ course, reason }: any) => (
                   <Link key={course.id} to={`/course/${course.slug || course.id}`} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all">
                     {(course.thumbnail || course.image || course.banner) && <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />}
                     <div className="p-4 space-y-2">
                       <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">{course.category || 'Course'}</span>
                       <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
+                      <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
                         <span>{course.level || 'All levels'}</span>
                         {typeof course.price === 'number' && <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>}
