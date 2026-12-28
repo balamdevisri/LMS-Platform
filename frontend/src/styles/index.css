@@ -82,16 +82,16 @@ html.theme-transitioning body {
 @layer base {
   :root {
     /* Premium Light Theme Palette - Sleek Enterprise SaaS */
-    --color-bg: #F8FAFC;              /* clean off-white / very light gray */
+    --color-bg: #F4F7FB;              /* clean off-white / very light gray */
     --color-bg-subtle: #FFFFFF;
     --color-surface: #FFFFFF;
     --color-border: #E2E8F0;
-    --color-text-main: #1E293B;        /* proper dark gray / near-black (not pure black) */
-    --color-text-muted: #64748B;       /* muted gray-500 / 600 secondary text */
+    --color-text-main: #0F172A;        /* proper dark gray / near-black (not pure black) */
+    --color-text-muted: #475569;       /* muted gray-500 / 600 secondary text */
     
-    --color-primary: #2563EB;
-    --color-secondary: #3B82F6;
-    --color-accent: #60A5FA;
+    --color-primary: #4F46E5;
+    --color-secondary: #2563EB;
+    --color-accent: #0284C7;
     --color-success: #10B981;
     --color-warning: #F59E0B;
 
@@ -3772,3 +3772,30 @@ html.dark .kq-mesh-aurora {
     transform: none !important;
   }
 }
+
+/* ── Professional Light Mode (29 Dec 2026) ─────────────────────────────
+   Clean white/slate surfaces, indigo-blue accent, strong readable text.
+   Dark mode rules are untouched; everything below is html:not(.dark). */
+html:not(.dark) body {
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgba(99,102,241,0.10), transparent 60%),
+    radial-gradient(900px 480px at -10% 0%, rgba(14,165,233,0.08), transparent 55%),
+    linear-gradient(180deg, #F8FAFF 0%, #F4F7FB 45%, #EEF3F9 100%);
+  color: #0F172A;
+}
+html:not(.dark) :where(h1,h2,h3,h4,h5,h6):not([class*="text-"]) { color: #0F172A; }
+/* Washed low-contrast greys become readable slate in light mode */
+html:not(.dark) :where(.text-slate-400,.text-zinc-400,.text-gray-400):not([class*="dark:text-"]) { color: #64748B; }
+html:not(.dark) :where(.text-slate-500,.text-zinc-500,.text-gray-500):not([class*="dark:text-"]) { color: #475569; }
+html:not(.dark) :where(.text-amber-400):not([class*="dark:text-"]) { color: #B45309; }
+html:not(.dark) :where(.text-emerald-400):not([class*="dark:text-"]) { color: #047857; }
+html:not(.dark) :where(.text-indigo-300,.text-indigo-400):not([class*="dark:text-"]) { color: #4338CA; }
+/* Consistent professional cards: white surface, slate border, soft shadow */
+html:not(.dark) :where(.bg-white):not([class*="dark:bg-"]) {
+  border-color: #E2E8F0;
+}
+html:not(.dark) :where(input,select,textarea):not([class*="dark:bg-"]) {
+  color: #0F172A;
+}
+html:not(.dark) :where(input,select,textarea)::placeholder { color: #64748B; opacity: 1; }
+html:not(.dark) ::selection { background: #C7D2FE; color: #1E1B4B; }

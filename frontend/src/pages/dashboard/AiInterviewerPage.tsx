@@ -494,15 +494,15 @@ export const AiInterviewerPage: React.FC = () => {
     }
   };
 
-  const ctrlBtn = 'flex h-12 w-12 items-center justify-center rounded-full text-white transition disabled:opacity-50';
-  const ctrlOn = 'bg-zinc-700 hover:bg-zinc-600';
-  const ctrlOff = 'bg-red-600 hover:bg-red-500';
-  const card = 'rounded-2xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5';
-  const label = 'text-sm font-bold text-zinc-200';
-  const inputCls = 'mt-2 w-full rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-sm text-zinc-100';
+  const ctrlBtn = 'flex h-12 w-12 items-center justify-center rounded-full shadow-sm ring-1 ring-slate-200 transition disabled:opacity-50 dark:ring-zinc-700';
+  const ctrlOn = 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600';
+  const ctrlOff = 'bg-red-600 text-white hover:bg-red-500';
+  const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900';
+  const label = 'text-sm font-bold text-slate-800 dark:text-zinc-200';
+  const inputCls = 'mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-slate-600 dark:text-zinc-500 dark:focus:ring-indigo-950';
 
   const permHelp = (kind: string) => (
-    <p className="mt-1 text-xs text-amber-400">
+    <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
       {kind} blocked. Tap the lock/site-settings icon in the browser address bar,
       set {kind} to Allow, then tap the {kind.toLowerCase()} button again.
       Interview still works without it.
@@ -510,7 +510,7 @@ export const AiInterviewerPage: React.FC = () => {
   );
 
   const selfTile = (small: boolean) => (
-    <div className={`relative overflow-hidden rounded-2xl bg-zinc-800 ${small ? 'h-full w-full' : 'aspect-video w-full'}`}>
+    <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-100 via-sky-50 to-slate-200 ring-1 ring-slate-200 dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-900 dark:ring-zinc-700 ${small ? 'h-full w-full' : 'aspect-video w-full'}`}>
       {cameraOn ? (
         <video ref={videoRef} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
       ) : (
@@ -519,11 +519,11 @@ export const AiInterviewerPage: React.FC = () => {
         </div>
       )}
       <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
-        {micOn ? <Mic size={12} /> : <MicOff size={12} className="text-red-400" />} You
+        {micOn ? <Mic size={12} /> : <MicOff size={12} className="text-red-600 dark:text-red-400" />} You
       </span>
       {micOn && (
-        <span className="absolute bottom-2 right-2 h-1.5 w-14 overflow-hidden rounded-full bg-zinc-700">
-          <span className="block h-full bg-emerald-400 transition-all" style={{ width: `${micLevel}%` }} />
+        <span className="absolute bottom-2 right-2 h-1.5 w-14 overflow-hidden rounded-full bg-slate-300 dark:bg-zinc-700">
+          <span className="block h-full bg-emerald-500 transition-all" style={{ width: `${micLevel}%` }} />
         </span>
       )}
     </div>
@@ -571,19 +571,19 @@ export const AiInterviewerPage: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-2 py-3 sm:px-4 sm:py-5">
-      <div className="overflow-hidden rounded-3xl bg-zinc-950 text-zinc-100 shadow-xl">
+      <div className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-xl ring-1 ring-slate-200 dark:bg-zinc-950 dark:text-zinc-100 dark:ring-zinc-800">
         {/* Meeting header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">KaizenQ AI Interviewer</h1>
-            <p className="text-xs text-zinc-400 sm:text-sm">
+            <p className="text-xs text-slate-600 dark:text-zinc-400 sm:text-sm">
               {stage === 'lobby' ? 'Lobby — check camera, mic and resume, then join.'
                 : stage === 'interview' ? `Interview in progress · Question ${index + 1} of ${questions.length}`
                 : 'Interview complete'}
             </p>
           </div>
           {locationText && (
-            <span className="flex items-center gap-1 rounded-full bg-zinc-800 px-3 py-1 text-xs text-zinc-300">
+            <span className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-slate-700 dark:text-zinc-300">
               <MapPin size={13} /> {locationText}
             </span>
           )}
@@ -601,13 +601,13 @@ export const AiInterviewerPage: React.FC = () => {
                     Allow camera &amp; mic
                   </button>
                   <button onClick={requestLocation}
-                    className="flex items-center gap-1 rounded-full bg-zinc-800 px-4 py-2 text-sm font-bold text-zinc-100 hover:bg-zinc-700">
+                    className="flex items-center gap-1 rounded-full bg-slate-100 px-4 py-2 text-sm font-bold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700 dark:hover:bg-zinc-700">
                     <MapPin size={15} /> Share location (optional)
                   </button>
                 </div>
                 {camPerm === 'denied' && permHelp('Camera')}
                 {micOnlyMode && (
-                  <p className="rounded-xl bg-zinc-800 p-3 text-xs text-zinc-300">
+                  <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 ring-1 ring-slate-200 dark:bg-zinc-800 dark:text-slate-700 dark:text-zinc-300 dark:ring-zinc-700">
                     <b>Mic-only mode:</b> No camera on this device, no problem.
                     Interview continues with voice + typing. Tab-switch rule still applies.
                     This will be noted in your result.
@@ -615,21 +615,21 @@ export const AiInterviewerPage: React.FC = () => {
                 )}
                 {micPerm === 'denied' && permHelp('Microphone')}
                 {locPerm === 'denied' && (
-                  <p className="text-xs text-amber-400">
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
                     Location blocked — no problem, interview works without it.
                     To allow: browser site settings → Location → Allow.
                   </p>
                 )}
                 {locPerm === 'granted' && (
-                  <p className="text-xs text-emerald-400">
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400">
                     Location shown only to you on this screen. Not uploaded, not stored.
                   </p>
                 )}
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-slate-600 dark:text-zinc-500">
                   Camera, mic and location stay on your device. Nothing is recorded or uploaded.
                   Camera is off until you turn it on.
                 </p>
-                <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200">
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
                   <b>Interview rules:</b> Keep this tab open and camera on during the interview.
                   If you switch tabs or turn camera off, a warning starts with a 4:00 countdown.
                   Come back / turn camera on within 4 minutes to auto-continue.
@@ -642,17 +642,17 @@ export const AiInterviewerPage: React.FC = () => {
             <div className={`${card} space-y-4`}>
               <div>
                 <label className={label}>1. Your resume (PDF or text file)</label>
-                <label className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-500/60 bg-indigo-950/40 px-4 py-2.5 text-sm font-bold text-indigo-300">
+                <label className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/60 dark:bg-indigo-950/40 dark:text-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-950/60">
                   <Upload size={16} /> {fileName || 'Upload resume'}
                   <input type="file" accept=".pdf,.txt,.md" className="hidden"
                     onChange={(e) => void onFile(e.target.files?.[0])} />
                 </label>
-                {fileError && <p className="mt-2 text-sm text-amber-400">{fileError}</p>}
+                {fileError && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{fileError}</p>}
                 <textarea value={resumeText} onChange={(e) => setResumeText(e.target.value)} rows={5}
                   placeholder="…or paste your resume text here (skills and projects)"
                   className={inputCls} />
                 {resumeText.trim().length >= 40 && (
-                  <p className="mt-2 text-sm text-zinc-300">
+                  <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">
                     Found skills: <b>{profile.skills.join(', ') || 'none yet'}</b>
                     {profile.projects.length > 0 && <> · Projects: <b>{profile.projects.join(', ')}</b></>}
                   </p>
@@ -674,22 +674,22 @@ export const AiInterviewerPage: React.FC = () => {
                   </select>
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
                 <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
                 Voice ON — AI speaks questions, I answer by voice or typing
               </label>
               {!sttSupported && (
-                <p className="text-sm text-amber-400">
+                <p className="text-sm text-amber-700 dark:text-amber-400">
                   Voice typing is not supported in this browser. Typing works. For voice, use Chrome.
                 </p>
               )}
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-slate-600 dark:text-zinc-500">
                 Adaptive engine: ML extracts skills and scores answers; reinforcement
                 learning (contextual bandit) chooses easier or harder next questions
                 from your scores. It learns on this device only.
               </p>
               <button onClick={joinInterview}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-base font-extrabold text-white transition hover:bg-indigo-500">
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3 text-base font-extrabold text-white shadow-lg shadow-indigo-200 transition hover:from-indigo-500 hover:to-blue-500 dark:shadow-none">
                 <Play size={18} /> Join Interview
               </button>
             </div>
@@ -715,8 +715,8 @@ export const AiInterviewerPage: React.FC = () => {
                         style={{ height: `${10 + ((i * 7) % 18)}px`, animationDelay: `${i * 120}ms` }} />
                     ))}
                   </div>
-                  <p className="mt-3 font-bold">KaizenQ AI Interviewer</p>
-                  <p className="text-xs text-zinc-400">
+                  <p className="mt-3 font-bold text-white">KaizenQ AI Interviewer</p>
+                  <p className="text-xs text-zinc-300">
                     {aiState === 'thinking' ? 'Thinking about your answer…'
                       : aiState === 'greeting' ? 'Welcoming you…'
                       : aiState === 'closing' ? 'Closing the interview…'
@@ -731,7 +731,7 @@ export const AiInterviewerPage: React.FC = () => {
                     You are sharing your screen
                   </span>
                 )}
-                <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold">
+                <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
                   AI Interviewer · {current.topic}
                 </span>
                 {/* Self-view picture-in-picture */}
@@ -743,43 +743,43 @@ export const AiInterviewerPage: React.FC = () => {
               {/* Captions bar */}
               {captionsOn && (
                 <div className="mt-3 rounded-xl bg-black/70 px-4 py-3 text-center">
-                  <p className="text-base font-semibold leading-snug sm:text-lg">{current.question}</p>
+                  <p className="text-base font-semibold leading-snug text-white sm:text-lg">{current.question}</p>
                   {answer.trim() && (
-                    <p className="mt-1 text-sm text-zinc-300">You: {answer}</p>
+                    <p className="mt-1 text-sm text-zinc-200">You: {answer}</p>
                   )}
                 </div>
               )}
               {controlBar}
             </div>
 
-            {shareNote && <p className="mt-1 text-center text-sm text-amber-400">{shareNote}</p>}
+            {shareNote && <p className="mt-1 text-center text-sm text-amber-700 dark:text-amber-400">{shareNote}</p>}
             {/* Side panel: question, explain, answer, feedback */}
             <div className={`${card} space-y-4 self-start`}>
-              <span className="text-sm font-bold text-indigo-400">
+              <span className="text-sm font-bold text-indigo-700 dark:text-indigo-400">
                 Question {index + 1} / {questions.length} · {current.topic}
               </span>
-              {adaptiveNote && <p className="text-xs text-zinc-400">{adaptiveNote}</p>}
+              {adaptiveNote && <p className="text-xs text-slate-600 dark:text-zinc-400">{adaptiveNote}</p>}
               <p className="text-lg font-bold leading-snug">{current.question}</p>
               {!showExplain ? (
-                <button onClick={() => setShowExplain(true)} className="text-sm font-bold text-indigo-400">
+                <button onClick={() => setShowExplain(true)} className="text-sm font-bold text-indigo-700 dark:text-indigo-400">
                   Explain question
                 </button>
               ) : (
-                <div className="rounded-xl bg-indigo-950/50 p-3 text-sm text-indigo-200">
+                <div className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900 ring-1 ring-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-200 dark:ring-indigo-900">
                   <p>{current.explain}</p>
                   <p className="mt-1"><b>Hint:</b> {current.hint}</p>
                 </div>
               )}
               {scores.length > 0 && (
-                <div className="rounded-xl bg-zinc-800 p-3 text-sm">
+                <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-slate-200 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700">
                   <b>Last answer: {scores[scores.length - 1].score}/10.</b> {scores[scores.length - 1].feedback}
                   {scores[scores.length - 1].matched.length > 0 && (
-                    <p className="mt-1 text-emerald-400">
+                    <p className="mt-1 text-emerald-700 dark:text-emerald-400">
                       Correct points: {scores[scores.length - 1].matched.join(', ')}
                     </p>
                   )}
                   {scores[scores.length - 1].missing.length > 0 && (
-                    <p className="mt-1 text-amber-400">
+                    <p className="mt-1 text-amber-700 dark:text-amber-400">
                       Missing points: {scores[scores.length - 1].missing.join(', ')}
                     </p>
                   )}
@@ -788,10 +788,10 @@ export const AiInterviewerPage: React.FC = () => {
               <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={5}
                 placeholder="Type your answer here, or tap Answer by Voice and speak…"
                 className={inputCls} />
-              {voiceNote && <p className="text-sm text-zinc-400">{voiceNote}</p>}
+              {voiceNote && <p className="text-sm text-slate-600 dark:text-zinc-400">{voiceNote}</p>}
               <div className="flex flex-wrap gap-2">
                 <button onClick={toggleListening}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white ${listening ? 'bg-red-600' : 'bg-zinc-700 hover:bg-zinc-600'}`}>
+                  className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white ${listening ? 'bg-red-600' : 'bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600'}`}>
                   {listening ? <Square size={15} /> : <Mic size={15} />}
                   {listening ? 'Stop Listening' : 'Answer by Voice'}
                 </button>
@@ -801,7 +801,7 @@ export const AiInterviewerPage: React.FC = () => {
                 </button>
               </div>
               {!sttSupported && (
-                <p className="flex items-center gap-1 text-sm text-amber-400">
+                <p className="flex items-center gap-1 text-sm text-amber-700 dark:text-amber-400">
                   <MicOff size={14} /> Voice typing not supported here — typing works. Use Chrome for voice.
                 </p>
               )}
@@ -815,8 +815,8 @@ export const AiInterviewerPage: React.FC = () => {
               <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950 via-zinc-900 to-zinc-800">
                 <div className="text-center">
                   <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo-600 text-3xl font-extrabold text-white">AI</div>
-                  <p className="mt-3 font-bold">Interview complete</p>
-                  <p className="text-sm text-zinc-400">Thank you. See your result panel.</p>
+                  <p className="mt-3 font-bold text-white">Interview complete</p>
+                  <p className="text-sm text-zinc-300">Thank you. See your result panel.</p>
                 </div>
                 <div className="absolute bottom-3 right-3 h-24 w-32 sm:h-28 sm:w-40">{selfTile(true)}</div>
               </div>
@@ -827,19 +827,19 @@ export const AiInterviewerPage: React.FC = () => {
                 Your Score: {summary.total}/{summary.max} ({summary.percent}%)
               </h2>
               {incomplete && (
-                <p className="rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-300">
+                <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-300">
                   {incomplete}
                 </p>
               )}
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-slate-600 dark:text-zinc-400">
                 Rule violations (tab switch / camera off): <b>{violations}</b>
               </p>
               {micOnlyMode && (
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm text-slate-600 dark:text-zinc-400">
                   Mode: <b>Mic-only</b> (no camera on this device).
                 </p>
               )}
-              <p className="text-sm text-zinc-300">
+              <p className="text-sm text-slate-700 dark:text-zinc-300">
                 {summary.percent >= 75
                   ? 'Strong interview. Keep practising to stay sharp.'
                   : summary.percent >= 50
@@ -851,7 +851,7 @@ export const AiInterviewerPage: React.FC = () => {
                   <div key={i} className="flex items-center justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate">{b.topic}</span>
                     <span className="flex items-center gap-2">
-                      <span className="hidden h-2 w-24 overflow-hidden rounded-full bg-zinc-700 sm:block">
+                      <span className="hidden h-2 w-24 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700 sm:block">
                         <span className={`block h-full ${b.score >= 6 ? 'bg-emerald-500' : 'bg-amber-500'}`}
                           style={{ width: `${b.score * 10}%` }} />
                       </span>
@@ -862,16 +862,16 @@ export const AiInterviewerPage: React.FC = () => {
               </div>
               {summary.weakTopics.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-sm font-bold text-amber-400">
+                  <p className="text-sm font-bold text-amber-700 dark:text-amber-400">
                     Answers kavali ante ee courses + skills nerchuko:
                   </p>
                   {[...new Map(summary.weakTopics.map((t) => {
                     const c = courseForTopic(t); return [c.slug, { topic: t, course: c }];
                   })).values()].map(({ topic, course }) => (
                     <a key={course.slug} href={`/course/${course.slug}`}
-                      className="block rounded-xl border border-zinc-700 bg-zinc-800 p-3 text-sm transition hover:border-indigo-400">
-                      <span className="font-bold text-indigo-300">{course.title}</span>
-                      <span className="block text-xs text-zinc-400">
+                      className="block rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:bg-zinc-800">
+                      <span className="font-bold text-indigo-700 dark:text-indigo-300">{course.title}</span>
+                      <span className="block text-xs text-slate-600 dark:text-zinc-400">
                         For weak topic: {topic} · Skills: {course.skills.join(', ')}
                       </span>
                     </a>
@@ -888,17 +888,17 @@ export const AiInterviewerPage: React.FC = () => {
       </div>
       {warning && stage === 'interview' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-red-500/50 bg-zinc-950 p-6 text-center text-zinc-100">
-            <h2 className="text-xl font-extrabold text-red-400">Interview Paused — Warning</h2>
-            <p className="mt-2 text-sm text-zinc-300">{warning.reason}.</p>
+          <div className="w-full max-w-md rounded-3xl border border-red-200 bg-white p-6 text-center text-slate-900 shadow-2xl dark:border-red-500/50 dark:bg-zinc-950 dark:text-zinc-100">
+            <h2 className="text-xl font-extrabold text-red-600 dark:text-red-400">Interview Paused — Warning</h2>
+            <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">{warning.reason}.</p>
             <p className="mt-3 text-5xl font-extrabold tabular-nums">
               {Math.floor(warning.secondsLeft / 60)}:{String(warning.secondsLeft % 60).padStart(2, '0')}
             </p>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
               Return to this tab and turn camera on within 4 minutes to auto-continue.
               If time ends, interview auto-quits and is marked incomplete.
             </p>
-            <p className="mt-2 text-xs text-zinc-500">Violations so far: {violations}</p>
+            <p className="mt-2 text-xs text-slate-600 dark:text-zinc-500">Violations so far: {violations}</p>
             <button onClick={toggleCamera}
               className="mt-4 rounded-full bg-indigo-600 px-5 py-2.5 font-bold text-white hover:bg-indigo-500">
               Turn Camera On
