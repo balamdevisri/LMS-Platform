@@ -69,7 +69,7 @@
       "destination": "https://kaizenq-9f2a1.firebaseapp.com/__/firebase/:path*"
     },
     {
-      "source": "/((?!api/|\\.env|\\.git/).*)",
+      "source": "/((?:courses?|verify-certificate|careers?|internships?|jobs|lms|text-courses|about|contact|privacy|terms|refunds|unauthorized|quantum-lab|portfolio|auth|login|signup|register|student-login|student|student-signup|coupons|profile|settings|dashboard|leaderboard|admin)(?:/.*)?)",
       "destination": "/index.html"
     }
   ]
