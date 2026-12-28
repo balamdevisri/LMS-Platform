@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, doc, onSnapshot, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { isAdminUserEmail } from '@/utils/adminAuth';
+import { assessDropoutRisk, type DropoutRiskLevel, type DropoutRiskQuizAttempt } from '@/services/dropoutRisk';
 
 interface EnrollmentRow {
   id: string;
@@ -18,8 +19,25 @@ interface EnrollmentRow {
   coupon_code?: string | null;
   payment_id?: string | null;
   progress?: number;
+  progressPercentage?: number;
+  progress_percentage?: number;
+  completed?: boolean;
   enrolled_at?: string;
+  progress_updated_at?: unknown;
+  updated_at?: unknown;
 }
+
+type RiskFilter = 'all' | DropoutRiskLevel;
+
+const RISK_BADGE: Record<DropoutRiskLevel, string> = {
+  high: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+  medium: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  low: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  insufficient: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+};
+const RISK_LABEL: Record<DropoutRiskLevel, string> = {
+  high: 'High risk', medium: 'Medium risk', low: 'Low risk', insufficient: 'Insufficient data',
+};
 
 const fmtDate = (v?: string) => {
   if (!v) return '—';
@@ -35,6 +53,9 @@ export const AdminEnrollments: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [quizAttempts, setQuizAttempts] = useState<DropoutRiskQuizAttempt[]>([]);
+  const [quizUnavailable, setQuizUnavailable] = useState(false);
+  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
 
   useEffect(() => {
     if (!db || !isAdmin) { setLoading(false); return; }
@@ -53,17 +74,34 @@ export const AdminEnrollments: React.FC = () => {
       (snap) => setUnreadIds(snap.docs.filter((d) => (d.data() as any).read === false).map((d) => d.id)),
       () => setUnreadIds([])
     );
+    // Quiz signal for dropout risk (read-only, admin-only rules). Failure
+    // only removes the quiz signal; enrollments still show.
+    getDocs(query(collection(db, 'quizAttempts'), orderBy('created_at', 'desc'), limit(500)))
+      .then((snap) => { setQuizAttempts(snap.docs.map((d) => d.data() as DropoutRiskQuizAttempt)); setQuizUnavailable(false); })
+      .catch(() => { setQuizAttempts([]); setQuizUnavailable(true); });
     return () => { unsubEnroll(); unsubNotif(); };
   }, [isAdmin]);
 
+  const riskById = useMemo(() => {
+    const now = Date.now();
+    return new Map(rows.map((r) => [r.id, assessDropoutRisk(r, quizAttempts, now)]));
+  }, [rows, quizAttempts]);
+
+  const riskCounts = useMemo(() => {
+    const counts: Record<RiskFilter, number> = { all: rows.length, high: 0, medium: 0, low: 0, insufficient: 0 };
+    riskById.forEach((risk) => { counts[risk.level] += 1; });
+    return counts;
+  }, [rows, riskById]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) =>
-      [r.user_name, r.user_email, r.course_title, r.course_id, r.coupon_code]
-        .some((v) => String(v || '').toLowerCase().includes(q))
-    );
-  }, [rows, search]);
+    return rows.filter((r) => {
+      if (riskFilter !== 'all' && riskById.get(r.id)?.level !== riskFilter) return false;
+      if (!q) return true;
+      return [r.user_name, r.user_email, r.course_title, r.course_id, r.coupon_code]
+        .some((v) => String(v || '').toLowerCase().includes(q));
+    });
+  }, [rows, search, riskFilter, riskById]);
 
   const totalRevenue = rows.reduce((sum, r) => sum + (typeof r.amount === 'number' ? r.amount : 0), 0);
   const paidCount = rows.filter((r) => r.access_type === 'PAID' || (r.amount ?? 0) > 0).length;
@@ -104,7 +142,7 @@ export const AdminEnrollments: React.FC = () => {
             )}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Every student enrollment appears here live. New enrollments also show as a badge on the Enrollments menu.
+            Every student enrollment appears here live, with a dropout-risk view for admins. Risk uses real inactivity, progress since the enrollment date (no course deadline is set), and quiz averages — nothing is written back.
           </p>
         </div>
         {unreadIds.length > 0 && (
@@ -115,6 +153,11 @@ export const AdminEnrollments: React.FC = () => {
       </header>
 
       {error && <div className="p-4 rounded-2xl bg-rose-500/10 text-rose-600 text-sm">{error}</div>}
+      {quizUnavailable && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-300 text-sm">
+          Quiz data unavailable, so risk below uses enrollment activity and progress only.
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {card('Total Enrollments', rows.length)}
@@ -133,22 +176,39 @@ export const AdminEnrollments: React.FC = () => {
             className="w-full sm:w-72 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
           />
         </div>
+        <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter by dropout risk">
+          {([
+            ['all', 'All'], ['high', 'High'], ['medium', 'Medium'], ['insufficient', 'Insufficient data'],
+          ] as [RiskFilter, string][]).map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setRiskFilter(value)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer border ${riskFilter === value
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'}`}
+            >
+              {label} ({riskCounts[value]})
+            </button>
+          ))}
+        </div>
         {loading ? (
           <p className="text-sm text-slate-400">Loading enrollments…</p>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-slate-400">No enrollments yet. When a student enrolls in a course, they will appear here automatically.</p>
+          <p className="text-sm text-slate-400">No enrollments match. When a student enrolls in a course, they will appear here automatically.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[760px]">
+            <table className="w-full text-sm min-w-[1080px]">
               <thead>
                 <tr className="text-left text-slate-400 text-xs uppercase">
                   <th className="py-2 pr-3">Student</th><th className="pr-3">Course</th><th className="pr-3">Date</th>
-                  <th className="pr-3">Amount</th><th className="pr-3">Coupon</th><th className="pr-3">Type</th><th>Progress</th>
+                  <th className="pr-3 hidden lg:table-cell">Amount</th><th className="pr-3 hidden lg:table-cell">Coupon</th><th className="pr-3 hidden lg:table-cell">Type</th><th className="pr-3">Progress</th>
+                  <th className="pr-3">Dropout risk</th><th className="pr-3">Last active</th><th className="pr-3">Reason</th><th>Suggested action</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((r) => {
                   const isNew = unreadIds.includes(r.id);
+                  const risk = riskById.get(r.id);
                   return (
                     <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800 align-top">
                       <td className="py-3 pr-3 font-semibold">
@@ -158,10 +218,30 @@ export const AdminEnrollments: React.FC = () => {
                       </td>
                       <td className="py-3 pr-3">{r.course_title || r.course_id || '—'}</td>
                       <td className="py-3 pr-3 text-slate-500 whitespace-nowrap">{fmtDate(r.enrolled_at)}</td>
-                      <td className="py-3 pr-3 font-bold">{typeof r.amount === 'number' ? `₹${r.amount.toLocaleString('en-IN')}` : '—'}</td>
-                      <td className="py-3 pr-3">{r.coupon_code ? <span className="font-mono text-xs bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">{r.coupon_code}</span> : '—'}</td>
-                      <td className="py-3 pr-3">{r.access_type || ((r.amount ?? 0) > 0 ? 'PAID' : 'FREE')}</td>
-                      <td className="py-3">{Math.round(Number(r.progress) || 0)}%</td>
+                      <td className="py-3 pr-3 font-bold hidden lg:table-cell">{typeof r.amount === 'number' ? `₹${r.amount.toLocaleString('en-IN')}` : '—'}</td>
+                      <td className="py-3 pr-3 hidden lg:table-cell">{r.coupon_code ? <span className="font-mono text-xs bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full">{r.coupon_code}</span> : '—'}</td>
+                      <td className="py-3 pr-3 hidden lg:table-cell">{r.access_type || ((r.amount ?? 0) > 0 ? 'PAID' : 'FREE')}</td>
+                      <td className="py-3 pr-3">{risk?.progress === null || risk?.progress === undefined ? '—' : `${Math.round(risk.progress)}%`}</td>
+                      <td className="py-3 pr-3">
+                        {risk && (
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-black whitespace-nowrap ${RISK_BADGE[risk.level]}`}>
+                            {risk.excluded ? risk.reasons[0] : RISK_LABEL[risk.level]}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 text-slate-500 whitespace-nowrap">
+                        {risk?.lastActiveAt ? fmtDate(new Date(risk.lastActiveAt).toISOString()) : '—'}
+                        {risk?.daysInactive !== null && risk?.daysInactive !== undefined && (
+                          <span className="block text-xs text-slate-400">{risk.daysInactive} day{risk.daysInactive === 1 ? '' : 's'} ago</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-3 min-w-[180px] max-w-[260px] break-words text-slate-600 dark:text-slate-300">
+                        {risk?.reasons.join('; ') || '—'}
+                        {risk && risk.quizCount > 0 && (
+                          <span className="block text-xs text-slate-400 mt-1">Quiz avg {risk.quizAvg}% ({risk.quizCount} attempt{risk.quizCount === 1 ? '' : 's'})</span>
+                        )}
+                      </td>
+                      <td className="py-3 min-w-[160px] max-w-[240px] break-words text-slate-600 dark:text-slate-300">{risk?.suggestedAction || '—'}</td>
                     </tr>
                   );
                 })}
