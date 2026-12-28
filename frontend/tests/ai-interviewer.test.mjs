@@ -94,3 +94,32 @@ test('PDF text extraction regex compiles and extracts sample stream', () => {
   // Garbage input never throws — page must still load, paste fallback used.
   assert.equal(extractPdfTextFromRaw('not a pdf at all'), '');
 });
+
+const { AdaptiveEngine, questionDifficulty } =
+  await import('../src/services/aiInterviewer.ts');
+
+test('RL bandit: strong answers learn harder, weak learn easier (seeded)', () => {
+  const strong = new AdaptiveEngine({ seed: 7, epsilon: 0 });
+  const sState = strong.stateFor('RAG', 9);
+  for (let i = 0; i < 5; i++) {
+    strong.update(sState, 'harder', strong.rewardFor(9, 300));
+  }
+  assert.equal(strong.chooseAction(sState), 'harder');
+
+  const weak = new AdaptiveEngine({ seed: 7, epsilon: 0 });
+  const wState = weak.stateFor('RAG', 2);
+  for (let i = 0; i < 5; i++) {
+    weak.update(wState, 'easier', weak.rewardFor(6, 160)); // easier question -> score improves
+    weak.update(wState, 'harder', weak.rewardFor(1, 40));
+  }
+  assert.equal(weak.chooseAction(wState), 'easier');
+});
+
+test('RL ordering: harder picks harder remaining, easier picks easier', () => {
+  const qs = buildInterview('ai-engineer', 'advanced', extractResumeProfile(RESUME));
+  const engine = new AdaptiveEngine({ seed: 1, epsilon: 0 });
+  const harder = engine.orderRemaining(qs, 1, 'harder');
+  const easier = engine.orderRemaining(qs, 3, 'easier');
+  assert.ok(questionDifficulty(harder[0]) >= questionDifficulty(easier[0]));
+  assert.equal(harder.length, qs.length);
+});
