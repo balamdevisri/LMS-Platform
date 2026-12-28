@@ -376,6 +376,41 @@ def test_summary_quiz_interview_intents_lead_right():
     assert "A:" in interview["answer"]
 
 
+def test_extra_knowledge_base_answers_thin_topics():
+    """Extra KB (2026-12-28): topics lessons cover thinly now answer
+    with definition + example, cited as KaizenQ Knowledge Base."""
+    from kaizenq_llm.corpus import kb_chunks
+    kb = kb_chunks(Path(__file__).resolve().parent / "data" / "extra_knowledge_base.json")
+    assert len(kb) >= 120, len(kb)
+    assert all(c["courseTitle"] == "KaizenQ Knowledge Base" for c in kb)
+    idx = HybridIndex([dict(c) for c in kb])
+    for q, needle in [("What is deadlock in operating system?", "Deadlock"),
+                      ("What is a JWT?", "JSON Web Token"),
+                      ("Explain binary search", "Binary search"),
+                      ("What is the STAR method?", "STAR method")]:
+        hits = idx.search(q)
+        assert hits, q
+        ans = compose_answer(q, hits)
+        assert needle in ans["answer"], (q, ans["answer"])
+        assert ans["sources"][0]["courseTitle"] == "KaizenQ Knowledge Base"
+    # Example intent over KB leads with the KB example sentence.
+    hits = idx.search("Give a real-world example of deadlock")
+    ans = compose_answer("Give a real-world example of deadlock", hits)
+    first = [ln for ln in ans["answer"].splitlines() if ln.startswith("1.")][0]
+    assert "Example:" in first and "Definition:" not in first, first
+
+
+def test_course_material_preferred_over_knowledge_base():
+    """KB supplements, never overrides a matching lesson definition."""
+    from kaizenq_llm.corpus import kb_chunks
+    kb = [c for c in kb_chunks(Path(__file__).resolve().parent / "data"
+                               / "extra_knowledge_base.json")
+          if c["lessonTitle"] == "RAG"]
+    idx = HybridIndex([dict(RAG_CHUNK)] + [dict(c) for c in kb])
+    hits = idx.search("What is RAG in simple words?")
+    assert hits and hits[0][1]["courseSlug"] != "kaizenq-knowledge-base", hits
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):

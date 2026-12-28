@@ -27,9 +27,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--courses-dir", required=True)
     ap.add_argument("--out", default=str(ROOT / "data" / "kaizenq_chunks.json"))
+    ap.add_argument("--kb", default=str(ROOT / "data" / "extra_knowledge_base.json"),
+                    help="extra knowledge base JSON appended to the index")
     args = ap.parse_args()
 
-    chunks, stats = build_chunks(args.courses_dir)
+    chunks, stats = build_chunks(args.courses_dir, kb_path=args.kb)
     if not chunks:
         raise SystemExit(f"no chunks built from {args.courses_dir!r}; refusing to write")
     definitions = sum(c["text"].lower().count("definition:") for c in chunks)

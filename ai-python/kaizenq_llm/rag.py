@@ -179,8 +179,12 @@ class HybridIndex:
                             and _mentions_side(c["text"], side):
                         side_bonus = 0.8
                         break
+                # Extra knowledge base is a supplement, not a lesson:
+                # real course material wins when both match, KB answers
+                # only where lessons are thin or missing (2026-12-28).
+                kb_penalty = 0.45 if c["courseSlug"] == "kaizenq-knowledge-base" else 0.0
                 rel = bm / best_bm + cos + title_bonus + context_bonus \
-                    + side_bonus - overview_penalty
+                    + side_bonus - overview_penalty - kb_penalty
                 overlap = 0.0
                 ct = set(c["_tf"])
                 for pt in picked_terms:
@@ -546,8 +550,12 @@ def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "t
                              f"\"{chunks[0]['lessonTitle']}\" — open that "
                              "lesson and ask me about a specific point.")
         top = chunks[0]
-        lines.append(f"\nNext step: open \"{top['lessonTitle']}\" in {top['courseTitle']} "
-                     "and try one small example yourself.")
+        if top["courseSlug"] == "kaizenq-knowledge-base":
+            lines.append(f"\nNext step: revise \"{top['lessonTitle']}\" from the "
+                         "KaizenQ Knowledge Base and try one small example yourself.")
+        else:
+            lines.append(f"\nNext step: open \"{top['lessonTitle']}\" in {top['courseTitle']} "
+                         "and try one small example yourself.")
         lines.append("Check question: can you explain the first point in your own words?")
     return {"success": True, "answer": "\n".join(lines), "provider": "kaizenq-llm-rag-v1",
             "mode": mode, "sources": sources}

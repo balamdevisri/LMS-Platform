@@ -1,0 +1,1525 @@
+{
+ "name": "KaizenQ Extra Knowledge Base",
+ "version": 1,
+ "note": "Original simple-English entries authored for KaizenQ RAG+LLM. Supplement to course material; course lessons stay the primary source.",
+ "entries": [
+  {
+   "topic": "Artificial Intelligence",
+   "category": "AI and ML",
+   "definition": "Artificial intelligence is software that performs tasks needing human-like understanding, such as language, vision, prediction and decision making.",
+   "example": "A support chatbot uses artificial intelligence to understand a customer question and suggest a helpful reply.",
+   "key_points": [
+    "AI is the broad field",
+    "ML and GenAI are parts of AI",
+    "Data quality decides quality"
+   ]
+  },
+  {
+   "topic": "Machine Learning",
+   "category": "AI and ML",
+   "definition": "Machine learning is a way for computers to learn patterns from data and use those patterns to predict or decide, instead of following only fixed rules.",
+   "example": "A bank uses machine learning to flag a card payment that looks unusual compared with past spending.",
+   "key_points": [
+    "Learns from examples",
+    "Needs training data",
+    "Improves with feedback"
+   ]
+  },
+  {
+   "topic": "Deep Learning",
+   "category": "AI and ML",
+   "definition": "Deep learning is a part of machine learning that uses neural networks with many layers to learn complex patterns from large amounts of data.",
+   "example": "A phone uses deep learning to recognise a face in a photo even in poor light.",
+   "key_points": [
+    "Many-layer neural networks",
+    "Needs large data",
+    "Often needs GPUs"
+   ]
+  },
+  {
+   "topic": "Generative AI",
+   "category": "AI and ML",
+   "definition": "Generative AI is AI that creates new content such as text, code, images, audio or video from patterns it learned during training.",
+   "example": "A student uses generative AI to draft a first version of an email, then edits it in her own words.",
+   "key_points": [
+    "Creates new content",
+    "Prompt guides output",
+    "Always verify facts"
+   ]
+  },
+  {
+   "topic": "Large Language Model",
+   "category": "AI and ML",
+   "definition": "A large language model is a neural network trained on huge text collections so it can predict, generate and reason over language.",
+   "example": "A large language model powers a tutor that explains a lesson and answers follow-up questions in simple words.",
+   "key_points": [
+    "Trained on text",
+    "Works with tokens",
+    "Can hallucinate"
+   ]
+  },
+  {
+   "topic": "RAG",
+   "category": "AI and ML",
+   "definition": "RAG, or retrieval augmented generation, first searches trusted documents for relevant passages and then asks a language model to answer using only those passages with citations.",
+   "example": "A college helpdesk uses RAG so answers about fees come from the official fee document, not from model memory.",
+   "key_points": [
+    "Retrieval before generation",
+    "Grounding reduces hallucination",
+    "Citations build trust"
+   ]
+  },
+  {
+   "topic": "Prompt Engineering",
+   "category": "AI and ML",
+   "definition": "Prompt engineering is writing clear instructions, context and examples for an AI model so its output matches the task you actually want.",
+   "example": "A teacher uses prompt engineering to ask for a quiz with answers hidden until the end.",
+   "key_points": [
+    "Give role and context",
+    "Show an example",
+    "Ask for a format"
+   ]
+  },
+  {
+   "topic": "Embeddings",
+   "category": "AI and ML",
+   "definition": "Embeddings are number lists that represent the meaning of text, images or other data so similar meanings sit close together in that number space.",
+   "example": "A search app uses embeddings to find notes about refunds even when the student typed money back.",
+   "key_points": [
+    "Meaning as numbers",
+    "Similar items are close",
+    "Used in semantic search"
+   ]
+  },
+  {
+   "topic": "Vector Database",
+   "category": "AI and ML",
+   "definition": "A vector database stores embeddings and finds the closest matches to a query vector quickly, which makes semantic search possible at scale.",
+   "example": "A RAG tutor stores lesson embeddings in a vector database and fetches the nearest lessons for each question.",
+   "key_points": [
+    "Stores embeddings",
+    "Nearest-neighbour search",
+    "Core of many RAG systems"
+   ]
+  },
+  {
+   "topic": "Hallucination",
+   "category": "AI and ML",
+   "definition": "Hallucination is when an AI model produces confident text that is false or unsupported, because it predicts likely words rather than checking facts.",
+   "example": "A chatbot hallucination invented a scholarship deadline, so the team added document grounding and citations.",
+   "key_points": [
+    "Confident but wrong",
+    "Grounding helps",
+    "Human verification matters"
+   ]
+  },
+  {
+   "topic": "Fine-Tuning",
+   "category": "AI and ML",
+   "definition": "Fine-tuning is extra training of a pretrained model on smaller task-specific data so it performs better at that one task or style.",
+   "example": "A company fine-tunes a model on its support replies so answers follow its tone and policy.",
+   "key_points": [
+    "Starts from pretrained model",
+    "Needs quality examples",
+    "Costs more than prompting"
+   ]
+  },
+  {
+   "topic": "Supervised Learning",
+   "category": "AI and ML",
+   "definition": "Supervised learning trains a model on labelled examples, where each input already has the correct answer attached.",
+   "example": "Email spam filters use supervised learning from messages already marked spam or not spam.",
+   "key_points": [
+    "Labelled data",
+    "Classification and regression",
+    "Accuracy is measurable"
+   ]
+  },
+  {
+   "topic": "Unsupervised Learning",
+   "category": "AI and ML",
+   "definition": "Unsupervised learning finds hidden groups or patterns in data that has no labels attached.",
+   "example": "A store uses unsupervised learning to group customers by buying habits without naming the groups first.",
+   "key_points": [
+    "No labels",
+    "Clustering is common",
+    "Finds hidden structure"
+   ]
+  },
+  {
+   "topic": "Overfitting",
+   "category": "AI and ML",
+   "definition": "Overfitting is when a model memorises training examples, including their noise, and then performs poorly on new unseen data.",
+   "example": "A marks predictor overfitted to one class and failed badly for the next batch of students.",
+   "key_points": [
+    "Memorises noise",
+    "Poor on new data",
+    "More data and regularisation help"
+   ]
+  },
+  {
+   "topic": "Neural Network",
+   "category": "AI and ML",
+   "definition": "A neural network is a model of connected layers of simple units that transform inputs step by step into an output such as a label or a number.",
+   "example": "A neural network reads a handwritten digit image and outputs which digit it most likely is.",
+   "key_points": [
+    "Layers of units",
+    "Weights are learned",
+    "Training adjusts weights"
+   ]
+  },
+  {
+   "topic": "Token",
+   "category": "AI and ML",
+   "definition": "A token is a small piece of text, often part of a word, that a language model reads and generates one step at a time.",
+   "example": "A long essay is split into tokens before a language model can summarise it.",
+   "key_points": [
+    "Text pieces",
+    "Context limits count tokens",
+    "Cost often depends on tokens"
+   ]
+  },
+  {
+   "topic": "Context Window",
+   "category": "AI and ML",
+   "definition": "The context window is the maximum amount of text a language model can consider at one time, including the prompt and its reply.",
+   "example": "A tutor with a small context window forgets the first pages of a long document during a chat.",
+   "key_points": [
+    "Measured in tokens",
+    "Bigger is not always better",
+    "RAG works around limits"
+   ]
+  },
+  {
+   "topic": "AI Agent",
+   "category": "AI and ML",
+   "definition": "An AI agent is a system that plans steps, uses tools, checks results and continues until a goal is done, instead of answering only once.",
+   "example": "An AI agent books a meeting by checking calendars, sending invites and confirming the final time.",
+   "key_points": [
+    "Plans and acts",
+    "Uses tools",
+    "Needs guardrails"
+   ]
+  },
+  {
+   "topic": "Python Variable",
+   "category": "Python",
+   "definition": "A Python variable is a named reference to a value, created by assignment, and its type is decided by the value it currently holds.",
+   "example": "A Python variable named total stores the bill amount while a shop program adds item prices.",
+   "key_points": [
+    "Assignment creates it",
+    "Type follows value",
+    "Names should be clear"
+   ]
+  },
+  {
+   "topic": "Python List",
+   "category": "Python",
+   "definition": "A list in Python is an ordered, mutable collection that can hold mixed types and grow or shrink after creation.",
+   "example": "A Python list stores student names in order so the teacher can add a new admission at the end.",
+   "key_points": [
+    "Ordered and mutable",
+    "Index starts at zero",
+    "Duplicates allowed"
+   ]
+  },
+  {
+   "topic": "Python Tuple",
+   "category": "Python",
+   "definition": "A tuple in Python is an ordered, immutable collection, so its items cannot be changed after the tuple is created.",
+   "example": "A Python tuple stores fixed map coordinates that the program must never accidentally change.",
+   "key_points": [
+    "Ordered and immutable",
+    "Hashable if items are",
+    "Good for fixed data"
+   ]
+  },
+  {
+   "topic": "Python Dictionary",
+   "category": "Python",
+   "definition": "A Python dictionary stores key-value pairs, giving fast lookup of a value when you know its unique key.",
+   "example": "A Python dictionary maps each student roll number to that student marks for quick checking.",
+   "key_points": [
+    "Unique keys",
+    "Fast lookup",
+    "Keys must be hashable"
+   ]
+  },
+  {
+   "topic": "Python Function",
+   "category": "Python",
+   "definition": "A Python function is a reusable block of code defined with def that takes inputs, does work and can return a result.",
+   "example": "A Python function calculates GST for any bill amount so the same logic is not copied everywhere.",
+   "key_points": [
+    "Defined with def",
+    "Parameters and return",
+    "Reusable and testable"
+   ]
+  },
+  {
+   "topic": "Python Class",
+   "category": "Python",
+   "definition": "A Python class is a blueprint for creating objects that bundle related data and behaviour together.",
+   "example": "A Python class named Student holds name and marks, with a method to print the report card.",
+   "key_points": [
+    "Blueprint for objects",
+    "Methods define behaviour",
+    "Init sets starting data"
+   ]
+  },
+  {
+   "topic": "Python Exception",
+   "category": "Python",
+   "definition": "A Python exception is an error signal raised during execution that can be caught with try and except so the program can recover gracefully.",
+   "example": "A Python exception for a missing file is caught and the app asks the user to choose the file again.",
+   "key_points": [
+    "Try and except",
+    "Finally always runs",
+    "Catch specific errors"
+   ]
+  },
+  {
+   "topic": "List Comprehension",
+   "category": "Python",
+   "definition": "A list comprehension is a short Python syntax that builds a new list by applying an expression to each item of an iterable, optionally with a filter.",
+   "example": "A list comprehension collects only passing marks from a class list in one readable line.",
+   "key_points": [
+    "Short and readable",
+    "Can filter with if",
+    "Avoid overly complex ones"
+   ]
+  },
+  {
+   "topic": "Python Generator",
+   "category": "Python",
+   "definition": "A Python generator produces values one at a time with yield, so it saves memory compared with building a full list first.",
+   "example": "A Python generator reads a huge log file line by line without loading the whole file into memory.",
+   "key_points": [
+    "Uses yield",
+    "Lazy evaluation",
+    "Memory friendly"
+   ]
+  },
+  {
+   "topic": "Virtual Environment",
+   "category": "Python",
+   "definition": "A virtual environment is an isolated folder of Python packages for one project, so different projects can use different library versions safely.",
+   "example": "A developer creates a virtual environment so a college project and a client project do not clash over library versions.",
+   "key_points": [
+    "Isolates packages",
+    "Created per project",
+    "Activate before installing"
+   ]
+  },
+  {
+   "topic": "Java Class",
+   "category": "Java",
+   "definition": "A Java class is a blueprint that defines fields and methods, and objects are created from it with the new keyword.",
+   "example": "A Java class named Account defines balance and deposit behaviour for every bank account object.",
+   "key_points": [
+    "Blueprint for objects",
+    "Fields and methods",
+    "New creates objects"
+   ]
+  },
+  {
+   "topic": "Java Interface",
+   "category": "Java",
+   "definition": "A Java interface is a contract listing methods a class must implement, without saying how each method works inside.",
+   "example": "A Java interface named Payment lets UPI, card and cash classes each implement pay in their own way.",
+   "key_points": [
+    "Contract of methods",
+    "Implemented by classes",
+    "Supports polymorphism"
+   ]
+  },
+  {
+   "topic": "Java Inheritance",
+   "category": "Java",
+   "definition": "Java inheritance lets a subclass reuse and extend the fields and methods of a parent class using the extends keyword.",
+   "example": "A Java inheritance example is SavingsAccount extending Account to add interest calculation.",
+   "key_points": [
+    "Extends keyword",
+    "Reuse with specialisation",
+    "Single class inheritance"
+   ]
+  },
+  {
+   "topic": "Polymorphism",
+   "category": "Java",
+   "definition": "Polymorphism means one interface or parent type can behave differently through different child classes at runtime.",
+   "example": "Polymorphism lets a drawing app call draw on circles and squares, and each shape draws itself correctly.",
+   "key_points": [
+    "Same call, different behaviour",
+    "Method overriding",
+    "Runtime decision"
+   ]
+  },
+  {
+   "topic": "Encapsulation",
+   "category": "Java",
+   "definition": "Encapsulation hides an object internal data behind private fields and exposes controlled access through public methods.",
+   "example": "Encapsulation in a bank account class stops outside code from setting a negative balance directly.",
+   "key_points": [
+    "Private fields",
+    "Getters and setters",
+    "Protects invariants"
+   ]
+  },
+  {
+   "topic": "Java Exception Handling",
+   "category": "Java",
+   "definition": "Java exception handling uses try, catch and finally to respond to runtime errors without crashing the whole program.",
+   "example": "Java exception handling catches a failed database connection and shows a retry message to the user.",
+   "key_points": [
+    "Try catch finally",
+    "Checked and unchecked",
+    "Throw and throws differ"
+   ]
+  },
+  {
+   "topic": "JVM",
+   "category": "Java",
+   "definition": "The JVM, or Java Virtual Machine, runs compiled Java bytecode on any operating system that has a JVM installed.",
+   "example": "The JVM lets the same Java program run on a Windows laptop and a Linux server without recompiling.",
+   "key_points": [
+    "Runs bytecode",
+    "Write once run anywhere",
+    "Handles memory and garbage collection"
+   ]
+  },
+  {
+   "topic": "Java Collections",
+   "category": "Java",
+   "definition": "Java collections are ready-made data structures such as ArrayList, HashMap and HashSet for storing and organising groups of objects.",
+   "example": "Java collections help a shop app keep products in an ArrayList and prices in a HashMap.",
+   "key_points": [
+    "List set and map",
+    "Generics add type safety",
+    "Choose by access pattern"
+   ]
+  },
+  {
+   "topic": "Multithreading",
+   "category": "Java",
+   "definition": "Multithreading runs multiple threads inside one program so tasks can progress together, improving responsiveness and CPU use.",
+   "example": "Multithreading lets a download app fetch files in the background while the screen stays responsive.",
+   "key_points": [
+    "Threads share memory",
+    "Synchronisation avoids races",
+    "Deadlock is a risk"
+   ]
+  },
+  {
+   "topic": "Java Streams",
+   "category": "Java",
+   "definition": "Java streams process collections in a pipeline of operations such as filter, map and collect without writing manual loops.",
+   "example": "Java streams filter passed students and collect their names in a few readable lines.",
+   "key_points": [
+    "Pipeline style",
+    "Filter map collect",
+    "Lazy intermediate operations"
+   ]
+  },
+  {
+   "topic": "JavaScript Variable",
+   "category": "JavaScript",
+   "definition": "A JavaScript variable declared with let can be reassigned, const cannot be reassigned, and var is the older function-scoped form.",
+   "example": "A JavaScript variable with const stores the API address that must never change during the session.",
+   "key_points": [
+    "Prefer const then let",
+    "Avoid var",
+    "Block scope for let and const"
+   ]
+  },
+  {
+   "topic": "JavaScript Promise",
+   "category": "JavaScript",
+   "definition": "A JavaScript promise represents a value that will arrive later, with states pending, fulfilled or rejected.",
+   "example": "A JavaScript promise waits for a payment server reply and then shows success or failure to the user.",
+   "key_points": [
+    "Async result holder",
+    "Then and catch",
+    "Async await builds on it"
+   ]
+  },
+  {
+   "topic": "Async Await",
+   "category": "JavaScript",
+   "definition": "Async await is JavaScript syntax that lets asynchronous code read like step-by-step code while still not blocking the page.",
+   "example": "Async await lets a profile page fetch user data, then posts, in clear sequential lines.",
+   "key_points": [
+    "Built on promises",
+    "Try catch for errors",
+    "Await pauses only that function"
+   ]
+  },
+  {
+   "topic": "JavaScript Closure",
+   "category": "JavaScript",
+   "definition": "A JavaScript closure is a function that remembers variables from the scope where it was created, even after that outer function finished.",
+   "example": "A JavaScript closure powers a counter button that remembers its count between clicks.",
+   "key_points": [
+    "Remembers outer scope",
+    "Private state pattern",
+    "Common in callbacks"
+   ]
+  },
+  {
+   "topic": "DOM",
+   "category": "JavaScript",
+   "definition": "The DOM is the browser live tree representation of a web page that JavaScript reads and changes to update what users see.",
+   "example": "JavaScript uses the DOM to change a heading text when a student clicks the next lesson button.",
+   "key_points": [
+    "Tree of elements",
+    "Query and update nodes",
+    "Events come through it"
+   ]
+  },
+  {
+   "topic": "Event Loop",
+   "category": "JavaScript",
+   "definition": "The event loop is the JavaScript runtime mechanism that queues callbacks and runs them when the call stack is empty, keeping the page responsive.",
+   "example": "The event loop lets a timer finish later while clicks on the page still respond immediately.",
+   "key_points": [
+    "Single thread",
+    "Callback queue",
+    "Non-blocking behaviour"
+   ]
+  },
+  {
+   "topic": "React Component",
+   "category": "React and Node",
+   "definition": "A React component is a reusable function that returns UI described in JSX based on its props and state.",
+   "example": "A React component named CourseCard shows title, price and rating wherever a course appears.",
+   "key_points": [
+    "Reusable UI unit",
+    "Props in, JSX out",
+    "Compose small components"
+   ]
+  },
+  {
+   "topic": "React Props",
+   "category": "React and Node",
+   "definition": "React props are read-only inputs passed from a parent component to a child, like arguments to a function.",
+   "example": "React props pass a student name into a greeting component so it can say hello personally.",
+   "key_points": [
+    "Read-only inputs",
+    "Parent to child",
+    "Change means re-render"
+   ]
+  },
+  {
+   "topic": "React State",
+   "category": "React and Node",
+   "definition": "React state is data a component remembers between renders, and updating it tells React to redraw the affected UI.",
+   "example": "React state remembers whether a menu is open, so clicking the button shows or hides it.",
+   "key_points": [
+    "Remembered data",
+    "Setter triggers render",
+    "Keep state minimal"
+   ]
+  },
+  {
+   "topic": "React Hook",
+   "category": "React and Node",
+   "definition": "A React hook is a function such as useState or useEffect that lets function components use state and side effects.",
+   "example": "A React hook named useEffect loads course data when the page first opens.",
+   "key_points": [
+    "Starts with use",
+    "Top level only",
+    "Custom hooks reuse logic"
+   ]
+  },
+  {
+   "topic": "Virtual DOM",
+   "category": "React and Node",
+   "definition": "The virtual DOM is React in-memory copy of the UI tree used to compute the smallest real DOM changes needed after an update.",
+   "example": "The virtual DOM helps React update only the changed price text instead of rebuilding the whole page.",
+   "key_points": [
+    "In-memory UI copy",
+    "Diffing finds changes",
+    "Faster updates"
+   ]
+  },
+  {
+   "topic": "Node.js",
+   "category": "React and Node",
+   "definition": "Node.js is a runtime that runs JavaScript outside the browser, commonly for servers, APIs and build tools, using an event-driven model.",
+   "example": "Node.js powers a chat server that handles many students messaging at the same time.",
+   "key_points": [
+    "JavaScript on server",
+    "Event-driven",
+    "Npm ecosystem"
+   ]
+  },
+  {
+   "topic": "Express",
+   "category": "React and Node",
+   "definition": "Express is a small Node.js web framework for building APIs and web servers with routes and middleware.",
+   "example": "Express handles login and course routes for a learning platform backend in a few clear files.",
+   "key_points": [
+    "Routes and middleware",
+    "Minimal framework",
+    "Pairs with Node"
+   ]
+  },
+  {
+   "topic": "REST API",
+   "category": "React and Node",
+   "definition": "A REST API exposes resources through URLs and uses HTTP methods such as GET, POST, PUT and DELETE to act on them.",
+   "example": "A REST API lets a mobile app fetch courses with GET and enrol a student with POST.",
+   "key_points": [
+    "Resource URLs",
+    "HTTP methods",
+    "Stateless requests"
+   ]
+  },
+  {
+   "topic": "Middleware",
+   "category": "React and Node",
+   "definition": "Middleware is code that runs between a request arriving and the final handler, often for logging, authentication or validation.",
+   "example": "Middleware checks a login token before a request reaches the admin dashboard route.",
+   "key_points": [
+    "Runs in sequence",
+    "Can stop request",
+    "Auth and logging common"
+   ]
+  },
+  {
+   "topic": "JWT",
+   "category": "React and Node",
+   "definition": "A JWT, or JSON Web Token, is a signed token carrying claims such as user id and expiry, used to prove login without server session storage.",
+   "example": "A JWT sent with each API request lets the server confirm the student is logged in.",
+   "key_points": [
+    "Signed not encrypted",
+    "Has expiry",
+    "Store carefully"
+   ]
+  },
+  {
+   "topic": "DBMS",
+   "category": "DBMS and SQL",
+   "definition": "A DBMS is software that stores, organises, secures and retrieves data in databases for many users and applications at once.",
+   "example": "A DBMS keeps college student records safe while office staff and the student app read them together.",
+   "key_points": [
+    "Manages data",
+    "Concurrency and recovery",
+    "SQL is its language"
+   ]
+  },
+  {
+   "topic": "Primary Key",
+   "category": "DBMS and SQL",
+   "definition": "A primary key is a column or set of columns that uniquely identifies each row in a table and cannot be null.",
+   "example": "A primary key of roll number ensures no two student rows share the same identity.",
+   "key_points": [
+    "Unique and not null",
+    "One per table",
+    "Index is automatic"
+   ]
+  },
+  {
+   "topic": "Foreign Key",
+   "category": "DBMS and SQL",
+   "definition": "A foreign key is a column that references the primary key of another table, linking rows and enforcing valid relationships.",
+   "example": "A foreign key in orders references customer id, so an order cannot point to a missing customer.",
+   "key_points": [
+    "Links tables",
+    "Enforces integrity",
+    "Can cascade deletes"
+   ]
+  },
+  {
+   "topic": "SQL Join",
+   "category": "DBMS and SQL",
+   "definition": "An SQL join combines rows from two or more tables using a related column, such as matching orders to their customers.",
+   "example": "An SQL join lists each student name beside their course title from two separate tables.",
+   "key_points": [
+    "Inner keeps matches",
+    "Left keeps all left rows",
+    "Join on related keys"
+   ]
+  },
+  {
+   "topic": "Normalisation",
+   "category": "DBMS and SQL",
+   "definition": "Normalisation in DBMS is organising tables and columns to reduce data redundancy and avoid update, insert and delete anomalies, using normal forms step by step.",
+   "example": "Normalisation moves city details into their own table so a city name change is edited in one place only.",
+   "key_points": [
+    "Reduces redundancy",
+    "1NF 2NF 3NF BCNF",
+    "Prevents anomalies"
+   ]
+  },
+  {
+   "topic": "ACID",
+   "category": "DBMS and SQL",
+   "definition": "ACID describes transaction guarantees: atomicity, consistency, isolation and durability, so database work stays correct even during failures.",
+   "example": "ACID ensures a bank transfer either moves money fully or not at all, never halfway.",
+   "key_points": [
+    "All or nothing",
+    "Consistent state",
+    "Survives crashes"
+   ]
+  },
+  {
+   "topic": "Index in Database",
+   "category": "DBMS and SQL",
+   "definition": "A database index is a lookup structure, often a B-tree, that speeds up searching rows by a column at the cost of extra storage and slower writes.",
+   "example": "A database index on email makes login lookup instant in a table of lakhs of users.",
+   "key_points": [
+    "Faster reads",
+    "Extra storage",
+    "Slower writes"
+   ]
+  },
+  {
+   "topic": "SQL Transaction",
+   "category": "DBMS and SQL",
+   "definition": "An SQL transaction groups statements into one unit that commits together on success or rolls back fully on failure.",
+   "example": "An SQL transaction debits one account and credits another, rolling back if either step fails.",
+   "key_points": [
+    "Commit or rollback",
+    "Atomic unit",
+    "Isolation levels exist"
+   ]
+  },
+  {
+   "topic": "NoSQL",
+   "category": "DBMS and SQL",
+   "definition": "NoSQL databases store data in flexible forms such as documents or key-value pairs, suiting changing shapes and horizontal scaling.",
+   "example": "NoSQL stores a product catalogue where each product has different attributes without empty columns.",
+   "key_points": [
+    "Flexible schema",
+    "Scales horizontally",
+    "Not only SQL"
+   ]
+  },
+  {
+   "topic": "SQL Group By",
+   "category": "DBMS and SQL",
+   "definition": "SQL GROUP BY collects rows sharing a value so aggregate functions like COUNT and SUM can summarise each group.",
+   "example": "SQL GROUP BY counts students in each branch for a college report in one query.",
+   "key_points": [
+    "Groups rows",
+    "Aggregates per group",
+    "Having filters groups"
+   ]
+  },
+  {
+   "topic": "Operating System",
+   "category": "Operating Systems",
+   "definition": "An operating system is software that manages hardware, processes, memory and files so applications can run safely together.",
+   "example": "An operating system lets a student run a browser, editor and music app at the same time on one laptop.",
+   "key_points": [
+    "Manages hardware",
+    "Process and memory control",
+    "User interface layer"
+   ]
+  },
+  {
+   "topic": "Process",
+   "category": "Operating Systems",
+   "definition": "A process is a running instance of a program with its own memory space, created and scheduled by the operating system.",
+   "example": "A process for the browser runs separately from the editor process, so one crash need not kill the other.",
+   "key_points": [
+    "Running program",
+    "Own memory",
+    "Scheduled by OS"
+   ]
+  },
+  {
+   "topic": "Thread",
+   "category": "Operating Systems",
+   "definition": "A thread is the smallest unit of execution inside a process, sharing that process memory with sibling threads.",
+   "example": "A thread downloads a lesson video while another thread keeps the app screen responsive.",
+   "key_points": [
+    "Shares process memory",
+    "Lightweight",
+    "Needs synchronisation"
+   ]
+  },
+  {
+   "topic": "Deadlock",
+   "category": "Operating Systems",
+   "definition": "Deadlock is a standstill where processes each hold a resource and wait forever for a resource held by another in the cycle.",
+   "example": "Deadlock froze two programs, each waiting for a file the other had locked first.",
+   "key_points": [
+    "Circular waiting",
+    "Hold and wait",
+    "Prevention breaks a condition"
+   ]
+  },
+  {
+   "topic": "Virtual Memory",
+   "category": "Operating Systems",
+   "definition": "Virtual memory lets programs use more memory than physical RAM by paging less-used parts to disk and bringing them back when needed.",
+   "example": "Virtual memory keeps many browser tabs open on a low-RAM laptop by paging idle tabs to disk.",
+   "key_points": [
+    "Paging to disk",
+    "Bigger address space",
+    "Thrashing hurts speed"
+   ]
+  },
+  {
+   "topic": "CPU Scheduling",
+   "category": "Operating Systems",
+   "definition": "CPU scheduling decides which ready process runs next and for how long, balancing fairness, response time and throughput.",
+   "example": "CPU scheduling gives the video call priority slices so audio does not stutter during a download.",
+   "key_points": [
+    "Ready queue order",
+    "Round robin is common",
+    "Context switch cost"
+   ]
+  },
+  {
+   "topic": "File System",
+   "category": "Operating Systems",
+   "definition": "A file system organises storage into files and folders with names, permissions and metadata so data can be found and protected.",
+   "example": "A file system keeps photos in folders and stops other users from opening private documents.",
+   "key_points": [
+    "Files and folders",
+    "Permissions",
+    "Journaling aids recovery"
+   ]
+  },
+  {
+   "topic": "Semaphore",
+   "category": "Operating Systems",
+   "definition": "A semaphore is a synchronisation counter that controls how many threads may access a shared resource at the same time.",
+   "example": "A semaphore allows only three simultaneous uploads so the server is not overloaded.",
+   "key_points": [
+    "Counter with wait and signal",
+    "Limits concurrency",
+    "Mutex is binary form"
+   ]
+  },
+  {
+   "topic": "Context Switch",
+   "category": "Operating Systems",
+   "definition": "A context switch saves one process state and loads another so the CPU can move between tasks, at a small time cost.",
+   "example": "A context switch lets the CPU leave a background task and respond to a key press quickly.",
+   "key_points": [
+    "Saves registers",
+    "Small overhead",
+    "Enables multitasking"
+   ]
+  },
+  {
+   "topic": "Kernel",
+   "category": "Operating Systems",
+   "definition": "The kernel is the core of an operating system that directly controls hardware, memory, processes and system calls.",
+   "example": "The kernel stops a faulty app from writing into another app memory and crashing the system.",
+   "key_points": [
+    "Core of OS",
+    "Privileged mode",
+    "System call interface"
+   ]
+  },
+  {
+   "topic": "Computer Network",
+   "category": "Computer Networks",
+   "definition": "A computer network connects devices so they can exchange data and share resources using agreed protocols.",
+   "example": "A computer network in a lab lets students share one printer and access the college server.",
+   "key_points": [
+    "Devices plus protocols",
+    "LAN and WAN",
+    "Wired or wireless"
+   ]
+  },
+  {
+   "topic": "OSI Model",
+   "category": "Computer Networks",
+   "definition": "The OSI model divides networking into seven layers from physical signals to application data, helping design and troubleshooting.",
+   "example": "The OSI model helped a technician check cable first, then IP, then the app when a site failed.",
+   "key_points": [
+    "Seven layers",
+    "Each layer one job",
+    "Troubleshooting guide"
+   ]
+  },
+  {
+   "topic": "TCP",
+   "category": "Computer Networks",
+   "definition": "TCP is a reliable, connection-oriented transport protocol that orders packets, retransmits losses and confirms delivery.",
+   "example": "TCP carries a bank page so every byte arrives correctly and in order.",
+   "key_points": [
+    "Reliable and ordered",
+    "Handshake first",
+    "Slower than UDP"
+   ]
+  },
+  {
+   "topic": "UDP",
+   "category": "Computer Networks",
+   "definition": "UDP is a fast, connectionless transport protocol that sends packets without delivery guarantees, suiting live media.",
+   "example": "UDP carries live class audio where a tiny loss is better than a long delay.",
+   "key_points": [
+    "Fast and simple",
+    "No retransmission",
+    "Live media friendly"
+   ]
+  },
+  {
+   "topic": "IP Address",
+   "category": "Computer Networks",
+   "definition": "An IP address is a numeric label identifying a device interface on a network so packets can be routed to it.",
+   "example": "An IP address lets the router deliver a video stream to the correct phone at home.",
+   "key_points": [
+    "IPv4 and IPv6",
+    "Network plus host part",
+    "DHCP assigns dynamically"
+   ]
+  },
+  {
+   "topic": "DNS",
+   "category": "Computer Networks",
+   "definition": "DNS translates human domain names into IP addresses, like a phone book for the internet.",
+   "example": "DNS turns a college website name into the server IP address when a student opens it.",
+   "key_points": [
+    "Name to IP",
+    "Caching speeds it",
+    "Records like A and CNAME"
+   ]
+  },
+  {
+   "topic": "HTTP and HTTPS",
+   "category": "Computer Networks",
+   "definition": "HTTP transfers web requests and responses, and HTTPS adds TLS encryption so data stays private and untampered in transit.",
+   "example": "HTTPS protects a login password while it travels from a phone to the college portal.",
+   "key_points": [
+    "Request response",
+    "HTTPS is encrypted",
+    "Status codes signal result"
+   ]
+  },
+  {
+   "topic": "Router and Switch",
+   "category": "Computer Networks",
+   "definition": "A switch connects devices inside one network using MAC addresses, while a router connects different networks using IP addresses.",
+   "example": "A switch links lab computers together and a router connects that lab to the internet.",
+   "key_points": [
+    "Switch within LAN",
+    "Router between networks",
+    "MAC versus IP"
+   ]
+  },
+  {
+   "topic": "Bandwidth and Latency",
+   "category": "Computer Networks",
+   "definition": "Bandwidth is how much data a link can carry per second, while latency is how long one packet takes to travel.",
+   "example": "High bandwidth with high latency still makes a video call feel delayed despite fast downloads.",
+   "key_points": [
+    "Capacity versus delay",
+    "Both affect experience",
+    "Measured differently"
+   ]
+  },
+  {
+   "topic": "Firewall",
+   "category": "Computer Networks",
+   "definition": "A firewall filters network traffic by rules, allowing trusted connections and blocking suspicious or unauthorised ones.",
+   "example": "A firewall blocks unknown incoming connections to a college server while allowing the website port.",
+   "key_points": [
+    "Rule-based filtering",
+    "Inbound and outbound",
+    "Part of security layers"
+   ]
+  },
+  {
+   "topic": "Array",
+   "category": "DSA",
+   "definition": "An array stores elements in contiguous memory with index access, giving constant-time reading by position.",
+   "example": "An array of daily temperatures lets a program read day fifteen instantly by index.",
+   "key_points": [
+    "Index access O(1)",
+    "Fixed size in many languages",
+    "Insert middle is costly"
+   ]
+  },
+  {
+   "topic": "Linked List",
+   "category": "DSA",
+   "definition": "A linked list stores nodes where each node holds data and a reference to the next node, allowing easy insertion at known positions.",
+   "example": "A linked list powers an undo history where steps are added and removed from the front quickly.",
+   "key_points": [
+    "Nodes with pointers",
+    "No random access",
+    "Easy insert and delete"
+   ]
+  },
+  {
+   "topic": "Stack",
+   "category": "DSA",
+   "definition": "A stack is a last-in first-out structure where push adds to the top and pop removes from the top.",
+   "example": "A stack tracks browser back history, returning to the most recent page first.",
+   "key_points": [
+    "LIFO order",
+    "Push and pop",
+    "Used in expression parsing"
+   ]
+  },
+  {
+   "topic": "Queue",
+   "category": "DSA",
+   "definition": "A queue is a first-in first-out structure where items join at the rear and leave from the front.",
+   "example": "A queue manages print jobs so the first document sent prints first.",
+   "key_points": [
+    "FIFO order",
+    "Enqueue and dequeue",
+    "Used in scheduling"
+   ]
+  },
+  {
+   "topic": "Binary Search",
+   "category": "DSA",
+   "definition": "Binary search finds a target in a sorted array by repeatedly halving the search range, giving logarithmic time.",
+   "example": "Binary search finds a name in a sorted register by checking the middle again and again.",
+   "key_points": [
+    "Needs sorted data",
+    "O(log n) time",
+    "Compare with middle"
+   ]
+  },
+  {
+   "topic": "Hash Table",
+   "category": "DSA",
+   "definition": "A hash table maps keys to buckets using a hash function, giving average constant-time insert, lookup and delete.",
+   "example": "A hash table stores word counts so checking a word frequency is almost instant.",
+   "key_points": [
+    "Hash function",
+    "Collisions handled",
+    "Average O(1)"
+   ]
+  },
+  {
+   "topic": "Binary Tree",
+   "category": "DSA",
+   "definition": "A binary tree is a hierarchy where each node has at most two children, called left and right.",
+   "example": "A binary tree organises a file explorer view where folders branch into subfolders.",
+   "key_points": [
+    "Root and leaves",
+    "Traversals visit orders",
+    "Height affects speed"
+   ]
+  },
+  {
+   "topic": "Graph",
+   "category": "DSA",
+   "definition": "A graph is a set of vertices connected by edges, used to model networks, routes and relationships.",
+   "example": "A graph of cities and roads helps a maps app find the shortest travel route.",
+   "key_points": [
+    "Vertices and edges",
+    "BFS and DFS traverse",
+    "Weighted edges carry cost"
+   ]
+  },
+  {
+   "topic": "Recursion",
+   "category": "DSA",
+   "definition": "Recursion solves a problem by a function calling itself on smaller inputs until a base case stops the calls.",
+   "example": "Recursion computes factorial by multiplying n with the factorial of n minus one until reaching one.",
+   "key_points": [
+    "Base case required",
+    "Call stack grows",
+    "Divide and conquer style"
+   ]
+  },
+  {
+   "topic": "Big O Notation",
+   "category": "DSA",
+   "definition": "Big O notation describes how an algorithm time or memory grows as input size increases, ignoring constant factors.",
+   "example": "Big O notation shows binary search stays fast even when the register grows to lakhs of names.",
+   "key_points": [
+    "Growth rate",
+    "Worst case focus",
+    "Compare algorithms fairly"
+   ]
+  },
+  {
+   "topic": "Cloud Computing",
+   "category": "Cloud and AWS",
+   "definition": "Cloud computing delivers servers, storage and services over the internet on demand, paid by usage instead of buying hardware.",
+   "example": "Cloud computing lets a startup launch a website without buying and maintaining its own server room.",
+   "key_points": [
+    "On demand",
+    "Pay as you go",
+    "Scales quickly"
+   ]
+  },
+  {
+   "topic": "AWS EC2",
+   "category": "Cloud and AWS",
+   "definition": "AWS EC2 provides virtual servers in the cloud where you choose size, operating system and network settings.",
+   "example": "AWS EC2 hosts a college project backend on a small virtual server reachable from anywhere.",
+   "key_points": [
+    "Virtual servers",
+    "Choose instance size",
+    "Pay per hour or second"
+   ]
+  },
+  {
+   "topic": "AWS S3",
+   "category": "Cloud and AWS",
+   "definition": "AWS S3 is object storage for files of any size, accessed over the internet with high durability and bucket-based organisation.",
+   "example": "AWS S3 stores course videos and student uploads so the app server stays light.",
+   "key_points": [
+    "Buckets and objects",
+    "Highly durable",
+    "Static website hosting possible"
+   ]
+  },
+  {
+   "topic": "Load Balancer",
+   "category": "Cloud and AWS",
+   "definition": "A load balancer spreads incoming traffic across multiple servers so no single server is overloaded and failures are hidden.",
+   "example": "A load balancer sends students to the least busy app server during result day traffic.",
+   "key_points": [
+    "Spreads traffic",
+    "Health checks",
+    "Improves availability"
+   ]
+  },
+  {
+   "topic": "Docker",
+   "category": "Cloud and AWS",
+   "definition": "Docker packages an application with its dependencies into a container image that runs the same way on any machine with Docker.",
+   "example": "Docker lets a student project run identically on a laptop and on the cloud server.",
+   "key_points": [
+    "Container image",
+    "Same everywhere",
+    "Lightweight versus VM"
+   ]
+  },
+  {
+   "topic": "Kubernetes",
+   "category": "Cloud and AWS",
+   "definition": "Kubernetes orchestrates containers across machines, handling deployment, scaling, restarts and service discovery automatically.",
+   "example": "Kubernetes restarts a crashed payment container and adds copies during a sale rush.",
+   "key_points": [
+    "Container orchestration",
+    "Pods and services",
+    "Self-healing"
+   ]
+  },
+  {
+   "topic": "CI CD",
+   "category": "Cloud and AWS",
+   "definition": "CI CD automates building, testing and deploying code changes, so small updates reach users quickly and safely.",
+   "example": "CI CD runs tests on every push and deploys the learning site only when all checks pass.",
+   "key_points": [
+    "Continuous integration",
+    "Automated tests",
+    "Frequent safe releases"
+   ]
+  },
+  {
+   "topic": "Serverless",
+   "category": "Cloud and AWS",
+   "definition": "Serverless computing runs code in response to events without managing servers, charging only for actual execution time.",
+   "example": "Serverless functions resize uploaded profile photos only when a student uploads one.",
+   "key_points": [
+    "Event driven",
+    "No server management",
+    "Pay per execution"
+   ]
+  },
+  {
+   "topic": "CDN",
+   "category": "Cloud and AWS",
+   "definition": "A CDN is a network of edge servers that cache content close to users, making websites and videos load faster worldwide.",
+   "example": "A CDN serves lesson videos from a nearby city server instead of one faraway origin.",
+   "key_points": [
+    "Edge caching",
+    "Lower latency",
+    "Reduces origin load"
+   ]
+  },
+  {
+   "topic": "API Gateway",
+   "category": "Cloud and AWS",
+   "definition": "An API gateway is a single entry point that routes, secures, throttles and monitors calls to backend services.",
+   "example": "An API gateway checks student tokens before forwarding requests to course and payment services.",
+   "key_points": [
+    "Single entry",
+    "Auth and rate limits",
+    "Routing and monitoring"
+   ]
+  },
+  {
+   "topic": "Git",
+   "category": "Git and GitHub",
+   "definition": "Git is a version control system that records snapshots of code changes so teams can collaborate, branch and undo safely.",
+   "example": "Git lets three students work on one project and merge their changes without overwriting each other.",
+   "key_points": [
+    "Snapshots called commits",
+    "Branches for features",
+    "Works offline"
+   ]
+  },
+  {
+   "topic": "Git Commit",
+   "category": "Git and GitHub",
+   "definition": "A Git commit is a saved snapshot of staged changes with a message explaining what changed and why.",
+   "example": "A Git commit message like fix login redirect helps the team understand history months later.",
+   "key_points": [
+    "Snapshot plus message",
+    "Stage then commit",
+    "History is searchable"
+   ]
+  },
+  {
+   "topic": "Git Branch",
+   "category": "Git and GitHub",
+   "definition": "A Git branch is an independent line of development where features can be built without disturbing the main code.",
+   "example": "A Git branch for the payment page lets work continue while the live site stays stable.",
+   "key_points": [
+    "Independent line",
+    "Merge when ready",
+    "Main stays clean"
+   ]
+  },
+  {
+   "topic": "Merge Conflict",
+   "category": "Git and GitHub",
+   "definition": "A merge conflict happens when two branches change the same lines differently and Git needs a human to choose the final version.",
+   "example": "A merge conflict in the header file was resolved by keeping both the new logo and menu links.",
+   "key_points": [
+    "Same lines changed",
+    "Manual resolution",
+    "Communicate to avoid"
+   ]
+  },
+  {
+   "topic": "Pull Request",
+   "category": "Git and GitHub",
+   "definition": "A pull request proposes merging a branch into another branch, inviting review, discussion and automated checks before merging.",
+   "example": "A pull request for the quiz feature got code review comments before it reached the main branch.",
+   "key_points": [
+    "Review before merge",
+    "Checks run automatically",
+    "Discussion in one place"
+   ]
+  },
+  {
+   "topic": "Git Clone and Fork",
+   "category": "Git and GitHub",
+   "definition": "Git clone copies a repository to your machine, while a fork copies it under your GitHub account so you can propose changes.",
+   "example": "A student forks an open source repo, clones the fork, fixes a bug and opens a pull request.",
+   "key_points": [
+    "Clone is local copy",
+    "Fork is account copy",
+    "Upstream tracks original"
+   ]
+  },
+  {
+   "topic": "Git Stash",
+   "category": "Git and GitHub",
+   "definition": "Git stash temporarily shelves uncommitted changes so you can switch branches with a clean working directory and restore them later.",
+   "example": "Git stash saved half-done form work while an urgent production fix was made on another branch.",
+   "key_points": [
+    "Shelves changes",
+    "Pop restores",
+    "Clean tree for switching"
+   ]
+  },
+  {
+   "topic": "Git Rebase and Merge",
+   "category": "Git and GitHub",
+   "definition": "Git merge joins branches with a merge commit preserving history, while rebase replays commits onto a new base for a linear history.",
+   "example": "A team rebases feature branches for clean history but merges release branches to preserve context.",
+   "key_points": [
+    "Merge preserves history",
+    "Rebase rewrites commits",
+    "Never rebase shared history carelessly"
+   ]
+  },
+  {
+   "topic": "HTML",
+   "category": "HTML and CSS",
+   "definition": "HTML is the markup language that structures web content with elements such as headings, paragraphs, links, images and forms.",
+   "example": "HTML structures a course page with a heading, lesson list and enrol button.",
+   "key_points": [
+    "Structure and meaning",
+    "Tags and attributes",
+    "Semantic tags help accessibility"
+   ]
+  },
+  {
+   "topic": "CSS",
+   "category": "HTML and CSS",
+   "definition": "CSS styles web pages, controlling layout, colours, fonts and spacing, separately from HTML structure.",
+   "example": "CSS makes the same course page look neat on a phone and a wide monitor with responsive rules.",
+   "key_points": [
+    "Selectors and properties",
+    "Cascade and specificity",
+    "Responsive design"
+   ]
+  },
+  {
+   "topic": "Flexbox",
+   "category": "HTML and CSS",
+   "definition": "Flexbox is a CSS layout model that arranges items in a row or column and distributes space and alignment easily.",
+   "example": "Flexbox centres a login card and spaces navigation links evenly across the header.",
+   "key_points": [
+    "Row or column",
+    "Align and justify",
+    "One-dimensional layout"
+   ]
+  },
+  {
+   "topic": "CSS Grid",
+   "category": "HTML and CSS",
+   "definition": "CSS Grid is a two-dimensional layout system for arranging items in rows and columns with gaps and defined areas.",
+   "example": "CSS Grid lays out course cards in neat columns that reflow on smaller screens.",
+   "key_points": [
+    "Rows and columns",
+    "Gap control",
+    "Two-dimensional layout"
+   ]
+  },
+  {
+   "topic": "Responsive Design",
+   "category": "HTML and CSS",
+   "definition": "Responsive design makes a website adapt its layout to different screen sizes using fluid units and media queries.",
+   "example": "Responsive design stacks sidebar below content on a phone so text stays readable without zooming.",
+   "key_points": [
+    "Media queries",
+    "Fluid layouts",
+    "Mobile first approach"
+   ]
+  },
+  {
+   "topic": "Semantic HTML",
+   "category": "HTML and CSS",
+   "definition": "Semantic HTML uses meaningful elements like header, nav, main and footer so browsers, search engines and screen readers understand structure.",
+   "example": "Semantic HTML helps a screen reader jump straight to the main lesson content.",
+   "key_points": [
+    "Meaningful tags",
+    "Accessibility benefit",
+    "SEO benefit"
+   ]
+  },
+  {
+   "topic": "CSS Specificity",
+   "category": "HTML and CSS",
+   "definition": "CSS specificity decides which style rule wins when several rules target the same element, based on selector strength.",
+   "example": "CSS specificity explained why an id rule overrode the class colour on a heading.",
+   "key_points": [
+    "Id beats class",
+    "Inline style strongest",
+    "Avoid important overuse"
+   ]
+  },
+  {
+   "topic": "Web Accessibility",
+   "category": "HTML and CSS",
+   "definition": "Web accessibility means designing pages everyone can use, including keyboard navigation, alt text, contrast and clear labels.",
+   "example": "Web accessibility lets a blind student use the course site with a screen reader and keyboard alone.",
+   "key_points": [
+    "Alt text and labels",
+    "Keyboard support",
+    "Sufficient contrast"
+   ]
+  },
+  {
+   "topic": "Tell Me About Yourself",
+   "category": "Interview Basics",
+   "definition": "Tell me about yourself is an interview opening asking for a short professional summary of background, skills, projects and goals relevant to the role.",
+   "example": "A strong tell me about yourself answer links a final-year project to the exact skills in the job post.",
+   "key_points": [
+    "Present past future",
+    "Keep under two minutes",
+    "Match the role"
+   ]
+  },
+  {
+   "topic": "STAR Method",
+   "category": "Interview Basics",
+   "definition": "The STAR method structures behavioural answers as Situation, Task, Action and Result so examples stay clear and measurable.",
+   "example": "Using the STAR method, a student explained a hackathon bug fix and the final working demo result.",
+   "key_points": [
+    "Situation and task",
+    "Action you took",
+    "Result with numbers"
+   ]
+  },
+  {
+   "topic": "Resume ATS",
+   "category": "Interview Basics",
+   "definition": "An ATS is applicant tracking software that scans resumes for keywords and structure before a recruiter reads shortlisted profiles.",
+   "example": "Adding exact skill keywords from the job post helped a resume pass ATS screening for an intern role.",
+   "key_points": [
+    "Keywords from job post",
+    "Simple formatting",
+    "Quantify achievements"
+   ]
+  },
+  {
+   "topic": "Technical Interview",
+   "category": "Interview Basics",
+   "definition": "A technical interview tests problem solving, coding, concepts and communication, often with live questions and follow-up discussion.",
+   "example": "In a technical interview, explaining the approach aloud mattered as much as the final code.",
+   "key_points": [
+    "Think aloud",
+    "Clarify before coding",
+    "Test edge cases"
+   ]
+  },
+  {
+   "topic": "HR Interview",
+   "category": "Interview Basics",
+   "definition": "An HR interview checks communication, attitude, teamwork, salary expectations and whether the candidate fits the company culture.",
+   "example": "An HR interview explored why the student wanted the role and how she handled team disagreements.",
+   "key_points": [
+    "Culture fit",
+    "Honest answers",
+    "Ask thoughtful questions"
+   ]
+  },
+  {
+   "topic": "Data Structures Interview",
+   "category": "Interview Basics",
+   "definition": "A data structures interview expects choosing the right structure, stating time complexity and handling edge cases clearly.",
+   "example": "A data structures interview answer chose a hash map and explained average constant-time lookup.",
+   "key_points": [
+    "Choose structure wisely",
+    "State complexity",
+    "Edge cases first"
+   ]
+  },
+  {
+   "topic": "Project Explanation",
+   "category": "Interview Basics",
+   "definition": "A project explanation should cover the problem, your role, tech stack, challenges faced and measurable outcome in a clear flow.",
+   "example": "A project explanation of a RAG tutor highlighted document grounding and citation accuracy results.",
+   "key_points": [
+    "Problem and role",
+    "Stack and challenges",
+    "Outcome with proof"
+   ]
+  },
+  {
+   "topic": "Salary Negotiation",
+   "category": "Interview Basics",
+   "definition": "Salary negotiation is a respectful discussion of pay based on role value, market range and total benefits, done after an offer is clear.",
+   "example": "Salary negotiation improved an offer slightly after the candidate shared market data and stayed polite.",
+   "key_points": [
+    "Know market range",
+    "Total benefits matter",
+    "Stay professional"
+   ]
+  },
+  {
+   "topic": "LinkedIn Profile",
+   "category": "Interview Basics",
+   "definition": "A LinkedIn profile is a professional online summary of skills, projects and experience that recruiters search and verify.",
+   "example": "A LinkedIn profile with project links helped a recruiter shortlist a student for an AI intern role.",
+   "key_points": [
+    "Headline with skills",
+    "Project proof links",
+    "Keep updated"
+   ]
+  },
+  {
+   "topic": "Mock Interview",
+   "category": "Interview Basics",
+   "definition": "A mock interview is a practice interview with feedback, used to improve answers, timing and confidence before the real one.",
+   "example": "A mock interview revealed rambling answers, so the student practised two-minute project explanations.",
+   "key_points": [
+    "Practice with feedback",
+    "Record and review",
+    "Fix weak topics"
+   ]
+  },
+  {
+   "topic": "TCP vs UDP",
+   "category": "Computer Networks",
+   "definition": "TCP is reliable and ordered with delivery confirmation, while UDP is fast and connectionless without delivery guarantees.",
+   "example": "TCP vs UDP choice is simple in practice: banking pages use TCP for correctness, live class audio uses UDP for low delay.",
+   "key_points": [
+    "TCP reliable, UDP fast",
+    "TCP handshake, UDP none",
+    "Choose by correctness versus delay"
+   ]
+  },
+  {
+   "topic": "Process vs Thread",
+   "category": "Operating Systems",
+   "definition": "A process is a running program with its own memory, while a thread is an execution unit inside a process sharing that memory.",
+   "example": "Process vs thread shows in a browser: separate tab processes isolate crashes, threads inside a tab handle downloads and rendering.",
+   "key_points": [
+    "Process own memory",
+    "Thread shares memory",
+    "Threads are lighter"
+   ]
+  },
+  {
+   "topic": "Stack vs Queue",
+   "category": "DSA",
+   "definition": "A stack removes the most recent item first, last-in first-out, while a queue removes the oldest item first, first-in first-out.",
+   "example": "Stack vs queue appears daily: browser back uses a stack, print jobs wait in a queue.",
+   "key_points": [
+    "Stack LIFO",
+    "Queue FIFO",
+    "Push pop versus enqueue dequeue"
+   ]
+  },
+  {
+   "topic": "SQL vs NoSQL",
+   "category": "DBMS and SQL",
+   "definition": "SQL databases use fixed table schemas and strong relationships, while NoSQL databases use flexible documents or key-value shapes for changing data.",
+   "example": "SQL vs NoSQL in a shop app: orders fit SQL tables, varied product attributes fit NoSQL documents.",
+   "key_points": [
+    "SQL structured tables",
+    "NoSQL flexible shape",
+    "Choose by data and scale"
+   ]
+  },
+  {
+   "topic": "HTML vs CSS",
+   "category": "HTML and CSS",
+   "definition": "HTML structures web content with elements, while CSS styles that structure with layout, colours, fonts and spacing.",
+   "example": "HTML vs CSS on a course page: HTML lists lessons, CSS makes the cards neat and responsive.",
+   "key_points": [
+    "HTML structure",
+    "CSS presentation",
+    "Separate concerns"
+   ]
+  },
+  {
+   "topic": "Supervised vs Unsupervised Learning",
+   "category": "AI and ML",
+   "definition": "Supervised learning trains on labelled examples with correct answers, while unsupervised learning finds patterns in unlabelled data.",
+   "example": "Supervised vs unsupervised learning: spam filtering is supervised, customer grouping without labels is unsupervised.",
+   "key_points": [
+    "Labelled versus unlabelled",
+    "Prediction versus discovery",
+    "Both need quality data"
+   ]
+  },
+  {
+   "topic": "Machine Learning vs Deep Learning",
+   "category": "AI and ML",
+   "definition": "Machine learning learns patterns from data to predict or decide, while deep learning is its many-layer neural network part for complex patterns in large data.",
+   "example": "Machine learning vs deep learning: a marks predictor uses machine learning, face recognition uses deep learning.",
+   "key_points": [
+    "Deep learning is a subset",
+    "Deep needs more data",
+    "Deep often needs GPUs"
+   ]
+  },
+  {
+   "topic": "List vs Tuple in Python",
+   "category": "Python",
+   "definition": "A list in Python is ordered and mutable, while a tuple in Python is ordered and immutable after creation.",
+   "example": "List vs tuple in Python: a shopping list changes often so it is a list, fixed coordinates stay a tuple.",
+   "key_points": [
+    "List mutable",
+    "Tuple immutable",
+    "Both ordered"
+   ]
+  }
+ ]
+}
