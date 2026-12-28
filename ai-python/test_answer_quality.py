@@ -411,9 +411,61 @@ def test_course_material_preferred_over_knowledge_base():
     assert hits and hits[0][1]["courseSlug"] != "kaizenq-knowledge-base", hits
 
 
+def test_typo_genarative_ai_cross_course_from_legal_lesson():
+    # Exact Manoj screenshot 2026-12-28 20:11 IST: Legal lesson context,
+    # typed "Genarative AI" -> no-match. Must cross-course answer.
+    legal = _chunk(
+        "Legal System and Business Law Basics covers contracts, courts and "
+        "business obligations for founders and managers in India today.",
+        lesson="Module 1: Legal System and Business Law Basics",
+        course="Business Law", slug="business-law")
+    genai = _chunk(
+        "Generative AI — Definition: Generative AI creates new content "
+        "such as text, code, images, audio and video from patterns it "
+        "learned in training data. A generative model writes the email "
+        "itself instead of only sorting it into a fixed category.",
+        lesson="What Is Generative AI?",
+        course="Generative AI — From Fundamentals to Real-World Applications",
+        slug="generative-ai-agentic-ai")
+    idx = HybridIndex([legal, genai])
+    hits = idx.search("Genarative AI", course_slug="business-law")
+    assert hits, "typo topic-only query must not return no-match"
+    assert hits[0][1]["courseSlug"] == "generative-ai-agentic-ai"
+    ans = compose_answer("Genarative AI", hits)
+    assert "creates new content" in ans["answer"]
+
+
+def test_common_typos_and_fuzzy_correction():
+    py = _chunk(
+        "Python — Definition: Python is a readable programming language "
+        "used for web backends, automation, data work and AI applications.",
+        lesson="Python Basics", course="Python", slug="python")
+    ml = _chunk(
+        "Machine Learning — Definition: Machine learning is AI that "
+        "learns patterns from data to make predictions or decisions.",
+        lesson="ML Essentials", course="Artificial Intelligence", slug="ai")
+    db = _chunk(
+        "Database — Definition: A database is an organised store of data "
+        "that applications can query, update and protect with access rules.",
+        lesson="Database Basics", course="DBMS", slug="dbms")
+    idx = HybridIndex([py, ml, db])
+    assert idx.search("What is pyhton?")[0][1]["courseSlug"] == "python"
+    assert idx.search("machne lerning")[0][1]["courseSlug"] == "ai"
+    assert idx.search("What is a databse?")[0][1]["courseSlug"] == "dbms"
+    # Fuzzy (not in typo map): "generativ" -> generative vocabulary.
+    genai = _chunk(
+        "Generative AI creates new content such as text and images from "
+        "patterns learned in training data for many practical applications.",
+        lesson="What Is Generative AI?", course="Generative AI", slug="genai")
+    idx2 = HybridIndex([py, genai])
+    assert idx2.search("generativ ai")[0][1]["courseSlug"] == "genai"
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):
             fn()
             print("PASS", name)
     print("All answer-quality tests passed.")
+
+

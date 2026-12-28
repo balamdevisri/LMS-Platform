@@ -34,6 +34,55 @@ SYNONYMS = {  # query expansion from KaizenQ teaching vocabulary
     "behaviour": ["behavior"],
 }
 
+# Common student misspellings (2026-12-28: "Genarative AI" typed inside a
+# Legal lesson returned no-match). Corrected before search/compose so a
+# typo never blocks an answer the course data clearly contains.
+TYPOS = {
+    "genarative": "generative", "generitive": "generative",
+    "genrative": "generative", "artifical": "artificial",
+    "artificiall": "artificial", "inteligence": "intelligence",
+    "machne": "machine", "mashine": "machine", "lerning": "learning",
+    "learnig": "learning", "pyhton": "python", "pythn": "python",
+    "javascrpt": "javascript", "javasript": "javascript",
+    "databse": "database", "databese": "database",
+    "algorthm": "algorithm", "algoritm": "algorithm",
+    "strucures": "structures", "stuctures": "structures",
+    "netwrok": "network", "netwrk": "network",
+    "operatng": "operating", "systm": "system",
+    "functoin": "function", "fuction": "function",
+    "varible": "variable", "variabel": "variable",
+    "progamming": "programming", "programing": "programming",
+    "develpment": "development", "devlopment": "development",
+    "kuernetes": "kubernetes", "kubernets": "kubernetes",
+    "quantam": "quantum", "quntum": "quantum",
+    "normalizaton": "normalization", "normalisationn": "normalization",
+    "supervized": "supervised", "unsupervized": "unsupervised",
+    "recurssion": "recursion", "recurrsion": "recursion",
+    "polymorphsim": "polymorphism", "inheritence": "inheritance",
+    "encapsulaton": "encapsulation", "abstaction": "abstraction",
+    "compilor": "compiler", "interprter": "interpreter",
+    "securty": "security", "encrytion": "encryption",
+    "authentcation": "authentication", "authorizaton": "authorization",
+}
+
+def correct_typos(text: str) -> str:
+    return re.sub(r"[a-z]+", lambda m: TYPOS.get(m.group(0), m.group(0)),
+                  (text or "").lower())
+
+def _edit_distance(a: str, b: str, cap: int) -> int:
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1,
+                           prev[j - 1] + (ca != cb)))
+        if min(cur) > cap:
+            return cap + 1
+        prev = cur
+    return prev[-1]
+
 def tokens(text: str) -> list[str]:
     out = []
     for t in TOKEN.findall((text or "").lower()):
@@ -61,6 +110,10 @@ class HybridIndex:
             for term in tf:
                 self.df[term] += 1
                 self.postings[term].append(i)
+        self._vocab_by_first: dict[str, list[str]] = defaultdict(list)
+        for term in self.df:
+            if len(term) >= 4 and term.isalpha():
+                self._vocab_by_first[term[0]].append(term)
         n = max(1, len(chunks))
         self.avg_len = sum(c["_len"] for c in chunks) / n
         self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in self.df.items()}
@@ -68,8 +121,32 @@ class HybridIndex:
             c["_norm"] = math.sqrt(sum(( (1 + math.log(f)) * self.idf.get(t, 0)) ** 2
                                        for t, f in c["_tf"].items())) or 1.0
 
+    def _correct_question(self, question: str) -> str:
+        """Typo map + small edit-distance match against index vocabulary.
+
+        Only unknown words (not in the index) of length >= 5 are fuzzy
+        matched, same first letter, distance <= 1 (<= 2 for long words),
+        most frequent vocabulary term wins. Known words never change.
+        """
+        out = []
+        for w in correct_typos(question).split():
+            core = w.strip("?.!,")
+            if len(core) >= 5 and core.isalpha() and core not in self.df \
+                    and core not in STOP and core not in SYNONYMS:
+                cap = 2 if len(core) >= 9 else 1
+                best, best_df = None, -1
+                for cand in self._vocab_by_first.get(core[0], []):
+                    if _edit_distance(core, cand, cap) <= cap \
+                            and self.df[cand] > best_df:
+                        best, best_df = cand, self.df[cand]
+                if best:
+                    w = w.replace(core, best)
+            out.append(w)
+        return " ".join(out)
+
     def search(self, question: str, course_slug: str | None = None,
                top_k: int = 5) -> list[tuple[float, dict]]:
+        question = self._correct_question(question)
         hits = self._search_once(question, course_slug, top_k)
         if not hits and course_slug:
             # Cross-course question from a lesson page (2026-12-28:
@@ -406,6 +483,7 @@ def _intent(question: str, mode: str = "tutor") -> str:
 
 
 def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
+    question = correct_typos(question)
     terms = set(tokens(question))
     raw = _raw_terms(question)
     sides = _comparison_sides(question)
@@ -487,6 +565,7 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
 def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "tutor",
                    language_style: str = "english", lesson_excerpt: str = "",
                    lesson_title: str = "") -> dict | None:
+    question = correct_typos(question)
     chunks = [c for _, c in hits]
     if len(lesson_excerpt) >= 120:
         chunks = [{"text": lesson_excerpt[:1800], "courseSlug": "", "courseTitle": "Current lesson",
