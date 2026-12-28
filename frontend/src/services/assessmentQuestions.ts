@@ -11,6 +11,8 @@
  * Deterministic: same lesson always yields the same questions/order.
  */
 
+import { normalizeDifficulty, type QuizLevel } from './adaptiveQuiz';
+
 export interface AssessmentQuestion {
   id: string;
   question: string;
@@ -20,6 +22,8 @@ export interface AssessmentQuestion {
   correctAnswerIndex: number;
   marks: number;
   explanation: string;
+  /** Adaptive-quiz difficulty; missing/invalid values are treated as medium. */
+  difficulty?: QuizLevel;
 }
 
 interface Concept { term: string; definition: string; }
@@ -108,6 +112,7 @@ function isUsableExisting(q: any): boolean {
 
 function makeQuestion(
   id: string, question: string, correct: string, distractors: string[], explanation: string,
+  difficulty: QuizLevel = 'medium',
 ): AssessmentQuestion | null {
   const opts = [correct, ...distractors.filter((d) => d && d !== correct)];
   const unique = [...new Set(opts.map((o) => o.trim()))].filter(Boolean);
@@ -126,6 +131,7 @@ function makeQuestion(
     correctAnswerIndex: pos,
     marks: 5,
     explanation,
+    difficulty,
   };
 }
 
@@ -159,6 +165,7 @@ export function ensureLessonQuizQuestions(opts: {
         correctAnswerIndex: idx,
         marks: typeof q.marks === 'number' ? q.marks : 5,
         explanation: q.explanation || '',
+        difficulty: normalizeDifficulty(q.difficulty),
       };
     });
 
@@ -189,23 +196,23 @@ export function ensureLessonQuizQuestions(opts: {
       q = makeQuestion(id,
         `In ${moduleTitle}, which statement best explains ${concept.term}?`,
         concept.definition, picks.map((p) => p.definition),
-        `${concept.term}: ${concept.definition}`);
+        `${concept.term}: ${concept.definition}`, 'easy');
     } else if (type === 1) {
       q = makeQuestion(id,
         `Which term in ${moduleTitle} means: "${concept.definition}"?`,
         concept.term, picks.map((p) => p.term),
-        `${concept.term}: ${concept.definition}`);
+        `${concept.term}: ${concept.definition}`, 'medium');
     } else if (type === 2) {
       q = makeQuestion(id,
         `A student is revising ${moduleTitle}. Which pairing is correct?`,
         `${concept.term} — ${concept.definition}`,
         picks.map((p) => `${concept.term} — ${p.definition}`),
-        `${concept.term}: ${concept.definition}`);
+        `${concept.term}: ${concept.definition}`, 'hard');
     } else {
       q = makeQuestion(id,
         `In ${moduleTitle}, ______ is best described as: ${concept.definition}`,
         concept.term, picks.map((p) => p.term),
-        `${concept.term}: ${concept.definition}`);
+        `${concept.term}: ${concept.definition}`, 'medium');
     }
     if (q && !seenQ.has(q.question.toLowerCase())) {
       seenQ.add(q.question.toLowerCase());
@@ -232,7 +239,7 @@ export function ensureLessonQuizQuestions(opts: {
     fallbacks.forEach(([question, correct, wrong], i) => {
       if (all.length >= min) return;
       const q = makeQuestion(`gen-fallback-${hashCode(seed).toString(36)}-${i}`, question, correct, wrong,
-        `This lesson covers ${moduleTitle}; practise the concepts with small examples and verify your results.`);
+        `This lesson covers ${moduleTitle}; practise the concepts with small examples and verify your results.`, 'easy');
       if (q && !seenQ.has(q.question.toLowerCase())) all.push(q);
     });
   }
