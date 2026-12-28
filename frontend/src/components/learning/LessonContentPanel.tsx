@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { MarkdownContent } from './MarkdownContent';
-import { hasCanonicalSection } from '@/utils/lessonNormalizer';
+import { hasCanonicalSection, normalizeTitleForComparison, stripDuplicateLessonTitle } from '@/utils/lessonNormalizer';
 
 const getThemeColorClass = (color?: string | null) => {
   switch (color) {
@@ -330,7 +330,22 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
   practiceQuestions,
   resourceLinks,
 }) => {
-  const readingTime = useMemo(() => estimateReadingTime(lessonContent), [lessonContent]);
+  // Title is shown exactly once in the content area (banner slide, or the
+  // H1 below when there is no banner). Lesson markdown often repeats it as
+  // a leading heading — strip that copy for every course/module.
+  const cleanedLessonContent = useMemo(
+    () => stripDuplicateLessonTitle(lessonContent, lessonTitle),
+    [lessonContent, lessonTitle],
+  );
+  const visibleShortDescription = useMemo(() => {
+    if (!shortDescription) return undefined;
+    return normalizeTitleForComparison(shortDescription) === normalizeTitleForComparison(lessonTitle)
+      ? undefined
+      : shortDescription;
+  }, [shortDescription, lessonTitle]);
+  const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
+  const showBannerTitle = Boolean(topicImageUrl) && failedBannerUrl !== topicImageUrl;
+  const readingTime = useMemo(() => estimateReadingTime(cleanedLessonContent), [cleanedLessonContent]);
   const [openSolutions, setOpenSolutions] = useState<Record<number, boolean>>({});
 
   const validObjectives = useMemo(() => {
@@ -357,25 +372,23 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
     setOpenSolutions((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
-  const hasObjectivesInMarkdown = useMemo(() => hasCanonicalSection(lessonContent, 'objectives'), [lessonContent]);
-  const hasCodeInMarkdown = useMemo(() => hasCanonicalSection(lessonContent, 'codeExamples'), [lessonContent]);
-  const hasKeyPointsInMarkdown = useMemo(() => hasCanonicalSection(lessonContent, 'keyPoints'), [lessonContent]);
-  const hasPracticeInMarkdown = useMemo(() => hasCanonicalSection(lessonContent, 'practiceQuestions'), [lessonContent]);
+  const hasObjectivesInMarkdown = useMemo(() => hasCanonicalSection(cleanedLessonContent, 'objectives'), [cleanedLessonContent]);
+  const hasCodeInMarkdown = useMemo(() => hasCanonicalSection(cleanedLessonContent, 'codeExamples'), [cleanedLessonContent]);
+  const hasKeyPointsInMarkdown = useMemo(() => hasCanonicalSection(cleanedLessonContent, 'keyPoints'), [cleanedLessonContent]);
+  const hasPracticeInMarkdown = useMemo(() => hasCanonicalSection(cleanedLessonContent, 'practiceQuestions'), [cleanedLessonContent]);
 
   return (
     <article className="flex-1 min-w-0 flex flex-col">
       <div className="flex-1 px-5 sm:px-8 lg:px-12 py-8 max-w-[54rem] mx-auto w-full space-y-8">
         
         {/* ── 0. Topic / Module Banner Image ─────────────────────────────────── */}
-        {topicImageUrl && (
+        {showBannerTitle && topicImageUrl && (
           <div className="relative w-full h-44 sm:h-52 md:h-60 rounded-2xl overflow-hidden mb-6 border border-slate-200 dark:border-slate-800 shadow-md">
             <img loading="lazy" decoding="async"
               src={topicImageUrl}
               alt={lessonTitle}
               className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLElement).style.display = 'none';
-              }}
+              onError={() => setFailedBannerUrl(topicImageUrl ?? null)}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
           </div>
@@ -413,15 +426,20 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
             </span>
           </div>
 
-          <h1 className={`text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight
+          {/* One visible title only: the banner slide already carries it,
+              so keep the H1 for screen readers/SEO but not on screen.
+              Without a banner (or if it fails to load) the H1 is visible. */}
+          <h1 className={showBannerTitle
+            ? 'sr-only'
+            : `text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight
             ${isNightMode ? 'text-[#38BDF8]' : 'text-[#0284C7]'} dark:text-[#38BDF8]`}>
             {lessonTitle}
           </h1>
 
-          {shortDescription && (
+          {visibleShortDescription && (
             <p className={`text-sm sm:text-base leading-relaxed
               ${isNightMode ? 'text-slate-400' : 'text-slate-600'} dark:text-slate-400`}>
-              {shortDescription}
+              {visibleShortDescription}
             </p>
           )}
         </div>
@@ -451,7 +469,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
 
         {/* ── 3. Lesson Content (Rich Markdown Theory) ─────────────────────────── */}
         <section className="space-y-4">
-          <MarkdownContent content={lessonContent} isNightMode={isNightMode} />
+          <MarkdownContent content={cleanedLessonContent} isNightMode={isNightMode} />
         </section>
 
         {/* ── 4. Code Examples (Rendered only when not already in Markdown) ───── */}

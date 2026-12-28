@@ -192,6 +192,61 @@ export function normalizeLessonContent(raw: string | null | undefined): string {
   return formatCanonicalLessonMarkdown(raw);
 }
 
+/** Normalizes a lesson title/heading for duplicate comparison only. */
+export function normalizeTitleForComparison(value: string | null | undefined): string {
+  if (!value) return '';
+  return String(value)
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[*_`~]/g, '')
+    .replace(/^(?:#{1,6}\s*)?(?:(?:unit|lesson|module|topic)\s*\d+(?:\.\d+)*|\d+(?:\.\d+)+)(?:\s*[:\-—–.]\s*|\s+)/i, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Removes leading lesson-title headings that duplicate the title already
+ * rendered once by LessonContentPanel (banner / H1). Applies to every
+ * course/module because all lessons render through that panel.
+ * Only consecutive headings at the very start are removed; a matching
+ * heading later in the lesson (a real section) is preserved.
+ */
+export function stripDuplicateLessonTitle(
+  content: string | null | undefined,
+  lessonTitle: string | null | undefined,
+): string {
+  if (!content) return '';
+  const target = normalizeTitleForComparison(lessonTitle);
+  if (!target) return String(content);
+
+  const lines = String(content).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  let i = 0;
+  let removed = false;
+
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line || line === '---' || line === '***' || line === '___') {
+      i += 1;
+      continue;
+    }
+    // ATX heading, bold-only line, or plain title line at the start.
+    const heading = line.match(/^#{1,6}\s+(.+?)\s*#*\s*$/);
+    const bold = line.match(/^\*\*(.+?)\*\*:?\s*$/);
+    const candidate = heading?.[1] ?? bold?.[1] ?? line;
+    if (candidate && normalizeTitleForComparison(candidate) === target) {
+      removed = true;
+      i += 1;
+      continue;
+    }
+    break;
+  }
+
+  return removed ? lines.slice(i).join('\n').replace(/^\n+/, '') : String(content);
+}
+
 /**
  * Sanitizes lesson content against XSS and hostile HTML injections while
  * strictly preserving valid Markdown elements and code blocks.
