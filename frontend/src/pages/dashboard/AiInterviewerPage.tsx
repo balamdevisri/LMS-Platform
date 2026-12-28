@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Play, Repeat, Square, Upload, Volume2, VolumeX } from 'lucide-react';
 import {
-  ROLES, buildInterview, extractResumeProfile, scoreAnswer, summarise,
+  ROLES, buildInterview, extractPdfText, extractResumeProfile, scoreAnswer, summarise,
   type AnswerScore, type InterviewLevel, type InterviewQuestion, type InterviewRole,
 } from '@/services/aiInterviewer';
 
@@ -31,34 +31,6 @@ type Recognition = {
 function getRecognition(): Recognition | null {
   const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   return Ctor ? new Ctor() : null;
-}
-
-// ── Simple client-side PDF text extraction (FlateDecode streams) ────────────
-async function extractPdfText(file: File): Promise<string> {
-  const buf = new Uint8Array(await file.arrayBuffer());
-  const raw = new TextDecoder('latin1').decode(buf);
-  const chunks: string[] = [];
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let m: RegExpExecArray | null;
-  while ((m = streamRe.exec(raw)) !== null) {
-    let content = m[1];
-    try {
-      const bytes = Uint8Array.from(content, (c) => c.charCodeAt(0) & 0xff);
-      const ds = new (window as any).DecompressionStream('deflate');
-      const decompressed = await new Response(new Blob([bytes]).stream().pipeThrough(ds)).arrayBuffer();
-      content = new TextDecoder('latin1').decode(decompressed);
-    } catch { /* uncompressed stream: use as-is */ }
-    const textRe = /\((?:\\.|[^()\\])*)\)\s*(?:Tj|'|")|\[(?:[^\]]*)\]\s*TJ/g;
-    let t: RegExpExecArray | null;
-    while ((t = textRe.exec(content)) !== null) {
-      const parts = t[0].match(/\((?:\\.|[^()\\])*\)/g) || [];
-      for (const p of parts) {
-        chunks.push(p.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\n/g, ' '));
-      }
-      chunks.push('\n');
-    }
-  }
-  return chunks.join(' ').replace(/[ \t]+/g, ' ').trim();
 }
 
 type Stage = 'setup' | 'interview' | 'result';

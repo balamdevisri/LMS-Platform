@@ -45,7 +45,12 @@ export const RouteErrorBoundary: React.FC<RouteErrorBoundaryProps> = ({
       // Legacy 'true' flags count as expired. One reload per 15s window.
       if (claimChunkReload(storageKey)) {
         console.warn('[RouteErrorBoundary] Detected stale dynamic chunk cache, refreshing page...');
-        window.location.reload();
+        // Cache-busting URL: a plain reload can re-serve the stale
+        // index.html (and its deleted chunk hashes) from browser cache,
+        // landing back on this notice. The query forces a fresh index.
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', String(Date.now()));
+        window.location.replace(url.toString());
       }
     }
   }, [errorMessage, location.pathname]);

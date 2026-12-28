@@ -460,3 +460,73 @@ export function summarise(
   const weakTopics = breakdown.filter((b) => b.score < 6).map((b) => b.topic);
   return { total, max, percent, breakdown, weakTopics };
 }
+
+
+// ── Client-side PDF text extraction ─────────────────────────────────────────
+// Kept in the service (not the page component) and fully guarded: any
+// failure returns '' so the page still loads and the paste fallback works.
+// NOTE: the text-showing regex must be /\((?:\\.|[^()\\])*\)/ — an extra
+// ')' after the quantifier made the whole page chunk a SyntaxError
+// ("Invalid regular expression ... Unmatched ')'") on load.
+export function extractPdfTextFromRaw(raw: string): string {
+  try {
+    const chunks: string[] = [];
+    const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let m: RegExpExecArray | null;
+    let sawStream = false;
+    while ((m = streamRe.exec(raw)) !== null) {
+      sawStream = true;
+      chunks.push(extractPdfStreamText(m[1]));
+    }
+    // No stream markers (already-decompressed content): scan whole text.
+    if (!sawStream) chunks.push(extractPdfStreamText(raw));
+    return chunks.join(' ').replace(/[ \t]+/g, ' ').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function extractPdfStreamText(content: string): string {
+  const chunks: string[] = [];
+  const textRe = /\((?:\\.|[^()\\])*\)\s*(?:Tj|'|")|\[(?:[^\]]*)\]\s*TJ/g;
+  let t: RegExpExecArray | null;
+  while ((t = textRe.exec(content)) !== null) {
+    const parts = t[0].match(/\((?:\\.|[^()\\])*\)/g) || [];
+    for (const p of parts) {
+      chunks.push(p.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\n/g, ' '));
+    }
+    chunks.push('\n');
+  }
+  return chunks.join(' ');
+}
+
+export async function extractPdfText(file: File): Promise<string> {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(buf);
+    // Try decompressing FlateDecode streams, then scan; fall back to raw.
+    const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    const pieces: string[] = [];
+    let m: RegExpExecArray | null;
+    let sawStream = false;
+    while ((m = streamRe.exec(raw)) !== null) {
+      sawStream = true;
+      let content = m[1];
+      try {
+        const bytes = Uint8Array.from(content, (c) => c.charCodeAt(0) & 0xff);
+        const ds = new (globalThis as any).DecompressionStream('deflate');
+        const decompressed = await new Response(
+          new Blob([bytes]).stream().pipeThrough(ds),
+        ).arrayBuffer();
+        content = new TextDecoder('latin1').decode(decompressed);
+      } catch { /* uncompressed stream: use as-is */ }
+      pieces.push(extractPdfStreamText(content));
+    }
+    const text = (sawStream ? pieces.join(' ') : extractPdfTextFromRaw(raw))
+      .replace(/[ \t]+/g, ' ')
+      .trim();
+    return text;
+  } catch {
+    return '';
+  }
+}
