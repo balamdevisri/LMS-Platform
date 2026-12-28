@@ -1,4 +1,4 @@
-import { AI_API_BASE_URL } from '@/config/api';
+import { AI_TUTOR_API_BASE_URL } from '@/config/api';
 import { db, firebaseAuth } from '@/lib/firebase';
 import { XPService, AchievementService, getLevelForXP } from '@/services/achievementService';
 
@@ -108,7 +108,7 @@ let warmed = false;
 export function warmUpAiTutor(): void {
   if (warmed) return;
   warmed = true;
-  fetch(`${AI_API_BASE_URL}/health`, { method: 'GET' }).catch(() => {
+  fetch(`${AI_TUTOR_API_BASE_URL}/health`, { method: 'GET' }).catch(() => {
     warmed = false;
   });
 }
@@ -143,7 +143,7 @@ async function _askAiTutorOnce(
     const timeout = window.setTimeout(() => controller.abort(), 90000);
     let res: Response;
     try {
-      res = await fetch(`${AI_API_BASE_URL}/ai/tutor`, {
+      res = await fetch(`${AI_TUTOR_API_BASE_URL}/ai/tutor`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
