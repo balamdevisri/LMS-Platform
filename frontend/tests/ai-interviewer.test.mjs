@@ -185,3 +185,60 @@ test('PDF parser: compressed hex strings with ToUnicode font map', async () => {
   const p = extractResumeProfile(text);
   assert.ok(p.skills.includes('Python') && p.skills.includes('RAG'));
 });
+
+const MANOJ_RESUME = `
+SARABU MANOJ KUMAR
+AI Engineer with 2 years of hands-on experience building production AI products at Shaivika Groups, leading a 15-member team. Final-year B.Tech CSE, graduating 2027. Mentored 250+ students.
+Skills: Generative AI, RAG, LLM, Python, React, Java, SQL, Firebase
+EXPERIENCE
+AI Engineer & Team Lead — Shaivika Groups | 2024 – Present (2 years)
+- Lead a 15-member team and ship AI products to production.
+TOP 3 PROJECTS
+KaizenQ LMS — Learning Platform with In-House LLM + RAG AI Tutor
+CampusRAG Tutor — RAG-Powered AI Tutor SaaS
+EDUCATION
+B.Tech, Computer Science Engineering (AI & Data Science) — Siddharth Institute of Engineering and Technology, Puttur, Andhra Pradesh
+Expected 2027 • GPA: 8.1 / 10
+KEY ACHIEVEMENTS
+- Finalist — UIDAI Data Science Hackathon, Nationwide (Government of India).
+- Led a 15-member team and mentored 250+ students in Generative AI.
+`;
+
+test('resume parser: achievements, experience, graduation, strengths', () => {
+  const p = extractResumeProfile(MANOJ_RESUME);
+  assert.match(p.achievements[0], /UIDAI Data Science Hackathon/);
+  assert.deepEqual(p.experience[0],
+    { role: 'AI Engineer & Team Lead', company: 'Shaivika Groups', years: '2 years' });
+  assert.match(p.education[0].degree, /B\.Tech/);
+  assert.match(p.education[0].institution, /Siddharth Institute/);
+  assert.equal(p.education[0].year, '2027');
+  assert.equal(p.education[0].expected, true);
+  assert.ok(p.strengths.includes('Team leadership'), JSON.stringify(p.strengths));
+});
+
+test('question plan: achievement + experience + graduation + strength + skill + project', () => {
+  const p = extractResumeProfile(MANOJ_RESUME);
+  for (const [level, count] of [['beginner', 6], ['intermediate', 8], ['advanced', 10]]) {
+    const qs = buildInterview('ai-engineer', level, p);
+    assert.equal(qs.length, count, level);
+    for (const source of ['achievement', 'experience', 'education', 'strength', 'skill', 'project']) {
+      assert.ok(qs.some((x) => x.source === source), `${level} missing ${source}`);
+    }
+    for (const x of qs) assert.ok(x.question.length <= 130, x.question);
+  }
+  const qs = buildInterview('ai-engineer', 'intermediate', p);
+  assert.match(qs.find((x) => x.source === 'achievement').question, /UIDAI/);
+  assert.match(qs.find((x) => x.source === 'experience').question, /Shaivika Groups for 2 years/);
+  assert.match(qs.find((x) => x.source === 'education').question, /graduating in 2027/);
+  assert.match(qs.find((x) => x.source === 'strength').question, /Team leadership/);
+  // AI role asks resume AI skills first, not random order.
+  assert.ok(['RAG Project', 'LLM Use', 'GenAI Use'].includes(
+    qs.find((x) => x.source === 'skill').topic));
+});
+
+test('explicit strengths section and no invented personal questions', () => {
+  const p = extractResumeProfile('Skills: Python\nSTRENGTHS\nProblem solving, Quick learner, Teamwork\n');
+  assert.deepEqual(p.strengths, ['Problem solving', 'Quick learner', 'Teamwork']);
+  const empty = buildInterview('python', 'beginner', { skills: [], projects: [] });
+  assert.ok(!empty.some((x) => ['achievement', 'experience', 'education', 'strength'].includes(x.source)));
+});

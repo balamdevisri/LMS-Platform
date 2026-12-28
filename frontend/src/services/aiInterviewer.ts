@@ -13,7 +13,7 @@ export interface KeyPoint { label: string; keywords: string[] }
 export interface InterviewQuestion {
   id: string;
   topic: string;
-  source: 'role' | 'skill' | 'project';
+  source: 'role' | 'skill' | 'project' | 'achievement' | 'experience' | 'education' | 'strength';
   question: string;      // short, simple English, one concept
   explain: string;       // simpler rephrase, no answer given
   hint: string;          // example-style hint, no answer given
@@ -26,7 +26,16 @@ export interface AnswerScore {
   feedback: string;
   offTopic: boolean;
 }
-export interface ResumeProfile { skills: string[]; projects: string[] }
+export interface ResumeExperience { role: string; company: string; years: string }
+export interface ResumeEducation { degree: string; institution: string; year: string; expected: boolean }
+export interface ResumeProfile {
+  skills: string[];
+  projects: string[];
+  achievements?: string[];
+  experience?: ResumeExperience[];
+  education?: ResumeEducation[];
+  strengths?: string[];
+}
 
 export const ROLES: { id: InterviewRole; label: string }[] = [
   { id: 'ai-engineer', label: 'AI Engineer' },
@@ -62,6 +71,130 @@ const SKILL_ALIASES: Record<string, string[]> = {
   Vite: ['vite'], Postman: ['postman'],
 };
 
+// ── Resume sections: achievements / experience / education / strengths ─────
+const SECTION_HEADINGS: [string, RegExp][] = [
+  ['achievements', /^(key\s+)?(achievements?|accomplishments?|awards?(\s*&\s*honou?rs?)?|honou?rs?)$/i],
+  ['experience', /^(work\s+|professional\s+)?experience$|^employment(\s+history)?$|^work\s+history$/i],
+  ['education', /^education(al\s+background)?$|^academics?$/i],
+  ['strengths', /^(key\s+|core\s+|personal\s+)?strengths$|^strengths\s*&\s*skills$/i],
+  ['other', /^(professional\s+)?summary$|^(technical\s+)?skills$|^(top\s+\d+\s+)?(key\s+|selected\s+|personal\s+)?projects?$|^certifications?$|^teaching.*$|^target\s+roles.*$|^languages?$|^core\s+competencies$|^objective$|^profile$/i],
+];
+
+function sectionOf(line: string): string | null {
+  const clean = line.replace(/:$/, '').trim();
+  if (clean.length > 48) return null;
+  for (const [name, re] of SECTION_HEADINGS) if (re.test(clean)) return name;
+  return null;
+}
+
+function sectionLines(lines: string[], wanted: string): string[] {
+  const out: string[] = [];
+  let inside = false;
+  for (const line of lines) {
+    const section = sectionOf(line);
+    if (section) { inside = section === wanted; continue; }
+    if (inside) out.push(line);
+  }
+  return out;
+}
+
+const stripBullet = (line: string) => line.replace(/^[-•*·▪◦]\s*/, '').trim();
+
+function extractAchievements(lines: string[], text: string): string[] {
+  const items: string[] = [];
+  for (const raw of sectionLines(lines, 'achievements')) {
+    const isBullet = /^[-•*·▪◦]/.test(raw);
+    const line = stripBullet(raw);
+    if (!line) continue;
+    if (isBullet || !items.length) items.push(line);
+    else items[items.length - 1] += ` ${line}`; // wrapped bullet line
+    if (items.length >= 5 && isBullet) break;
+  }
+  const cleaned = items.map((a) => a.replace(/\s+/g, ' ').slice(0, 180)).filter((a) => a.length >= 8);
+  if (cleaned.length) return cleaned.slice(0, 5);
+  // Fallback: a finalist / winner / award line anywhere in the resume.
+  const hit = lines.map(stripBullet).find((l) =>
+    /\b(finalist|winner|won|award|hackathon|ranked|scholarship)\b/i.test(l) && l.length >= 12 && l.length <= 180);
+  return hit && text ? [hit] : [];
+}
+
+function extractExperience(lines: string[], text: string): ResumeExperience[] {
+  const out: ResumeExperience[] = [];
+  for (const raw of sectionLines(lines, 'experience')) {
+    if (/^[-•*·▪◦]/.test(raw)) continue; // duty bullet, not a job title
+    const line = raw.trim();
+    // "AI Engineer & Team Lead — Shaivika Groups | 2024 – Present (2 years)"
+    const m = line.match(/^(.{3,60}?)\s[-–—]\s(.{2,60}?)(?:\s*\||\s+\d{4}\b|$)/);
+    const at = !m && line.match(/^(.{3,60}?)\s+at\s+(.{2,60}?)(?:\s*\||\s+\d{4}\b|$)/i);
+    const match = m || at;
+    if (!match) continue;
+    const role = match[1].trim();
+    const company = match[2].replace(/\s*\|.*$/, '').trim();
+    if (/^(divisions?|live|tech)$/i.test(role) || company.length < 2) continue;
+    const yearsMatch = line.match(/\(?\b(\d+(?:\.\d+)?)\s*(?:\+\s*)?years?\b\)?/i);
+    const range = line.match(/\b(20\d{2})\s*[-–—]\s*(20\d{2}|present|current)\b/i);
+    const years = yearsMatch
+      ? `${yearsMatch[1]} years`
+      : range && /20\d{2}/.test(range[2])
+        ? `${Math.max(1, parseInt(range[2], 10) - parseInt(range[1], 10))} years`
+        : '';
+    if (!out.some((e) => e.role === role && e.company === company)) {
+      out.push({ role, company, years });
+    }
+    if (out.length >= 3) break;
+  }
+  if (out.length) return out;
+  // Fallback from summary: "2 years of ... experience ... at Shaivika Groups"
+  const summary = text.replace(/\s+/g, ' ').match(
+    /(\d+(?:\.\d+)?)\s*years?[^.]{0,90}?\bat\s+([A-Z][A-Za-z0-9& ]{2,40}?)(?:\.|,| leading| building)/);
+  if (summary) {
+    return [{ role: '', company: summary[2].trim(), years: `${summary[1]} years` }];
+  }
+  return [];
+}
+
+function extractEducation(lines: string[], text: string): ResumeEducation[] {
+  const section = sectionLines(lines, 'education');
+  const pool = section.length ? section : lines;
+  const degreeRe = /\b(B\.?\s?Tech|M\.?\s?Tech|B\.?\s?E\.?|M\.?\s?E\.?|BCA|MCA|B\.?\s?Sc|M\.?\s?Sc|B\.?\s?Com|MBA|Ph\.?\s?D|Bachelor[^,—-]*|Master[^,—-]*)\b/i;
+  for (let i = 0; i < pool.length; i++) {
+    const line = stripBullet(pool[i]);
+    if (!degreeRe.test(line)) continue;
+    const [degreePart, institutionPart] = line.split(/\s[-–—]\s/);
+    const degree = degreePart.trim().slice(0, 90);
+    const institution = (institutionPart || '').trim().slice(0, 90);
+    const nearby = [line, pool[i + 1] || '', pool[i + 2] || ''].join(' ');
+    const yearMatch = nearby.match(/\b(?:expected|graduating|graduation|passing\s+out|class\s+of)?\s*(20[2-9]\d)\b/i)
+      || text.match(/\b(?:graduating|expected|passing\s+out)[^.]{0,30}?(20[2-9]\d)\b/i);
+    const expected = /\b(expected|graduating|final[-\s]year|passing\s+out|pursuing)\b/i.test(`${nearby} ${text.slice(0, 2000)}`)
+      && !/\b(graduated|completed)\b/i.test(nearby);
+    return [{ degree, institution, year: yearMatch ? yearMatch[1] : '', expected }];
+  }
+  return [];
+}
+
+function extractStrengths(lines: string[], text: string): string[] {
+  const explicit: string[] = [];
+  for (const raw of sectionLines(lines, 'strengths')) {
+    for (const part of stripBullet(raw).split(/[,•·|]/)) {
+      const item = part.trim().replace(/\.$/, '');
+      if (item.length >= 3 && item.length <= 45) explicit.push(item);
+    }
+  }
+  if (explicit.length) return [...new Set(explicit)].slice(0, 5);
+  // Evidence-based strengths only — each must be visible in the resume.
+  const evidence: [RegExp, string][] = [
+    [/\b(team\s+lead|lead(s|ing)?\s+a\s+\d+|led\s+a\s+\d+)/i, 'Team leadership'],
+    [/\b(mentor(ed|ing)?|trained\s+\d+\+?\s+students|bootcamps?)\b/i, 'Mentoring and teaching'],
+    [/\b(built|shipped|deployed)[^.]{0,60}\b(production|live)\b/i, 'Building and shipping production products'],
+    [/\bproblem[-\s]solving\b/i, 'Problem solving'],
+    [/\bquick\s+learner\b/i, 'Quick learning'],
+    [/\bcommunication\s+skills?\b/i, 'Communication'],
+    [/\bteam\s*(work|player)\b/i, 'Teamwork'],
+  ];
+  return evidence.filter(([re]) => re.test(text)).map(([, label]) => label).slice(0, 5);
+}
+
 export function extractResumeProfile(text: string): ResumeProfile {
   const lower = ` ${text.toLowerCase()} `;
   const skills = Object.entries(SKILL_ALIASES)
@@ -96,7 +229,14 @@ export function extractResumeProfile(text: string): ResumeProfile {
       if (projects.length >= 4) break;
     }
   }
-  return { skills, projects };
+  return {
+    skills,
+    projects,
+    achievements: extractAchievements(lines, text),
+    experience: extractExperience(lines, text),
+    education: extractEducation(lines, text),
+    strengths: extractStrengths(lines, text),
+  };
 }
 
 // ── Question bank: simple English, one concept, explain + hint, rubric ─────
@@ -367,13 +507,119 @@ const SKILL_QUESTIONS: Record<string, Q> = {
   ]],
 };
 
+// Short label for quoting resume items inside a spoken question.
+function shortLabel(text: string, max = 52): string {
+  const clean = text.replace(/\s+/g, ' ').replace(/\.$/, '').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  return cut.slice(0, Math.max(cut.lastIndexOf(' '), 20)).trim();
+}
+
+function significantWords(text: string): string[] {
+  const stop = new Set(['with', 'from', 'that', 'this', 'your', 'have', 'been', 'were', 'india', 'nationwide']);
+  return [...new Set(text.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter((w) => w.length >= 4 && !stop.has(w)))].slice(0, 6);
+}
+
+// One question each from achievements, experience, graduation, strengths —
+// only when the resume actually shows them (never invented).
+function personalQuestions(profile: ResumeProfile): InterviewQuestion[] {
+  const out: InterviewQuestion[] = [];
+  const exp = profile.experience?.[0];
+  if (exp && (exp.company || exp.role)) {
+    const where = exp.role && exp.company
+      ? `as ${shortLabel(exp.role, 34)} at ${shortLabel(exp.company, 28)}`
+      : `at ${shortLabel(exp.company || exp.role, 34)}`;
+    const years = exp.years ? ` for ${exp.years}` : '';
+    out.push({
+      id: 'experience-0', topic: 'Experience', source: 'experience',
+      question: `You worked ${where}${years}. What was your main work there?`,
+      explain: 'Tell your daily work, your team, and one result you are proud of.',
+      hint: 'Start with your role, then one real task, then the result.',
+      keyPoints: [
+        { label: 'Main responsibilities', keywords: ['built', 'developed', 'led', 'managed', 'worked', 'responsib', 'designed', 'shipped'] },
+        { label: 'Team / company context', keywords: ['team', 'company', 'client', 'users', 'students', ...significantWords(exp.company)] },
+        { label: 'Result / impact', keywords: ['result', 'live', 'improved', 'users', 'delivered', 'launched', 'impact'] },
+        { label: 'Skills used', keywords: ['python', 'react', 'java', 'sql', 'api', 'ai', 'javascript', 'firebase'] },
+      ],
+    });
+  }
+  const achievement = profile.achievements?.[0];
+  if (achievement) {
+    out.push({
+      id: 'achievement-0', topic: 'Achievement', source: 'achievement',
+      question: `Tell me about this achievement: "${shortLabel(achievement)}". How did you do it?`,
+      explain: 'What was the achievement, what did you personally do, and what did you learn?',
+      hint: 'Name the event, your contribution, and the final result.',
+      keyPoints: [
+        { label: 'Names the achievement', keywords: significantWords(achievement) },
+        { label: 'Your personal contribution', keywords: ['i ', 'my role', 'i built', 'i did', 'contribut', 'worked'] },
+        { label: 'Challenge faced', keywords: ['challenge', 'difficult', 'problem', 'hard', 'time'] },
+        { label: 'Result / learning', keywords: ['learned', 'result', 'finalist', 'selected', 'won', 'proud'] },
+      ],
+    });
+  }
+  const edu = profile.education?.[0];
+  if (edu && edu.degree) {
+    const degree = shortLabel(
+      edu.degree.replace(/computer science engineering/i, 'CSE').replace(/data science/i, 'DS'), 44);
+    const yearPart = edu.year ? (edu.expected ? `, graduating in ${edu.year}` : ` in ${edu.year}`) : '';
+    out.push({
+      id: 'education-0', topic: 'Education', source: 'education',
+      question: edu.expected
+        ? `You are doing ${degree}${yearPart}. Which subject helped you most, and why?`
+        : `You completed ${degree}${yearPart}. Which subject helped you most, and why?`,
+      explain: 'Name one subject from your graduation and connect it to your work or projects.',
+      hint: 'Pick a subject you used in a real project.',
+      keyPoints: [
+        { label: 'Names a subject', keywords: ['subject', 'programming', 'database', 'machine learning', 'data', 'computer', 'maths', 'java', 'python'] },
+        { label: 'Why it helped', keywords: ['helped', 'useful', 'because', 'learned', 'understand'] },
+        { label: 'Used in project / work', keywords: ['project', 'work', 'built', 'used', 'applied'] },
+        { label: 'Future goal', keywords: ['goal', 'want', 'job', 'career', 'learn', 'grow'] },
+      ],
+    });
+  }
+  const strength = profile.strengths?.[0];
+  if (strength) {
+    out.push({
+      id: 'strength-0', topic: 'Strength', source: 'strength',
+      question: `Your resume shows strength in ${shortLabel(strength, 40)}. Give one real example.`,
+      explain: 'Do not only name the strength. Tell one real situation where you used it.',
+      hint: 'Situation, your action, then the result.',
+      keyPoints: [
+        { label: 'Real example / situation', keywords: ['example', 'when', 'time', 'project', 'team', 'students'] },
+        { label: 'Action you took', keywords: ['i ', 'led', 'helped', 'built', 'taught', 'solved', 'organised', 'organized'] },
+        { label: 'Result', keywords: ['result', 'finished', 'delivered', 'improved', 'success', 'learned'] },
+        { label: 'Why it matters for the job', keywords: ['job', 'company', 'team', 'work', 'help'] },
+      ],
+    });
+  }
+  return out;
+}
+
 export function buildInterview(
   role: InterviewRole,
   level: InterviewLevel,
   profile: ResumeProfile,
 ): InterviewQuestion[] {
   const roleQs = ROLE_QUESTIONS[role].map((item, i) => q('role', i, item));
-  const skillQs = profile.skills
+  const skillPriority: Record<InterviewRole, string[]> = {
+    'ai-engineer': ['RAG', 'LLM', 'Generative AI', 'Machine Learning', 'Python'],
+    frontend: ['React', 'JavaScript', 'TypeScript', 'CSS', 'HTML'],
+    backend: ['Node.js', 'REST API', 'SQL', 'Firebase', 'Python', 'Java'],
+    'full-stack': ['React', 'Node.js', 'REST API', 'SQL', 'JavaScript'],
+    'data-science': ['Machine Learning', 'Python', 'Pandas', 'SQL'],
+    java: ['Java', 'SQL', 'DBMS', 'Data Structures'],
+    python: ['Python', 'SQL', 'Data Structures', 'Machine Learning'],
+  };
+  const skillQs = [...profile.skills]
+    .sort((a, b) => {
+      const rank = (s: string) => {
+        const i = skillPriority[role].indexOf(s);
+        return i === -1 ? 99 : i;
+      };
+      return rank(a) - rank(b);
+    })
     .filter((s) => SKILL_QUESTIONS[s])
     .slice(0, 4)
     .map((s, i) => q('skill', i, SKILL_QUESTIONS[s]));
@@ -391,16 +637,24 @@ export function buildInterview(
       { label: 'Your role / result', keywords: ['i ', 'my role', 'team', 'live', 'users', 'result', 'learned'] },
     ],
   }));
-  const all = [...roleQs, ...skillQs, ...projectQs];
+  const personalQs = personalQuestions(profile);
   const count = level === 'beginner' ? 6 : level === 'intermediate' ? 8 : 10;
-  // Keep a mix: role first, then skills, then projects — trim to count
-  // but always keep at least one project question if available.
-  if (all.length <= count) return all;
-  const picked = all.slice(0, count);
-  if (projectQs.length && !picked.some((p) => p.source === 'project')) {
-    picked[count - 1] = projectQs[0];
+  // Plan: 1 achievement + 1 experience + 1 graduation + 1 strength (when
+  // the resume shows them), plus project and skill questions, role fills.
+  const picked: InterviewQuestion[] = [...personalQs];
+  if (projectQs[0]) picked.push(projectQs[0]);
+  const skillSlots = level === 'beginner' ? 1 : 2;
+  picked.push(...skillQs.slice(0, skillSlots));
+  for (const question of roleQs) {
+    if (picked.length >= count) break;
+    picked.push(question);
   }
-  return picked;
+  if (projectQs[1] && picked.length < count) picked.push(projectQs[1]);
+  for (const question of skillQs.slice(skillSlots)) {
+    if (picked.length >= count) break;
+    picked.push(question);
+  }
+  return picked.slice(0, count);
 }
 
 // ── Rubric scoring: synonyms + typo tolerance + partial credit ─────────────
