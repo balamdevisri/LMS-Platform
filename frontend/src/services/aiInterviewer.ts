@@ -633,3 +633,33 @@ export class AdaptiveEngine {
     );
   }
 }
+
+// ── Weak answer -> exact KaizenQ course + skills to learn ───────────────────
+export interface CourseLink { title: string; slug: string; skills: string[] }
+const COURSE_MAP: { match: RegExp; course: CourseLink }[] = [
+  { match: /rag|retriev|embedding|vector/i, course: { title: 'Generative AI — From Fundamentals to Real-World Applications', slug: 'generative-ai-agentic-ai', skills: ['RAG', 'LLM', 'Embeddings', 'Prompting'] } },
+  { match: /generative|genai|llm|prompt|agent/i, course: { title: 'Generative AI — From Fundamentals to Real-World Applications', slug: 'generative-ai-agentic-ai', skills: ['Generative AI', 'LLM', 'Agents'] } },
+  { match: /machine learning|supervised|overfit|model/i, course: { title: 'Machine Learning', slug: 'machine-learning', skills: ['Machine Learning', 'Training Data', 'Evaluation'] } },
+  { match: /deep learning|neural|tensorflow|pytorch/i, course: { title: 'Artificial Intelligence (AI/ML)', slug: 'artificial-intelligence', skills: ['Deep Learning', 'Neural Networks'] } },
+  { match: /data science|pandas|numpy|statistics|excel|power bi/i, course: { title: 'Data Science', slug: 'data-science', skills: ['Python', 'Pandas', 'Statistics', 'Data Cleaning'] } },
+  { match: /python/i, course: { title: 'Python through OOPs', slug: 'python-through-oops', skills: ['Python', 'OOP', 'Functions'] } },
+  { match: /java|spring/i, course: { title: 'Java through OOPs', slug: 'java-through-oops', skills: ['Java', 'OOP', 'Collections'] } },
+  { match: /react|frontend|html|css|ui/i, course: { title: 'React JS Complete Course', slug: 'react-js-complete-course', skills: ['React', 'Hooks', 'JavaScript', 'CSS'] } },
+  { match: /javascript|typescript/i, course: { title: 'JavaScript', slug: 'javascript', skills: ['JavaScript', 'DOM', 'Async'] } },
+  { match: /node|backend|api|express|server/i, course: { title: 'Node.js', slug: 'nodejs', skills: ['Node.js', 'REST API', 'Backend'] } },
+  { match: /sql|database|dbms|mongo|mysql/i, course: { title: 'Database Management System (DBMS)', slug: 'database-management-system', skills: ['SQL', 'Tables', 'Joins', 'Normalisation'] } },
+  { match: /data structure|algorithm|dsa|array|linked/i, course: { title: 'Data Structures and Algorithms', slug: 'data-structures-and-algorithms', skills: ['DSA', 'Arrays', 'Complexity'] } },
+  { match: /git|github/i, course: { title: 'Git & GitHub Mastery', slug: 'git-github-mastery', skills: ['Git', 'GitHub', 'Branches'] } },
+  { match: /docker|kubernetes|devops/i, course: { title: 'Docker', slug: 'docker', skills: ['Docker', 'Containers', 'Deployment'] } },
+  { match: /aws|cloud|azure/i, course: { title: 'AWS', slug: 'aws', skills: ['AWS', 'Cloud', 'Deployment'] } },
+  { match: /full.?stack|web/i, course: { title: 'Web Development', slug: 'web-development', skills: ['HTML', 'CSS', 'JavaScript', 'Backend'] } },
+  { match: /project|interview|career|resume/i, course: { title: 'Career Placement & Interview Mastery', slug: 'career-placement-interview-mastery', skills: ['Interview Answers', 'Project Explanation', 'Communication'] } },
+];
+export function courseForTopic(topic: string): CourseLink {
+  const hit = COURSE_MAP.find((entry) => entry.match.test(topic));
+  return hit ? hit.course : {
+    title: 'Career Placement & Interview Mastery',
+    slug: 'career-placement-interview-mastery',
+    skills: ['Interview Answers', 'Communication'],
+  };
+}

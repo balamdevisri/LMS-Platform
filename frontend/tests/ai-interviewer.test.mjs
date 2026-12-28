@@ -123,3 +123,11 @@ test('RL ordering: harder picks harder remaining, easier picks easier', () => {
   assert.ok(questionDifficulty(harder[0]) >= questionDifficulty(easier[0]));
   assert.equal(harder.length, qs.length);
 });
+
+const { courseForTopic } = await import('../src/services/aiInterviewer.ts');
+test('weak topic links to exact KaizenQ course + skills', () => {
+  assert.equal(courseForTopic('RAG Project').slug, 'generative-ai-agentic-ai');
+  assert.equal(courseForTopic('SQL Joins').slug, 'database-management-system');
+  assert.equal(courseForTopic('React Hooks').slug, 'react-js-complete-course');
+  assert.ok(courseForTopic('Python').skills.includes('Python'));
+});
