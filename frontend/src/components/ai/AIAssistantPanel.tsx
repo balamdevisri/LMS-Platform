@@ -579,7 +579,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
       )}
 
       {/* ------------------- HEADER ------------------- */}
-      <header className="p-4 bg-slate-900 dark:bg-black text-white flex items-center justify-between border-b border-slate-800 dark:border-zinc-900 shrink-0">
+      <header className="p-4 bg-white dark:bg-black text-slate-900 dark:text-white flex items-center justify-between border-b border-slate-200 dark:border-zinc-900 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-linear-to-tr from-sky-600 to-indigo-500 flex items-center justify-center shadow-md shrink-0">
             <Bot className="w-4.5 h-4.5 text-white" />
@@ -591,7 +591,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 RAG Tutor
               </span>
             </h3>
-            <p className="text-[10px] text-slate-400 font-medium">Cognitive Contextual Mentor</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Cognitive Contextual Mentor</p>
           </div>
         </div>
 
@@ -600,7 +600,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
           <button
             onClick={() => setIsFull(!isFull)}
             title={isFull ? "Restore to Normal Mode" : "Expand to Full Screen"}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 dark:hover:bg-zinc-900 transition-all cursor-pointer flex items-center gap-1"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition-all cursor-pointer flex items-center gap-1"
           >
             {isFull ? (
               <Minimize2 className="w-4 h-4 text-sky-400 animate-pulse" />
@@ -613,7 +613,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
           <button
             onClick={onClose}
             title="Close AI Tutor"
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 dark:hover:bg-zinc-900 transition-all cursor-pointer"
+            className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-900 transition-all cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -717,7 +717,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
               {messages.length <= 1 && (
                 <div className="p-4 border border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl bg-white dark:bg-zinc-900 text-center space-y-2 py-6">
-                  <Sparkles className="w-8 h-8 text-slate-350 dark:text-zinc-700 mx-auto animate-pulse" />
+                  <Sparkles className="w-8 h-8 text-slate-300 dark:text-zinc-700 mx-auto animate-pulse" />
                   <h4 className="font-bold text-xs text-slate-800 dark:text-zinc-200">Interactive AI Tutor Workspace</h4>
                   <p className="text-[10px] text-slate-500 dark:text-zinc-400 max-w-xs mx-auto leading-relaxed">
                     Select a learning mode control shortcut above, or write custom queries in the textbox to begin!
@@ -814,7 +814,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                     <button
                       key={prompt}
                       onClick={() => handleSendMessage(prompt)}
-                      className="p-2 text-left rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500 hover:bg-emerald-950/20 text-[10px] font-bold text-white hover:text-emerald-400 transition-all cursor-pointer shadow-3xs"
+                      className="p-2 text-left rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-[10px] font-bold text-slate-700 dark:text-white hover:text-emerald-700 dark:hover:text-emerald-400 transition-all cursor-pointer shadow-3xs"
                     >
                       💻 {prompt}
                     </button>
@@ -829,7 +829,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'notes' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <BookMarked className="w-4 h-4 text-sky-500" />
                 <span>AI Generated Notes</span>
               </h4>
@@ -874,7 +874,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
               <div className="space-y-4 animate-in fade-in duration-200">
                 {activeNotesOption === 'summary' && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <Award className="w-4 h-4 text-amber-500" /> Learning Objectives
                     </h5>
                     <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-zinc-400 space-y-1 leading-relaxed">
@@ -885,7 +885,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
                 {activeNotesOption === 'key-points' && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <Lightbulb className="w-4 h-4 text-emerald-500" /> Core Key Concepts
                     </h5>
                     <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-zinc-400 space-y-1.5 leading-relaxed">
@@ -897,7 +897,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 {activeNotesOption === 'revision' && (
                   <div className="space-y-3">
                     <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                      <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                      <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-sky-500" /> Important Takeaways
                       </h5>
                       <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-zinc-400 space-y-1 leading-relaxed">
@@ -906,7 +906,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                     </div>
 
                     <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                      <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                      <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                         <AlertCircle className="w-4 h-4 text-rose-500" /> Common Mistakes & Traps
                       </h5>
                       <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-zinc-400 space-y-1 leading-relaxed">
@@ -918,7 +918,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
 
                 {activeNotesOption === 'formula' && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs font-mono">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <FileText className="w-4 h-4 text-indigo-500" /> Command & Formula Cheat Sheet
                     </h5>
                     <ul className="list-decimal pl-4 text-[10px] text-slate-600 dark:text-zinc-400 space-y-2 leading-normal">
@@ -935,7 +935,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'quiz' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <HelpCircle className="w-4 h-4 text-emerald-500" />
                 <span>AI Quiz Sandbox</span>
               </h4>
@@ -1115,7 +1115,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'flashcards' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <FileCode2 className="w-4 h-4 text-emerald-500" />
                 <span>AI Memory Flashcards</span>
               </h4>
@@ -1197,7 +1197,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'interview' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <Award className="w-4 h-4 text-emerald-500" />
                 <span>Technical Interview Prep</span>
               </h4>
@@ -1265,7 +1265,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'recs' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <Lightbulb className="w-4 h-4 text-emerald-500" />
                 <span>Smart Pathway Recs</span>
               </h4>
@@ -1290,7 +1290,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 {/* Review Lessons */}
                 {recommendations.reviewLessons.length > 0 && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <RefreshCw className="w-4 h-4 text-amber-500 animate-pulse" /> Re-visit Recommended
                     </h5>
                     <div className="space-y-1.5">
@@ -1307,7 +1307,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 {/* Next Lessons */}
                 {recommendations.nextLessons.length > 0 && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <BookOpen className="w-4 h-4 text-emerald-500 animate-pulse" /> Study Next
                     </h5>
                     <div className="space-y-1.5">
@@ -1324,7 +1324,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 {/* Related Topics */}
                 {recommendations.relatedTopics.length > 0 && (
                   <div className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2 shadow-3xs">
-                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-150 flex items-center gap-1.5">
+                    <h5 className="font-bold text-xs text-slate-900 dark:text-zinc-100 flex items-center gap-1.5">
                       <Sparkles className="w-4 h-4 text-indigo-500" /> Advanced Related Concepts
                     </h5>
                     <div className="flex flex-wrap gap-1.5">
@@ -1345,7 +1345,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'weakness' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <Gauge className="w-4 h-4 text-rose-500" />
                 <span>Weak Topic Analytics</span>
               </h4>
@@ -1373,7 +1373,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 {weakTopics.map((wt, i) => (
                   <div key={i} className="p-4 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl space-y-2.5 shadow-3xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-xs text-slate-900 dark:text-zinc-150">{wt.topic}</span>
+                      <span className="font-extrabold text-xs text-slate-900 dark:text-zinc-100">{wt.topic}</span>
                       <span className="text-[10px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/30 px-2 py-0.5 rounded border border-rose-100 dark:border-rose-900 font-mono">
                         Score: {wt.score}%
                       </span>
@@ -1401,7 +1401,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
         {activeSubTab === 'future' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-2">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-150 flex items-center gap-1.5 uppercase">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 uppercase">
                 <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
                 <span>Future-Ready Launchers</span>
               </h4>
@@ -1456,7 +1456,7 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
                   placeholder="Ask your tutor anything..."
-                  className="flex-1 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 dark:text-zinc-105 focus:outline-hidden focus:border-purple-650"
+                  className="flex-1 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 dark:text-zinc-100 focus:outline-hidden focus:border-purple-600"
                 />
                 <button
                   type="submit"
@@ -1468,10 +1468,10 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
               </form>
 
               {/* Chat utilities */}
-              <div className="flex items-center justify-between text-[10px] text-slate-450 px-1 border-t border-slate-100 dark:border-zinc-850 pt-2.5">
+              <div className="flex items-center justify-between text-[10px] text-slate-400 px-1 border-t border-slate-100 dark:border-zinc-800 pt-2.5">
                 <button
                   onClick={handleClearConversation}
-                  className="hover:text-slate-750 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold"
+                  className="hover:text-slate-700 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold"
                 >
                   <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                   <span>Clear Chat</span>
@@ -1480,14 +1480,14 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleRegenerateResponse}
-                    className="hover:text-slate-750 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold"
+                    className="hover:text-slate-700 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Regenerate</span>
                   </button>
                   <span className="text-slate-200">|</span>
                   <div className="relative group">
-                    <button className="hover:text-slate-750 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold">
+                    <button className="hover:text-slate-700 dark:hover:text-zinc-300 cursor-pointer flex items-center gap-1 font-bold">
                       <Download className="w-3.5 h-3.5" />
                       <span>Export</span>
                     </button>

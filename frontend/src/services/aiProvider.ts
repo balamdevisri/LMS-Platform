@@ -9,7 +9,7 @@ async function askRealTutor(question: string, opts: { lessonTitle?: string; less
       lesson_title: opts.lessonTitle || '',
       lesson_content: (opts.lessonContent || '').slice(0, 6000),
       mode: opts.mode || 'tutor',
-      language_style: opts.languageStyle || 'en',
+      language_style: opts.languageStyle === 'te' || opts.languageStyle === 'simple_telugu_mix' ? 'simple_telugu_mix' : 'english',
       history: (opts.history || []).slice(-8).map((m) => ({ role: m.sender === 'user' ? 'user' as const : 'assistant' as const, text: m.text.slice(0, 1500) })),
       use_rag: true,
       trainer: true,
