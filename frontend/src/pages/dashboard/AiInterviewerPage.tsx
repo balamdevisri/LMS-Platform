@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Captions, CaptionsOff, MapPin, Mic, MicOff, PhoneOff, Play, Repeat,
+  Captions, CaptionsOff, MapPin, Mic, MicOff, MonitorUp, PhoneOff, Play, Repeat,
   Square, Upload, Video, VideoOff, Volume2, VolumeX,
 } from 'lucide-react';
 import {
@@ -71,12 +71,25 @@ export const AiInterviewerPage: React.FC = () => {
   const [micLevel, setMicLevel] = useState(0);
   const [locationText, setLocationText] = useState('');
   const [locPerm, setLocPerm] = useState<PermState>('idle');
+  // Anti-cheat: tab switch / camera off -> warning + 4:00 countdown.
+  const [violations, setViolations] = useState(0);
+  const [warning, setWarning] = useState<{ reason: string; secondsLeft: number } | null>(null);
+  const [incomplete, setIncomplete] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [shareNote, setShareNote] = useState('');
   const recognitionRef = useRef<Recognition | null>(null);
   const answerBaseRef = useRef('');
   const streamRef = useRef<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const levelTimerRef = useRef<number | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
+  const screenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const pickerOpenRef = useRef(false);
+  const warningRef = useRef<{ reason: string; secondsLeft: number } | null>(null);
+  const stageRef = useRef<Stage>('lobby');
+  stageRef.current = stage;
+  warningRef.current = warning;
 
   const profile = useMemo(() => extractResumeProfile(resumeText), [resumeText]);
   const current = questions[index];
@@ -109,6 +122,7 @@ export const AiInterviewerPage: React.FC = () => {
     stopSpeaking();
     recognitionRef.current?.stop();
     stopStream();
+    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
   }, [stopStream]);
 
   // Attach stream to self-view whenever camera turns on / stage changes.
@@ -134,6 +148,60 @@ export const AiInterviewerPage: React.FC = () => {
       }, 120);
     } catch { /* level meter is best-effort */ }
   };
+
+  const startWarning = useCallback((reason: string) => {
+    if (stageRef.current !== 'interview' || warningRef.current) return;
+    setViolations((v) => v + 1);
+    setWarning({ reason, secondsLeft: 240 });
+    stopSpeaking();
+    setAiSpeaking(false);
+    recognitionRef.current?.stop();
+    setListening(false);
+  }, []);
+
+  const clearWarning = useCallback(() => setWarning(null), []);
+
+  // Countdown: auto-quit at 0 with incomplete note.
+  useEffect(() => {
+    if (!warning) return;
+    if (warning.secondsLeft <= 0) {
+      setWarning(null);
+      setIncomplete(
+        `Interview auto-quit: ${warning.reason} was not fixed within 4 minutes.`,
+      );
+      setStage('result');
+      return;
+    }
+    const t = window.setTimeout(
+      () => setWarning((w) => (w ? { ...w, secondsLeft: w.secondsLeft - 1 } : w)),
+      1000,
+    );
+    return () => window.clearTimeout(t);
+  }, [warning]);
+
+  // Tab switch detection (screenshare picker must not false-trigger).
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) {
+        if (!pickerOpenRef.current) startWarning('Tab switched / interview tab hidden');
+      } else if (warningRef.current?.reason.startsWith('Tab switched')) {
+        clearWarning(); // back within 4 minutes: auto-continue
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [startWarning, clearWarning]);
+
+  // Camera track muted/ended during interview.
+  const watchCameraTrack = useCallback((stream: MediaStream) => {
+    stream.getVideoTracks().forEach((track) => {
+      track.onmute = () => startWarning('Camera turned off / blocked');
+      track.onended = () => startWarning('Camera turned off / blocked');
+      track.onunmute = () => {
+        if (warningRef.current?.reason.startsWith('Camera')) clearWarning();
+      };
+    });
+  }, [startWarning, clearWarning]);
 
   // Request camera and/or mic. Each is independent; denial never blocks.
   const requestMedia = async (wantVideo: boolean, wantAudio: boolean) => {
@@ -167,6 +235,7 @@ export const AiInterviewerPage: React.FC = () => {
       if (videoRef.current && streamRef.current) {
         videoRef.current.srcObject = streamRef.current;
       }
+      if (streamRef.current) watchCameraTrack(streamRef.current);
     } catch {
       if (wantVideo) { setCamPerm('denied'); setCameraOn(false); }
       if (wantAudio) { setMicPerm('denied'); setMicOn(false); }
@@ -177,11 +246,47 @@ export const AiInterviewerPage: React.FC = () => {
     if (cameraOn) {
       streamRef.current?.getVideoTracks().forEach((t) => { t.enabled = false; });
       setCameraOn(false);
+      if (stage === 'interview') startWarning('Camera turned off / blocked');
     } else if (streamRef.current?.getVideoTracks().length) {
       streamRef.current.getVideoTracks().forEach((t) => { t.enabled = true; });
       setCameraOn(true);
+      if (warning?.reason.startsWith('Camera')) clearWarning();
     } else {
-      void requestMedia(true, false);
+      void requestMedia(true, false).then(() => {
+        if (warningRef.current?.reason.startsWith('Camera')) clearWarning();
+      });
+    }
+  };
+
+  const stopSharing = useCallback(() => {
+    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+    screenStreamRef.current = null;
+    setSharing(false);
+  }, []);
+
+  const toggleSharing = async () => {
+    if (sharing) { stopSharing(); return; }
+    const md = navigator.mediaDevices as any;
+    if (!md?.getDisplayMedia) {
+      setShareNote('Screen share is not supported on this phone/browser. Use a laptop Chrome for screen share. Interview continues normally.');
+      return;
+    }
+    pickerOpenRef.current = true;
+    try {
+      const stream: MediaStream = await md.getDisplayMedia({ video: true, audio: false });
+      screenStreamRef.current = stream;
+      setSharing(true);
+      setShareNote('');
+      stream.getVideoTracks().forEach((t) => { t.onended = () => stopSharing(); });
+      window.setTimeout(() => {
+        if (screenVideoRef.current) screenVideoRef.current.srcObject = stream;
+      }, 50);
+    } catch {
+      setShareNote('Screen share cancelled or blocked. Interview continues normally.');
+    } finally {
+      // Keep picker guard briefly so visibilitychange from the picker
+      // does not count as a tab-switch violation.
+      window.setTimeout(() => { pickerOpenRef.current = false; }, 1500);
     }
   };
   const toggleMic = () => {
@@ -236,6 +341,9 @@ export const AiInterviewerPage: React.FC = () => {
     setIndex(0);
     setAnswer('');
     setShowExplain(false);
+    setViolations(0);
+    setWarning(null);
+    setIncomplete('');
     setStage('interview');
     askCurrent(qs, 0, voiceOn);
   };
@@ -369,6 +477,12 @@ export const AiInterviewerPage: React.FC = () => {
         {voiceOn ? <Volume2 size={20} /> : <VolumeX size={20} />}
       </button>
       {stage === 'interview' && (
+        <button onClick={() => void toggleSharing()} aria-label={sharing ? 'Stop sharing screen' : 'Share screen'}
+          className={`${ctrlBtn} ${sharing ? 'bg-indigo-600 hover:bg-indigo-500' : ctrlOn}`}>
+          <MonitorUp size={20} />
+        </button>
+      )}
+      {stage === 'interview' && (
         <button onClick={endInterview} aria-label="End interview"
           className="flex h-12 items-center gap-2 rounded-full bg-red-600 px-5 font-bold text-white transition hover:bg-red-500">
           <PhoneOff size={20} /> End
@@ -430,6 +544,13 @@ export const AiInterviewerPage: React.FC = () => {
                   Camera, mic and location stay on your device. Nothing is recorded or uploaded.
                   Camera is off until you turn it on.
                 </p>
+                <div className="rounded-xl border border-amber-500/40 bg-amber-950/30 p-3 text-xs text-amber-200">
+                  <b>Interview rules:</b> Keep this tab open and camera on during the interview.
+                  If you switch tabs or turn camera off, a warning starts with a 4:00 countdown.
+                  Come back / turn camera on within 4 minutes to auto-continue.
+                  If not, the interview auto-quits and is marked incomplete.
+                  Violations are counted in your final report.
+                </div>
               </div>
             </div>
 
@@ -490,6 +611,9 @@ export const AiInterviewerPage: React.FC = () => {
             <div>
               {/* AI interviewer tile */}
               <div className={`relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950 via-zinc-900 to-zinc-800 ring-2 ${aiSpeaking ? 'ring-emerald-400' : 'ring-transparent'}`}>
+                {sharing ? (
+                  <video ref={screenVideoRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-contain bg-black" />
+                ) : (
                 <div className="text-center">
                   <div className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo-600 text-3xl font-extrabold text-white ${aiSpeaking ? 'animate-pulse' : ''}`}>
                     AI
@@ -497,6 +621,12 @@ export const AiInterviewerPage: React.FC = () => {
                   <p className="mt-3 font-bold">KaizenQ AI Interviewer</p>
                   <p className="text-xs text-zinc-400">{aiSpeaking ? 'Speaking…' : listening ? 'Listening to you…' : 'Waiting for your answer'}</p>
                 </div>
+                )}
+                {sharing && (
+                  <span className="absolute left-2 top-2 rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">
+                    You are sharing your screen
+                  </span>
+                )}
                 <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold">
                   AI Interviewer · {current.topic}
                 </span>
@@ -518,6 +648,7 @@ export const AiInterviewerPage: React.FC = () => {
               {controlBar}
             </div>
 
+            {shareNote && <p className="mt-1 text-center text-sm text-amber-400">{shareNote}</p>}
             {/* Side panel: question, explain, answer, feedback */}
             <div className={`${card} space-y-4 self-start`}>
               <span className="text-sm font-bold text-indigo-400">
@@ -590,6 +721,14 @@ export const AiInterviewerPage: React.FC = () => {
               <h2 className="text-xl font-extrabold">
                 Your Score: {summary.total}/{summary.max} ({summary.percent}%)
               </h2>
+              {incomplete && (
+                <p className="rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-300">
+                  {incomplete}
+                </p>
+              )}
+              <p className="text-sm text-zinc-400">
+                Rule violations (tab switch / camera off): <b>{violations}</b>
+              </p>
               <p className="text-sm text-zinc-300">
                 {summary.percent >= 75
                   ? 'Strong interview. Keep practising to stay sharp.'
@@ -624,6 +763,26 @@ export const AiInterviewerPage: React.FC = () => {
           </div>
         )}
       </div>
+      {warning && stage === 'interview' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-500/50 bg-zinc-950 p-6 text-center text-zinc-100">
+            <h2 className="text-xl font-extrabold text-red-400">Interview Paused — Warning</h2>
+            <p className="mt-2 text-sm text-zinc-300">{warning.reason}.</p>
+            <p className="mt-3 text-5xl font-extrabold tabular-nums">
+              {Math.floor(warning.secondsLeft / 60)}:{String(warning.secondsLeft % 60).padStart(2, '0')}
+            </p>
+            <p className="mt-2 text-sm text-zinc-400">
+              Return to this tab and turn camera on within 4 minutes to auto-continue.
+              If time ends, interview auto-quits and is marked incomplete.
+            </p>
+            <p className="mt-2 text-xs text-zinc-500">Violations so far: {violations}</p>
+            <button onClick={toggleCamera}
+              className="mt-4 rounded-full bg-indigo-600 px-5 py-2.5 font-bold text-white hover:bg-indigo-500">
+              Turn Camera On
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
