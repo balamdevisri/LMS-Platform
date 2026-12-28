@@ -99,6 +99,114 @@ def test_no_duplicate_sentences():
     assert len(sents) == 1
 
 
+# --- Round 2 (retest after PR #112): definitions were still missing or
+# buried, course-overview marketing ranked as answers, comparison
+# questions did not give one definition per side, and the packed index
+# predated the PR #110 "Definition:" lines (index regenerated; see
+# build_chunk_index.py).
+
+def test_rag_definition_first_over_other_definitions():
+    chunk = _chunk(
+        "Core Concepts Retrieval Metrics Definition: Retrieval metrics, "
+        "like recall@k, measure whether the correct chunks were found in "
+        "the top results. Core Concepts The RAG Flow Definition: The RAG "
+        "flow is: embed the question, retrieve relevant document chunks, "
+        "add them to the prompt, and generate an answer with citations.",
+        lesson="Why RAG? Grounding and Citations", course="Generative AI")
+    sents = _best_sentences("What is RAG in simple words?", [chunk])
+    assert sents and "RAG flow is" in sents[0][1]
+    assert not sents[0][1].startswith("Core Concepts")
+
+
+def test_comparison_one_definition_per_side_list_tuple():
+    chunk = _chunk(
+        "An iterable is any Python object capable of returning its members "
+        "one at a time, such as list, tuple, dict and str. A list is a "
+        "mutable ordered collection, so items can be added, removed or "
+        "changed after creation. A tuple is an immutable ordered "
+        "collection, so its items cannot be changed after creation.",
+        lesson="Lists and Tuples", course="Python", slug="python")
+    sents = _best_sentences(
+        "Difference between list and tuple in Python", [chunk])
+    joined = [s for _, s in sents]
+    assert any("list is a mutable" in s for s in joined[:2])
+    assert any("tuple is an immutable" in s for s in joined[:2])
+
+
+def test_comparison_ml_vs_deep_learning_both_sides():
+    overview = {"text": "You will build skills in Python & ML, Deep "
+                        "Learning, MLOps and Model Serving. This "
+                        "professional KaizenQ course teaches AI/ML "
+                        "Engineering step by step in simple language.",
+                "courseSlug": "ai-ml", "courseTitle": "AI/ML Engineering",
+                "moduleTitle": "Course overview",
+                "lessonTitle": "AI/ML Engineering", "lessonId": "ov"}
+    lesson = _chunk(
+        "Machine learning is a method where models learn patterns from "
+        "data instead of following only hand-written rules. Deep learning "
+        "is a part of machine learning that uses multi-layer neural "
+        "networks to learn complex patterns from large datasets. A GPU "
+        "speeds up the many parallel calculations in deep learning.",
+        lesson="ML Foundations", course="Artificial Intelligence (AI/ML)",
+        slug="ai")
+    sents = _best_sentences("ML vs deep learning difference",
+                            [overview, lesson])
+    joined = [s for _, s in sents]
+    assert any("Machine learning is" in s for s in joined[:2])
+    assert any("Deep learning is" in s for s in joined[:2])
+    assert not any("You will build skills" in s for s in joined)
+
+
+def test_normalisation_dbms_not_scaling_sense():
+    scaling = _chunk(
+        "Normalisation is scaling values to a common range so they can "
+        "be compared fairly across different features in a dataset.",
+        lesson="Feature Scaling", course="Data Analytics", slug="da")
+    dbms = _chunk(
+        "Normalization is the process of organising tables and columns "
+        "to reduce data redundancy and improve data integrity, using "
+        "normal forms such as 1NF, 2NF and 3NF in database design. "
+        "Denormalization: When and Why is a core DBMS concept every "
+        "developer and data professional uses daily. Understand "
+        "Normalisation and explain it in your own words.",
+        lesson="1NF and 2NF with Examples",
+        course="Database Management System (DBMS)", slug="dbms")
+    idx = HybridIndex([dict(scaling), dict(dbms)])
+    hits = idx.search("What is normalisation in DBMS?")
+    assert hits and hits[0][1]["courseSlug"] == "dbms"
+    ans = compose_answer("What is normalisation in DBMS?", hits)
+    assert "reduce data redundancy" in ans["answer"]
+    assert "uses daily" not in ans["answer"]
+    assert "in your own words" not in ans["answer"].split("Check question")[0]
+
+
+def test_round2_boilerplate_patterns_filtered():
+    chunk = _chunk(
+        "Understand HTML and CSS and explain it in your own words. "
+        "Real-World Connection Opening a website sends GET requests for "
+        "HTML, CSS, scripts and images from the server every time. "
+        "HTML structures content; CSS controls layout and appearance "
+        "for every page a student builds in this web course module.",
+        lesson="HTML and CSS", course="Web Development", slug="web")
+    sents = _best_sentences("Difference between HTML and CSS", [chunk])
+    joined = " ".join(s for _, s in sents)
+    assert "HTML structures content" in joined
+    assert "in your own words" not in joined
+    assert "Real-World Connection" not in joined
+
+
+def test_trailing_period_not_a_topic_word():
+    # "Explain simply." used to tokenise as "simply." and the relevance
+    # guard rejected every chunk (test_local_rag qubit question).
+    assert tokens("What is a qubit? Explain simply.") == ["qubit"]
+    chunk = _chunk(
+        "A qubit is the basic unit of quantum information, existing as a "
+        "combination of 0 and 1 until it is measured by the system.",
+        lesson="Qubits", course="Quantum Computing", slug="quantum")
+    idx = HybridIndex([dict(chunk)])
+    assert idx.search("What is a qubit? Explain simply.")
+
+
 if __name__ == "__main__":
     for name, fn in sorted(dict(globals()).items()):
         if name.startswith("test_"):

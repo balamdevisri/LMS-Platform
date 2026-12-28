@@ -25,14 +25,22 @@ SYNONYMS = {  # query expansion from KaizenQ teaching vocabulary
     "oop": ["object", "oriented"], "oops": ["object", "oriented"],
     "rag": ["retrieval", "augmented", "generation"], "llm": ["large", "language", "model"],
     "k8s": ["kubernetes"], "nlp": ["natural", "language", "processing"],
-    # Indian-English spellings students actually type.
-    "normalisation": ["normalization"], "organisation": ["organization"],
+    # Indian-English spellings students actually type. DBMS normalisation
+    # lessons are titled by normal form, so expand to those terms too.
+    "normalisation": ["normalization", "1nf", "2nf", "3nf", "bcnf"],
+    "normalization": ["1nf", "2nf", "3nf", "bcnf"],
+    "organisation": ["organization"],
     "behaviour": ["behavior"],
 }
 
 def tokens(text: str) -> list[str]:
     out = []
     for t in TOKEN.findall((text or "").lower()):
+        # "Explain simply." tokenised as "simply." — not a stopword, so
+        # the relevance guard rejected every chunk. Strip sentence dots.
+        t = t.strip(".")
+        if not t:
+            continue
         if t in STOP or (len(t) <= 2 and t not in SYNONYMS):
             continue
         out.append(t)
@@ -93,7 +101,8 @@ class HybridIndex:
         # Relevance guard: top chunk must cover most of the student's own
         # words (synonyms count for their word). Prevents a rare stray word
         # ("unknown", "score") answering an unrelated question.
-        raw = [t for t in TOKEN.findall(question.lower()) if t not in STOP and (len(t) > 2 or t in SYNONYMS)]
+        raw = [t.strip(".") for t in TOKEN.findall(question.lower())
+               if t.strip(".") not in STOP and (len(t.strip(".")) > 2 or t.strip(".") in SYNONYMS)]
         if raw:
             groups = [{t, *SYNONYMS.get(t, [])} for t in dict.fromkeys(raw)]
             # IDF-weighted: a missing rare topic word ("cricket") counts
@@ -123,6 +132,7 @@ class HybridIndex:
         # notes chunk). Per-lesson cap stops one lesson filling all sources
         # (audit: SQL join cited the same lesson 4 times).
         qterms = set(terms)
+        sides = _comparison_sides(question)
         picked: list[tuple[float, dict]] = []
         picked_terms: list[set] = []
         lesson_counts: Counter = Counter()
@@ -133,7 +143,33 @@ class HybridIndex:
             for bm, cos, c in pool:
                 title_terms = set(tokens(c["lessonTitle"] + " " + c["courseTitle"]))
                 title_bonus = 0.6 * len(qterms & title_terms) / max(1, len(qterms))
-                rel = bm / best_bm + cos + title_bonus
+                # Course-context boost: "normalisation in DBMS" must prefer
+                # the DBMS course over Data Analytics' scaling sense, and a
+                # module named after the topic ("Module 7: Normalization")
+                # beats a passing mention elsewhere.
+                context_terms = set(tokens(c["courseTitle"] + " " +
+                                           c["courseSlug"].replace("-", " ") +
+                                           " " + c["moduleTitle"]))
+                context_bonus = 0.5 * len(qterms & context_terms) / max(1, len(qterms))
+                # Course-overview chunks are marketing ("You will build
+                # skills in..."), not lesson answers. Push them down unless
+                # the student is asking about the course itself.
+                overview_penalty = 0.0
+                if c["moduleTitle"] == "Course overview" and \
+                        not re.search(r"\b(course|learn in|curriculum|syllabus)\b",
+                                      question.lower()):
+                    overview_penalty = 0.6
+                # Comparison coverage: keep picking until each side has a
+                # chunk (ML vs deep learning retrieved only deep-learning
+                # chunks, so the ML side could never be answered).
+                side_bonus = 0.0
+                for side in sides:
+                    if not any(_mentions_side(p[1]["text"], side) for p in picked) \
+                            and _mentions_side(c["text"], side):
+                        side_bonus = 0.8
+                        break
+                rel = bm / best_bm + cos + title_bonus + context_bonus \
+                    + side_bonus - overview_penalty
                 overlap = 0.0
                 ct = set(c["_tf"])
                 for pt in picked_terms:
@@ -159,6 +195,25 @@ _BOILERPLATE = (
     "questions from page", "common mistakes", "re-read the module",
     "list the key terms", "upi payment", "card payment", "check question",
     "next step:", "interview questions", "complete notes",
+    # Round 2 (retest after PR #112): exact template sentences that still
+    # ranked as answer points. Objectives, course advertising and the
+    # "organised digital register" analogy boilerplate are never answers.
+    "explain it in your own words", "explain them in your own words",
+    "you will build skills", "this professional kaizenq course teaches",
+    "step by step in simple language", "tells us how that register is structured",
+    "organised digital register", "organized digital register",
+    "real-world connection", "real world connection",
+    "from fundamentals to advanced concepts including",
+    "hands-on practice in every module", "final project and career guidance",
+    "fastest way to master", "with at least 5 rows",
+)
+_BOILERPLATE_RE = (
+    # "<Lesson> is a core DBMS concept every developer ... uses daily."
+    re.compile(r"\bis a core\b.+\bconcept\b.+\buses daily\b", re.I),
+    # Objective imperatives: "Understand X and explain...", "Construct..."
+    re.compile(r"^(understand|construct|identify|distinguish|detail|list|"
+               r"describe|explain)\b.+\b(and explain|in your own words)\b", re.I),
+    re.compile(r"^(construct|identify|distinguish)\b", re.I),
 )
 _DEF_STRONG = re.compile(r"\bdefinition\s*:", re.I)
 _DEF_WEAK = re.compile(
@@ -187,8 +242,26 @@ def _clean_sentence(s: str) -> str | None:
         m = re.search(r"([A-Z][A-Za-z0-9]+(?: [A-Za-z0-9]+){0,2}\s+(?:is|are)\s+(?:a|an|the)\s+.+)$", s)
         if m:
             s, low = m.group(1).strip(), m.group(1).lower()
+    # Numbered section heading glued to a sentence:
+    # "15.1 Iterators and Iterables An iterable is any Python object..."
+    m = re.match(r"^\d+\.\d+\s+(?:(?:[A-Z][A-Za-z]+|and|of|to|&) )+(?=(?:[A-Z][a-z]+|An|A|The) (?:[a-z]+ ){0,2}(?:is|are) )", s)
+    if m:
+        s, low = s[m.end():].strip(), s[m.end():].lower()
+    # "Core Concepts <Heading> Definition: <text>" (PR #110 definition
+    # lines): keep heading + definition, drop the template label.
+    m = re.match(r"(?i)^core concepts\s+(.+?)\s+definition\s*:\s*(.+)$", s)
+    if m:
+        s = f"{m.group(1).strip()} — Definition: {m.group(2).strip()}"
+        low = s.lower()
     if any(b in low for b in _BOILERPLATE):
         return None
+    if any(p.search(s) for p in _BOILERPLATE_RE):
+        return None
+    if "\\" in s:  # escaped code fragments, e.g. "\ remove(val)\ ..."
+        return None
+    if re.match(r"(?i)^(understand|explain|learn)\b", s) and len(s) < 90 \
+            and not _DEF_WEAK.search(s):
+        return None  # short objective line, e.g. "Understand React's..."
     if s.endswith("?"):  # a question from the lesson is not an answer
         return None
     if "<" in s and ">" in s:  # JSX/HTML/command placeholders
@@ -200,8 +273,71 @@ def _clean_sentence(s: str) -> str | None:
     return s
 
 
+def _raw_terms(question: str) -> set[str]:
+    return {t.strip(".") for t in TOKEN.findall(question.lower())
+            if t.strip(".") not in STOP
+            and (len(t.strip(".")) > 2 or t.strip(".") in SYNONYMS)}
+
+
+def _defines_topic(s: str, topic_terms: set[str]) -> bool:
+    """True if s defines one of topic_terms (not just any term).
+
+    Round 2: "Definition: Retrieval metrics..." outranked the RAG
+    definition for "What is RAG?" because every Definition: line got the
+    same bonus. The defined term must match what the student asked.
+    """
+    low = s.lower()
+    m = _DEF_STRONG.search(s)
+    if m:
+        heading = low[:m.start()]
+        opening = " ".join(low[m.end():].split()[:8])
+        return any(t in heading or t in opening for t in topic_terms)
+    m = _DEF_WEAK.search(s)
+    if m:
+        subject = " ".join(low[:m.start()].split()[-5:])
+        return any(t in subject for t in topic_terms)
+    return False
+
+
+def _comparison_sides(question: str) -> list[tuple[str, set[str]]]:
+    """(phrase, terms) per side for "difference between X and Y" / "X vs Y".
+
+    Phrase matching matters: for "ML vs deep learning", a sentence
+    mentioning only "deep learning" must not satisfy the ML side just
+    because synonym expansion put "learning" in both term sets.
+    """
+    q = question.lower().strip().rstrip("?.")
+    m = re.search(r"difference between (.+?) and (.+)$", q) or \
+        re.search(r"^(.+?) (?:vs|versus) (.+)$", q)
+    if not m:
+        return []
+    sides = []
+    for part in m.groups():
+        part = re.sub(r"\s+(difference|in simple words)$", "", part.strip())
+        part = re.split(r"\s+in\s+", part)[0]  # "tuple in Python" -> tuple
+        part = re.sub(r"^(what is|what are|the)\s+", "", part)
+        terms = set(tokens(part))
+        if terms:
+            sides.append((part, terms))
+    return sides if len(sides) == 2 else []
+
+
+def _mentions_side(s: str, side: tuple[str, set[str]]) -> bool:
+    phrase, terms = side
+    low = s.lower()
+    if re.search(r"\b" + re.escape(phrase) + r"\b", low):
+        return True
+    # Expanded form of an abbreviation side: "ml" -> "machine learning".
+    expanded = [t for t in terms if t != phrase]
+    return bool(expanded) and all(t in low for t in expanded)
+
+
 def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
     terms = set(tokens(question))
+    raw = _raw_terms(question)
+    sides = _comparison_sides(question)
+    course_question = bool(re.search(r"\b(course|learn in|curriculum|syllabus)\b",
+                                     question.lower()))
     ranked = []
     for i, chunk in enumerate(chunks, 1):
         for sent in re.split(r"(?<=[.!?])\s+", chunk["text"]):
@@ -213,26 +349,53 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
             if not hits:
                 continue
             score = hits * 2.0 + 1.0 / i
-            # Definition first: that is what a student asked for.
+            # Definition first: that is what a student asked for — but
+            # only when it defines the asked topic (round 2).
             if _DEF_STRONG.search(s):
-                score += 6.0
+                score += 6.0 if _defines_topic(s, raw) else 1.0
             elif _DEF_WEAK.search(s):
-                score += 3.0
+                score += 3.0 if _defines_topic(s, raw) else 0.5
             # Comparison questions need sentences covering both sides.
             if len(terms) >= 2 and hits >= 2:
                 score += 2.0
+            if chunk.get("moduleTitle") == "Course overview" and not course_question:
+                score -= 8.0
             ranked.append((score, i, s))
     ranked.sort(key=lambda x: x[0], reverse=True)
+
+    def norm_of(s: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", "", s.lower())).strip()
+
     out, seen = [], []
-    for _, i, s in ranked:
-        norm = re.sub(r"[^a-z0-9 ]", "", s.lower())
-        norm = re.sub(r"\s+", " ", norm).strip()
+
+    def take(entry) -> bool:
+        _, i, s = entry
+        norm = norm_of(s)
         if any(norm[:70] == prev[:70] or norm in prev or prev in norm
                for prev in seen):
-            continue
+            return False
         seen.append(norm); out.append((i, s))
+        return True
+
+    # Comparison: reserve the first slots for one definition per side
+    # (list mutable AND tuple immutable; HTML AND CSS), in side order.
+    # A sentence covering both sides satisfies both.
+    if sides:
+        covered: set[int] = set()
+        for side_idx, side in enumerate(sides):
+            if side_idx in covered or len(out) >= limit:
+                continue
+            candidates = [e for e in ranked if _mentions_side(e[2], side)]
+            pick = next((e for e in candidates if _defines_topic(e[2], side[1])),
+                        candidates[0] if candidates else None)
+            if pick and take(pick):
+                for j, other in enumerate(sides):
+                    if _mentions_side(pick[2], other):
+                        covered.add(j)
+    for entry in ranked:
         if len(out) >= limit:
             break
+        take(entry)
     return out
 
 def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "tutor",
@@ -271,7 +434,23 @@ def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "t
         if sentences:
             lines += [f"{n}. {s} [{src}]" for n, (src, s) in enumerate(sentences, 1)]
         else:
-            lines += [f"{i}. {c['text'][:300]} [{i}]" for i, c in enumerate(chunks[:3], 1)]
+            # No sentence matched the question terms (thin template
+            # lessons, e.g. DBMS normalisation). Show cleaned lesson
+            # sentences, never raw template text.
+            shown = 0
+            for i, c in enumerate(chunks, 1):
+                for sent in re.split(r"(?<=[.!?])\s+", c["text"]):
+                    s = _clean_sentence(sent)
+                    if s and 40 <= len(s) <= 340:
+                        shown += 1
+                        lines.append(f"{shown}. {s} [{i}]")
+                        break
+                if shown >= 3:
+                    break
+            if not shown:
+                lines.append("Your KaizenQ lessons cover this topic in "
+                             f"\"{chunks[0]['lessonTitle']}\" — open that "
+                             "lesson and ask me about a specific point.")
         top = chunks[0]
         lines.append(f"\nNext step: open \"{top['lessonTitle']}\" in {top['courseTitle']} "
                      "and try one small example yourself.")
