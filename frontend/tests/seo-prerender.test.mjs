@@ -57,3 +57,22 @@ test('quantum routes still prerender', () => {
   const lab = fs.readFileSync(path.join(dist, 'quantum-lab/index.html'), 'utf8');
   assert.match(lab, /Quantum Computing Lab Online/);
 });
+
+test('AI Interviewer public SEO page prerenders with schema and sitemap entry', () => {
+  const { dist, courses } = fixture();
+  seo.prerenderQuantumSeo(dist, courses);
+  const page = fs.readFileSync(path.join(dist, 'ai-interviewer/index.html'), 'utf8');
+  assert.match(page, /<title>AI Mock Interview Based on Your Resume \| KaizenQ AI Interviewer<\/title>/);
+  assert.match(page, /rel="canonical" href="https:\/\/www\.kaizenq\.in\/ai-interviewer"/);
+  assert.match(page, /name="robots" content="index, follow"/);
+  assert.match(page, /property="og:title" content="AI Mock Interview/);
+  assert.match(page, /name="twitter:card" content="summary_large_image"/);
+  assert.match(page, /AI mock interview, resume based interview questions/);
+  assert.match(page, /"@type":"SoftwareApplication"/);
+  assert.match(page, /"@type":"FAQPage"/);
+  assert.match(page, /achievements, experience, graduation and strengths/);
+  const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  assert.match(home, /href="\/ai-interviewer"/);
+  const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
+  assert.match(sitemap, /https:\/\/www\.kaizenq\.in\/ai-interviewer<\/loc>/);
+});

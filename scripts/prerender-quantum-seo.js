@@ -128,6 +128,11 @@ const PUBLIC_ROUTES = [
     description: 'KaizenQ is an online learning platform (LMS) in India with 83+ courses in AI, Generative AI, coding, data, cloud and engineering, AI tutor support, labs, internships and certificates.',
     heading: 'KaizenQ — Online Courses in India for AI, Coding and Career Skills',
     body: 'Learn Generative AI, Artificial Intelligence, Python, Java, React, Data Science, Cloud, Cyber Security and Quantum Computing online with KaizenQ LMS by Shaivika Groups. Courses include structured lessons, quizzes, hands-on labs, an AI tutor that answers from course material, and verifiable certificates. Students across India — including Andhra Pradesh, Hyderabad, Bangalore and Kadapa — can learn from anywhere, at their own pace.' },
+  { path: '/ai-interviewer', title: 'AI Mock Interview Based on Your Resume | KaizenQ AI Interviewer',
+    description: 'Practise a resume-based AI mock interview with voice questions from your skills, projects, achievements, experience, graduation and strengths. Clear scoring and course recommendations by KaizenQ.',
+    keywords: 'AI mock interview, resume based interview questions, AI interviewer, mock interview online India, voice interview practice, AI interview practice for students, KaizenQ AI Interviewer',
+    heading: 'AI Mock Interview Based on Your Resume — KaizenQ AI Interviewer',
+    body: 'KaizenQ AI Interviewer is a resume-based AI mock interview tool for students and job seekers in India. Upload your resume and practise a realistic voice interview with questions from your skills, projects, achievements, experience, graduation and strengths. Machine learning scores every answer, reinforcement learning adapts question difficulty, and weak answers link to the exact KaizenQ course to learn next. Your resume, camera and voice stay in your browser — nothing is recorded or uploaded.' },
   { path: '/courses', title: 'Online Courses in India — AI, Coding, Data & Engineering | KaizenQ',
     description: 'Browse 83+ online courses in India on KaizenQ: Generative AI, AI & ML, Python, Java, React, Data Science, AWS, DevOps, Cyber Security, Quantum Computing and more.',
     heading: 'Online Courses in India — AI, Coding, Data and Engineering',
@@ -232,6 +237,28 @@ function jsonLdFor(route) {
       { '@type': 'Question', name: 'Does KaizenQ give certificates?', acceptedAnswer: { '@type': 'Answer', text: 'KaizenQ issues course completion certificates that can be verified online on the KaizenQ verify-certificate page.' } },
     ]});
   }
+  if (route.path === '/ai-interviewer') {
+    graph.push({ '@type': 'SoftwareApplication', name: 'KaizenQ AI Interviewer',
+      applicationCategory: 'EducationalApplication', operatingSystem: 'Web browser',
+      url: canonical, inLanguage: 'en-IN',
+      description: route.description,
+      publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+      featureList: ['Resume-based interview questions', 'Voice mock interview with camera and captions',
+        'Achievement, experience, graduation and strengths questions',
+        'ML answer scoring with clear rubric', 'Reinforcement-learning adaptive difficulty',
+        'Course recommendations for weak answers', 'Resume and video stay in the browser'] });
+    graph.push({ '@type': 'FAQPage', mainEntity: [
+      { '@type': 'Question', name: 'What is the KaizenQ AI Interviewer?', acceptedAnswer: { '@type': 'Answer', text: 'KaizenQ AI Interviewer is a resume-based AI mock interview tool. It reads your resume in your browser and asks voice questions from your skills, projects, achievements, experience, graduation and strengths, then scores every answer and recommends courses for weak topics.' } },
+      { '@type': 'Question', name: 'Is the AI mock interview based on my resume?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. Questions come from your resume skills and projects, plus one achievement question, one experience question, one graduation question and one strengths question when your resume shows them.' } },
+      { '@type': 'Question', name: 'Do I need a camera for the AI interview?', acceptedAnswer: { '@type': 'Answer', text: 'Camera and microphone make it feel like a real meeting, but a mic-only mode works on laptops without a camera. You can also answer by typing.' } },
+      { '@type': 'Question', name: 'Is my resume uploaded to a server?', acceptedAnswer: { '@type': 'Answer', text: 'No. Resume parsing, camera, voice and scoring run locally in your browser. Your resume and video are not recorded or uploaded.' } },
+      { '@type': 'Question', name: 'Who can use the KaizenQ AI Interviewer?', acceptedAnswer: { '@type': 'Answer', text: 'Students and job seekers preparing for AI Engineer, software, data and other technology interviews can practise after signing in to KaizenQ.' } },
+    ]});
+    graph.push({ '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: 'AI Interviewer', item: canonical },
+    ]});
+  }
   if (route.course) {
     const c = route.course;
     const course = { '@type': 'Course', name: c.title, description: truncate(c.description || c.shortDescription || '', 300),
@@ -263,7 +290,7 @@ function seoBody(route, allCourses) {
   const skills = route.course && Array.isArray(route.course.skills) && route.course.skills.length
     ? `<h2>What you will learn</h2><ul>${route.course.skills.slice(0, 8).map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '';
   return `<main><h1>${escapeHtml(route.heading || route.title)}</h1><p>${escapeHtml(route.body || route.description)}</p>${skills}` +
-    `<p><a href="/courses">Browse all KaizenQ online courses</a> · <a href="/quantum-lab">Quantum Computing Lab</a> · <a href="/internships">Virtual internships</a></p>${links.join('')}</main>`;
+    `<p><a href="/courses">Browse all KaizenQ online courses</a> · <a href="/ai-interviewer">AI Mock Interview</a> · <a href="/quantum-lab">Quantum Computing Lab</a> · <a href="/internships">Virtual internships</a> · <a href="/about">About KaizenQ</a></p>${links.join('')}</main>`;
 }
 
 function injectRouteSeo(templateHtml, route, allCourses = []) {
@@ -272,6 +299,7 @@ function injectRouteSeo(templateHtml, route, allCourses = []) {
   out = out.replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttr(route.title)}</title>`);
   out = replaceMetaByName(out, 'description', route.description);
   out = replaceMetaByName(out, 'robots', 'index, follow');
+  if (route.keywords) out = replaceMetaByName(out, 'keywords', route.keywords);
   const canonicalTag = `<link rel="canonical" href="${escapeAttr(canonical)}" />`;
   const canonicalRe = /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i;
   out = canonicalRe.test(out) ? out.replace(canonicalRe, canonicalTag) : out.replace('</head>', `  ${canonicalTag}\n</head>`);
@@ -296,7 +324,7 @@ function injectRouteSeo(templateHtml, route, allCourses = []) {
 function buildSitemap(routes) {
   const today = new Date().toISOString().slice(0, 10);
   const urls = routes.map((r) => {
-    const priority = r.path === '/' ? '1.0' : r.path === '/courses' ? '0.9' : r.course ? '0.8' : '0.7';
+    const priority = r.path === '/' ? '1.0' : (r.path === '/courses' || r.path === '/ai-interviewer') ? '0.9' : r.course ? '0.8' : '0.7';
     return `  <url><loc>${SITE_ORIGIN}${r.path === '/' ? '/' : r.path}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>${priority}</priority></url>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;

@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Briefcase,
+  Mic,
   Home,
   LayoutDashboard,
   Menu,
@@ -31,6 +32,7 @@ const TOP_NAV: {
 }[] = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'Courses', href: '/courses', icon: BookOpen },
+  { label: 'AI Interviewer', href: '/ai-interviewer', icon: Mic },
   { label: 'Internships', href: '/careers', icon: Briefcase, hasDot: true },
 ];
 
