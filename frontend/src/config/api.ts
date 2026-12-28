@@ -43,11 +43,22 @@ export const API_BASE_URL = !apiBaseRaw
       : `${apiBaseRaw}/api/v1`;
 
 const rawAiUrl = trim(env.VITE_AI_API_URL);
-// Public production AI service (not a secret): default so AI Tutor works
-// even when VITE_AI_API_URL was not set in Vercel. Env still overrides.
+// Public production AI service (not a secret): default so course AI,
+// payment-signature verify and coupon validate keep working even when
+// VITE_AI_API_URL was not set in Vercel. Env still overrides. This base
+// intentionally stays on the original backend, which holds the
+// Gemini/Firebase/Razorpay environment for those features.
 export const DEFAULT_AI_API_URL = 'https://lms-platform-qhkw.onrender.com';
 export const AI_API_CONFIGURED = true;
 export const AI_API_BASE_URL = rawAiUrl || (IS_PROD ? DEFAULT_AI_API_URL : 'http://localhost:8000');
+
+// AI Tutor + AI Assistant only: own LLM/RAG backend (no secrets needed).
+// Separate env name so a stale VITE_AI_API_URL pointing at the old backend
+// cannot defeat the tutor switch; production defaults to the new service.
+const rawAiTutorUrl = trim(env.VITE_AI_TUTOR_API_URL);
+export const DEFAULT_AI_TUTOR_API_URL = 'https://kaizenq-ai-tutor.onrender.com';
+export const AI_TUTOR_API_BASE_URL =
+  rawAiTutorUrl || (IS_PROD ? DEFAULT_AI_TUTOR_API_URL : 'http://localhost:8000');
 
 if (IS_PROD && !rawApiUrl) {
   console.error(
@@ -87,6 +98,8 @@ export default {
   API_CONFIGURED,
   AI_API_BASE_URL,
   AI_API_CONFIGURED,
+  AI_TUTOR_API_BASE_URL,
+  DEFAULT_AI_TUTOR_API_URL,
   buildApiUrl,
   assertApiConfigured,
   assertAiConfigured,
