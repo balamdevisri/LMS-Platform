@@ -62,6 +62,8 @@ export const AiInterviewerPage: React.FC = () => {
   const [captionsOn, setCaptionsOn] = useState(true);
   const [listening, setListening] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
+  const [aiState, setAiState] = useState<'idle' | 'greeting' | 'asking' | 'listening' | 'thinking' | 'feedback' | 'closing'>('idle');
+  const followUpsDoneRef = useRef<Set<string>>(new Set());
   const [voiceNote, setVoiceNote] = useState('');
   // Camera / mic / location (local only)
   const [cameraOn, setCameraOn] = useState(false);
@@ -100,9 +102,10 @@ export const AiInterviewerPage: React.FC = () => {
   const sttSupported = typeof window !== 'undefined'
     && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, state: typeof aiState = 'asking') => {
+    setAiState(state);
     setAiSpeaking(true);
-    speak(text, () => setAiSpeaking(false));
+    speak(text, () => { setAiSpeaking(false); setAiState('listening'); });
   }, []);
   const askCurrent = useCallback((qs: InterviewQuestion[], i: number, voice: boolean) => {
     if (voice && qs[i]) say(`Question ${i + 1}. ${qs[i].question}`);
@@ -345,7 +348,14 @@ export const AiInterviewerPage: React.FC = () => {
     setWarning(null);
     setIncomplete('');
     setStage('interview');
-    askCurrent(qs, 0, voiceOn);
+    followUpsDoneRef.current = new Set();
+    if (voiceOn && qs[0]) {
+      say(
+        `Hello, welcome to your KaizenQ AI interview for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role. ` +
+        `I will ask ${qs.length} questions, one by one. Please answer in simple words. Let us start. Question 1. ${qs[0].question}`,
+        'greeting',
+      );
+    }
   };
 
   const endInterview = () => {
@@ -361,19 +371,58 @@ export const AiInterviewerPage: React.FC = () => {
     stopSpeaking();
     recognitionRef.current?.stop();
     setListening(false);
+    setAiState('thinking');
     const result = scoreAnswer(current, answer);
-    const nextScores = [...scores, result];
-    setScores(nextScores);
-    if (voiceOn) say(`Score ${result.score} out of 10. ${result.feedback}`);
-    if (index + 1 >= questions.length) {
-      setStage('result');
-    } else {
-      const next = index + 1;
-      setIndex(next);
-      setAnswer('');
-      setShowExplain(false);
-      window.setTimeout(() => askCurrent(questions, next, voiceOn), voiceOn ? 3500 : 0);
-    }
+    // Realistic follow-up: one gentle follow-up when a key point is missing.
+    const missingPoint = result.missing[0];
+    const canFollowUp = missingPoint
+      && result.score >= 2 && result.score < 7
+      && !current.id.endsWith('-followup')
+      && !followUpsDoneRef.current.has(current.id);
+    window.setTimeout(() => {
+      const nextScores = [...scores, result];
+      setScores(nextScores);
+      if (canFollowUp) {
+        followUpsDoneRef.current.add(current.id);
+        const followUp: InterviewQuestion = {
+          ...current,
+          id: `${current.id}-followup`,
+          topic: `${current.topic} (follow-up)`,
+          question: `Good, let me ask one follow-up. Can you also explain: ${missingPoint}?`,
+          explain: `The interviewer wants one more point: ${missingPoint}.`,
+          hint: 'Give one simple example.',
+          keyPoints: current.keyPoints.filter((k) => result.missing.includes(k.label)),
+        };
+        const nextQuestions = [
+          ...questions.slice(0, index + 1), followUp, ...questions.slice(index + 1),
+        ];
+        setQuestions(nextQuestions);
+        setIndex(index + 1);
+        setAnswer('');
+        setShowExplain(false);
+        if (voiceOn) {
+          say(`Thank you. Score ${result.score} out of 10. ${followUp.question}`, 'feedback');
+        }
+        return;
+      }
+      if (index + 1 >= questions.length) {
+        if (voiceOn) {
+          say('Thank you. That was the last question. Your interview is complete. Please see your result and weak topics. All the best.', 'closing');
+        }
+        setStage('result');
+      } else {
+        const next = index + 1;
+        setIndex(next);
+        setAnswer('');
+        setShowExplain(false);
+        if (voiceOn) {
+          say(
+            `Thank you. Score ${result.score} out of 10. ${result.feedback} Next question. ${questions[next].question}`,
+            'feedback',
+          );
+        }
+      }
+    }, 900); // brief thinking pause, like a real interviewer
   };
 
   const toggleListening = () => {
@@ -618,8 +667,22 @@ export const AiInterviewerPage: React.FC = () => {
                   <div className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo-600 text-3xl font-extrabold text-white ${aiSpeaking ? 'animate-pulse' : ''}`}>
                     AI
                   </div>
+                  <div className="mt-3 flex items-end justify-center gap-1" aria-hidden>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <span key={i}
+                        className={`w-1.5 rounded-full bg-emerald-400 ${aiSpeaking ? 'animate-pulse' : 'opacity-30'}`}
+                        style={{ height: `${10 + ((i * 7) % 18)}px`, animationDelay: `${i * 120}ms` }} />
+                    ))}
+                  </div>
                   <p className="mt-3 font-bold">KaizenQ AI Interviewer</p>
-                  <p className="text-xs text-zinc-400">{aiSpeaking ? 'Speaking…' : listening ? 'Listening to you…' : 'Waiting for your answer'}</p>
+                  <p className="text-xs text-zinc-400">
+                    {aiState === 'thinking' ? 'Thinking about your answer…'
+                      : aiState === 'greeting' ? 'Welcoming you…'
+                      : aiState === 'closing' ? 'Closing the interview…'
+                      : aiSpeaking ? 'Speaking…'
+                      : listening ? 'Listening to you…'
+                      : 'Waiting for your answer'}
+                  </p>
                 </div>
                 )}
                 {sharing && (
