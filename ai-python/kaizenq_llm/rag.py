@@ -174,6 +174,18 @@ class HybridIndex:
     def _search_once(self, question: str, course_slug: str | None = None,
                      top_k: int = 5) -> list[tuple[float, dict]]:
         terms = tokens(question)
+        # Semantic concept expansion: "how does a computer learn from
+        # examples" is asking about Machine Learning, but lessons say
+        # training data / model / patterns, never "computer" or
+        # "examples" — without expansion a computer-vision chunk won
+        # on the stray word "computer" (live retest 2026-12-28).
+        qset = set(terms)
+        learn_concept = bool(qset & {"learn", "learns", "learning"}) and \
+            bool(qset & {"example", "examples", "data", "experience",
+                         "computer"})
+        if learn_concept:
+            terms += ["machine", "learning", "training", "data",
+                      "model", "patterns"]
         if not terms or not self.chunks:
             return []
         cand: set[int] = set()
@@ -210,6 +222,16 @@ class HybridIndex:
                if t.strip(".") not in STOP and (len(t.strip(".")) > 2 or t.strip(".") in SYNONYMS)]
         if raw:
             groups = [{t, *SYNONYMS.get(t, [])} for t in dict.fromkeys(raw)]
+            if learn_concept:
+                # The student's words map onto ML vocabulary: a chunk
+                # about machine learning / training data covers
+                # "computer", "learn" and "examples".
+                ml_terms = {"machine", "learning", "training", "data",
+                            "model", "patterns"}
+                groups = [g | ml_terms if g & {"computer", "learn",
+                                                "learns", "example",
+                                                "examples"} else g
+                          for g in groups]
             # IDF-weighted: a missing rare topic word ("cricket") counts
             # more than a missing common word ("basics").
             weights = [max([self.idf.get(t, math.log(1 + len(self.chunks))) for t in g])
@@ -458,8 +480,18 @@ def _mentions_side(s: str, side: tuple[str, set[str]]) -> bool:
     return bool(expanded) and all(t in low for t in expanded)
 
 
+# Example intent needs an explicit request. The bare word "examples"
+# in a how/what question ("how does a computer learn from examples")
+# is topic content, not a request for an example — treating it as
+# intent led that semantic query to a computer-vision example instead
+# of the Machine Learning definition (live retest 2026-12-28).
 _EXAMPLE_RE = re.compile(
-    r"\b(example|examples|real[- ]world|practical|use case|application)\b", re.I)
+    r"\b(give|show|tell|provide|share)\b[^?.]{0,40}\bexamples?\b"
+    r"|\b(real[- ]world|practical)\s+examples?\b"
+    r"|\bexamples?\s+(of|for)\b"
+    r"|\bwith\s+(an?\s+)?examples?\b"
+    r"|\b(give|show|tell|provide|share)\b[^?.]{0,40}\b(use case|application)\b",
+    re.I)
 _EXAMPLE_SENTENCE_RE = re.compile(
     r"\b(for example|e\.g\.|such as|imagine|suppose|like writing|like a|like an|"
     r"in real life|real[- ]world|practical)\b", re.I)

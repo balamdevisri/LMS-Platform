@@ -498,6 +498,53 @@ def test_vector_semantic_query_without_exact_keywords():
     assert stats["vectors"] == 3 and stats["dimensions"] > 10
 
 
+def test_bare_examples_word_is_not_example_intent():
+    # Live retest 2026-12-28: "how does a computer learn from
+    # examples" was treated as example intent (bare word "examples")
+    # and answered with a computer-vision example, not Machine
+    # Learning. Example intent needs an explicit request.
+    from kaizenq_llm.rag import _intent
+    assert _intent("how does a computer learn from examples") != "example"
+    assert _intent('Give me a practical real-world example of '
+                   '"What Is Generative AI?".') == "example"
+    assert _intent("Give a real-world example of deadlock") == "example"
+    assert _intent("Show an example of recursion") == "example"
+    assert _intent("Explain RAG with an example") == "example"
+
+
+def test_semantic_learn_from_examples_answers_machine_learning():
+    # Exact live query with vision/robot distractors that share the
+    # stray word "computer": answer must be Machine Learning,
+    # definition-first, not an example-led vision answer.
+    ml = _chunk(
+        "Machine Learning — Definition: Machine learning is a method "
+        "where a model learns patterns from training data and improves "
+        "predictions with more data. Training a model on labelled data "
+        "teaches it to classify new inputs.",
+        lesson="Machine Learning", course="KaizenQ Knowledge Base",
+        slug="kaizenq-knowledge-base")
+    vision = _chunk(
+        "Computer vision lets a computer see and understand images. "
+        "For example, a robot camera recognises faces and objects in "
+        "real time using image processing.",
+        lesson="Computer Vision", course="Artificial Intelligence",
+        slug="artificial-intelligence")
+    robot = _chunk(
+        "A robot is a machine that senses its environment and acts. "
+        "For example, warehouse robots move boxes using computer "
+        "control and sensors.",
+        lesson="Robotics Basics", course="Artificial Intelligence",
+        slug="artificial-intelligence")
+    idx = HybridIndex([dict(vision), dict(robot), dict(ml)])
+    q = "how does a computer learn from examples"
+    hits = idx.search(q)
+    assert hits and "Machine Learning" in hits[0][1]["lessonTitle"], hits
+    ans = compose_answer(q, hits)
+    text = ans["answer"]
+    assert not text.startswith("Real-world example"), text
+    assert "Machine learning is a method" in text.splitlines()[1], text
+
+
 def test_vector_off_topic_stays_no_match():
     ml = _chunk(
         "Machine learning models learn patterns from training data and "
