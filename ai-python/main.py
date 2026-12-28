@@ -20,9 +20,10 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from coupons import CouponRateLimiter, validate_coupon
+from local_rag import local_rag_answer, local_rag_stats
 from rag_tutor import firestore_db, generate_with_fallback, gemini_client, prewarm, rag_answer, rag_configured, student_context_text, trainer_system_prompt
 from tutor_guard import (cache_get, cache_key, cache_put, check_and_count_quota,
                          client_ip, followups_for, record_usage, require_auth, verify_token)
@@ -103,7 +104,15 @@ class TutorRequest(BaseModel):
     lesson_content: str = Field(default="", max_length=8000)
     student_code: str = Field(default="", max_length=6000)
     mode: Literal["tutor", "explain_simple", "debug", "quiz", "interview"] = "tutor"
-    language_style: Literal["english", "simple_telugu_mix"] = "english"
+    language_style: str = "english"
+
+    @field_validator("language_style", mode="before")
+    @classmethod
+    def _normalize_language(cls, v: object) -> str:
+        # Frontend sends 'en'/'te' in places; backend historically required
+        # 'english'/'simple_telugu_mix', so those calls 422'd and the
+        # assistant looked broken. Accept both spellings.
+        return {"en": "english", "te": "simple_telugu_mix"}.get(str(v or "english"), str(v or "english"))
     history: list[TutorHistoryTurn] = Field(default_factory=list)
     use_rag: bool = True
     trainer: bool = False
@@ -142,6 +151,7 @@ def health() -> dict[str, Any]:
         "gemini_configured": bool(GEMINI_API_KEY),
         "rag_configured": rag_configured(),
         "tutor_auth_required": require_auth(),
+        "local_rag": local_rag_stats(),
         "razorpay_configured": bool(RAZORPAY_KEY_SECRET),
     }
 
@@ -242,6 +252,13 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
         for h in req.history[-8:]
     )
 
+    # KaizenQ own-data RAG first: grounded in our course material, instant,
+    # free, and immune to external LLM overload (the 2026-12-28 'busy' bug).
+    if req.use_rag:
+        local = local_rag_answer(req)
+        if local:
+            return local
+
     rag_no_context = False
     if req.use_rag:
         rag = rag_answer(req, mode_instructions[req.mode], lang_instruction)
@@ -286,24 +303,31 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
             }
         except Exception as exc:
             _log.warning("ai tutor generation failed: %s", str(exc)[:300])
+            local = local_rag_answer(req)
+            if local:
+                return local
             return {
                 "success": True,
-                "answer": ("Sorry, the AI Tutor is busy right now. "
-                           "Please wait a minute and ask again — your "
-                           "question was not lost."),
-                "provider": "fallback",
+                "answer": ("Ee question mana KaizenQ course data lo dorakaledu. "
+                           "Lesson name tho malli adugu, leda current lesson open "
+                           "chesi adugu — nenu mana material nunchi ne answer istanu."),
+                "provider": "kaizenq-rag-local",
                 "mode": req.mode,
+                "sources": [],
             }
 
+    local = local_rag_answer(req)
+    if local:
+        return local
     return {
         "success": True,
         "answer": (
-            f"Study tip ({req.mode}) for {req.lesson_title or req.course_slug or 'this topic'}: "
-            f"break '{req.question}' down into a small reproducible example, verify inputs/outputs, "
-            "and test each step in the KaizenQ practice lab."
+            f"Ee topic ({req.lesson_title or req.course_slug or 'this topic'}) mana course data lo "
+            "clear ga dorakaledu. Lesson open chesi adugu, leda question lo key words marchi adugu."
         ),
-        "provider": "local-heuristic",
+        "provider": "kaizenq-rag-local",
         "mode": req.mode,
+        "sources": [],
     }
 
 
