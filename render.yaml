@@ -11,10 +11,12 @@
 # "name" below match it exactly, so sync updates the existing service
 # instead of creating a duplicate. Do not paste secret values here -
 # sync:false means "keep the value already set in the dashboard".
+# plan: free is pinned - zero investment, never upgrade without owner approval.
 services:
   - type: web
     name: lms-platform
     runtime: python
+    plan: free
     branch: main
     rootDir: ai-python
     buildCommand: pip install -r requirements.txt
