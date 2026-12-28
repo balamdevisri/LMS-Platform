@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { extractResumeProfile, buildInterview, scoreAnswer, summarise } =
+  await import('../src/services/aiInterviewer.ts');
+
+const RESUME = `
+Sarabu Manoj Kumar
+Skills: Python, React, JavaScript, Firebase, RAG, Generative AI, Git, SQL
+Projects
+KaizenQ LMS - AI tutor with RAG for students
+CampusRAG Tutor - document question answering
+Education: B.Tech CSE
+`;
+
+test('extracts skills and projects from resume', () => {
+  const p = extractResumeProfile(RESUME);
+  for (const s of ['Python', 'React', 'Firebase', 'RAG', 'Generative AI', 'SQL']) {
+    assert.ok(p.skills.includes(s), `missing skill ${s}`);
+  }
+  assert.ok(p.projects.some((x) => x.includes('KaizenQ')), JSON.stringify(p.projects));
+});
+
+test('builds role + skill + project questions, clear and short', () => {
+  const qs = buildInterview('ai-engineer', 'intermediate', extractResumeProfile(RESUME));
+  assert.equal(qs.length, 8);
+  assert.ok(qs.some((x) => x.source === 'role'));
+  assert.ok(qs.some((x) => x.source === 'skill'));
+  assert.ok(qs.some((x) => x.source === 'project'));
+  for (const x of qs) {
+    assert.ok(x.question.length <= 110, `question too long: ${x.question}`);
+    assert.ok(x.explain.length > 10 && x.hint.length > 5);
+    assert.ok(x.keyPoints.length >= 3);
+  }
+});
+
+test('strong answer scores high, weak partial, off-topic and empty zero', () => {
+  const [rag] = buildInterview('ai-engineer', 'beginner', { skills: [], projects: [] })
+    .filter((x) => x.topic === 'RAG');
+  const strong = scoreAnswer(rag,
+    'RAG first searches our documents and retrieves matching chunks. Then the LLM generates the answer using that context. This reduces hallucination and wrong answers because it uses real sources.');
+  assert.ok(strong.score >= 9, `strong=${strong.score}`);
+  assert.equal(strong.missing.length, 0);
+
+  const weak = scoreAnswer(rag, 'RAG searches documents.');
+  assert.ok(weak.score > 0 && weak.score < 6, `weak=${weak.score}`);
+  assert.ok(weak.missing.length >= 1);
+
+  const off = scoreAnswer(rag, 'I like cricket and biryani very much every Sunday with friends.');
+  assert.equal(off.score, 0);
+  assert.equal(off.offTopic, true);
+
+  assert.equal(scoreAnswer(rag, '').score, 0);
+  assert.equal(scoreAnswer(rag, 'yes').score, 0);
+});
+
+test('typo tolerance: misspelled keywords still match', () => {
+  const [rag] = buildInterview('ai-engineer', 'beginner', { skills: [], projects: [] })
+    .filter((x) => x.topic === 'RAG');
+  const s = scoreAnswer(rag,
+    'It retrives documents by search, then generats answer with context, so hallucinaton and wrong answers reduce.');
+  assert.ok(s.score >= 6, `typo score=${s.score} matched=${s.matched}`);
+});
+
+test('summary breakdown and weak topics', () => {
+  const qs = buildInterview('python', 'beginner', { skills: [], projects: [] });
+  const scores = qs.map((x, i) => scoreAnswer(x, i === 0
+    ? 'List is mutable, we can change and append values using square brackets. Tuple is immutable and fixed, cannot change, uses round brackets.'
+    : 'no idea about this topic at all sorry'));
+  const sum = summarise(qs, scores);
+  assert.equal(sum.max, qs.length * 10);
+  assert.ok(sum.breakdown[0].score >= 9);
+  assert.ok(sum.weakTopics.length >= 1);
+});
