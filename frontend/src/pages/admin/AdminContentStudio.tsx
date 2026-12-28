@@ -1,3 +1,4 @@
+import '../../styles/app.css';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useCourses, getPresentationLessonTitle } from '@/contexts/CourseContext';

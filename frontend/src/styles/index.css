@@ -1,6 +1,14 @@
 @import "tailwindcss";
 @source not "../../public";
 @source not "../../tests";
+/* Route-level CSS split: admin/dashboard-only utilities live in app.css,
+   loaded lazily by DashboardLayout (and standalone profile/settings/admin
+   studio pages), so public pages don't download them up front. */
+@source not "../pages/admin";
+@source not "../pages/dashboard";
+@source not "../components/admin";
+@source not "../components/dashboard";
+@source not "../layouts/DashboardLayout.tsx";
 @theme {
   --color-primary: var(--color-primary);
   --color-secondary: var(--color-secondary);
