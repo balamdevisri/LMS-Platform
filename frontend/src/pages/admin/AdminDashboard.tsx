@@ -15,9 +15,11 @@ import {
   ChevronRight,
   FileText,
   Globe,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCourses } from '@/contexts/CourseContext';
+import { recommendCourses } from '@/utils/courseRecommendations';
 import { AdminDashboardCharts, SiteVisitorsModal } from '@/components/admin/AdminAnalyticsCharts';
 import { studentService, type StudentUser } from '@/services/studentService';
 import {
@@ -62,6 +64,14 @@ export const AdminDashboard: React.FC = () => {
 
   const publishedCoursesCount = useMemo(
     () => courses.filter((c) => c.status === 'Published').length,
+    [courses]
+  );
+
+  // Same "Recommended for you" students see, with the guest/popular
+  // fallback (no enrolled profile): admins land here, not on the student
+  // dashboard, so the section must exist on this page too.
+  const recommendedCourses = useMemo(
+    () => recommendCourses(courses, [], 3),
     [courses]
   );
 
@@ -242,6 +252,69 @@ export const AdminDashboard: React.FC = () => {
             Active registered learners
           </div>
         </Link>
+      </div>
+
+      {/* Recommended for you (guest/popular fallback — same section and
+          reason lines as the student dashboard) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />
+              Recommended for you
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Popular starter courses from the live catalog — the same recommendations students see.
+            </p>
+          </div>
+          <Link
+            to="/admin/courses"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
+          >
+            View catalog <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        {recommendedCourses.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {recommendedCourses.map(({ course, reason }: any) => (
+              <Link
+                key={course.id}
+                to={`/course/${course.slug || course.id}`}
+                className="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 overflow-hidden hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-md hover:-translate-y-0.5 transition-all"
+              >
+                {(course.thumbnail || course.image || course.banner) && (
+                  <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />
+                )}
+                <div className="p-4 space-y-2">
+                  <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">
+                    {course.category || 'Course'}
+                  </span>
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
+                  <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>{course.level || 'All levels'}</span>
+                    {typeof course.price === 'number' && (
+                      <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>
+                    )}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-live="polite">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-4 space-y-3">
+                <div className={`h-24 rounded-lg bg-slate-100 dark:bg-slate-800 ${courses.length === 0 ? 'animate-pulse' : ''}`} />
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {courses.length === 0
+                    ? 'Loading recommendations for you…'
+                    : 'No published courses to recommend yet — publish a course to see it here.'}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Analytics Graphs: Visitors Trend, Course Enrollments & Category Distribution */}

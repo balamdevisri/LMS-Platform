@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { isChunkLoadError as isChunkError, claimChunkReload } from '@/utils/chunkRecovery';
 
 interface Props {
   children?: ReactNode;
@@ -12,14 +13,7 @@ interface State {
 const CHUNK_RELOAD_KEY = 'kq_chunk_reload_at';
 
 export function isChunkLoadError(error: Error | null | undefined): boolean {
-  if (!error) return false;
-  const msg = `${error.name || ''} ${error.message || ''}`;
-  return (
-    msg.includes('Failed to fetch dynamically imported module') ||
-    msg.includes('Importing a module script failed') ||
-    msg.includes('ChunkLoadError') ||
-    msg.includes('Loading chunk')
-  );
+  return isChunkError(error);
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -37,15 +31,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
     // Auto-recover once from stale Vite chunk errors after a fresh deployment
     if (isChunkLoadError(error) && typeof window !== 'undefined') {
-      try {
-        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
-        const now = Date.now();
-        if (now - lastReload > 15000) {
-          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
-          window.location.reload();
-        }
-      } catch {
-        // Ignore storage access errors
+      if (claimChunkReload(CHUNK_RELOAD_KEY)) {
+        window.location.reload();
       }
     }
   }

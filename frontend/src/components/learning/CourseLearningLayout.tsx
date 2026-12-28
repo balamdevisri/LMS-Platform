@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { isAdminUserEmail } from '@/utils/adminAuth';
+import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
 import { courseService, clampProgressPercent, resolveCourseSlug } from '@/services/courseService';
 import { AchievementService } from '@/services/achievementService';
 import { enrollmentService } from '@/services/enrollmentService';
@@ -27,20 +28,12 @@ import { buildModuleAssessment } from '@/services/assessmentQuestions';
 const AITutorDrawer = lazy(async () => {
   try {
     const m = await import('./AITutorDrawer');
-    try { sessionStorage.removeItem('chunk_failed_AITutorDrawer'); } catch {}
+    clearChunkReload('chunk_failed_AITutorDrawer');
     return { default: m.AITutorDrawer };
   } catch (error: any) {
-    const isChunkError =
-      error?.message?.includes('Failed to fetch dynamically imported module') ||
-      error?.message?.includes('Importing a module script failed');
-    if (isChunkError) {
-      try {
-        if (!sessionStorage.getItem('chunk_failed_AITutorDrawer')) {
-          sessionStorage.setItem('chunk_failed_AITutorDrawer', 'true');
-          window.location.reload();
-          return { default: () => null };
-        }
-      } catch {}
+    if (isChunkLoadError(error) && claimChunkReload('chunk_failed_AITutorDrawer')) {
+      window.location.reload();
+      return { default: () => null };
     }
     throw error;
   }

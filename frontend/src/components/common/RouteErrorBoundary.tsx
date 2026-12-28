@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouteError, isRouteErrorResponse, useNavigate, useLocation } from 'react-router-dom';
 import { AlertTriangle, RotateCcw, Home, BookOpen, Copy, Check } from 'lucide-react';
+import { isChunkLoadError, claimChunkReload } from '@/utils/chunkRecovery';
 
 interface RouteErrorBoundaryProps {
   onReset?: () => void;
@@ -34,21 +35,15 @@ export const RouteErrorBoundary: React.FC<RouteErrorBoundaryProps> = ({
 
   // Automatic recovery for stale dynamic import chunk caching after Vite production updates
   useEffect(() => {
-    const isChunkFailure =
-      errorMessage.includes('dynamically imported module') ||
-      errorMessage.includes('Failed to fetch dynamically imported module') ||
-      errorMessage.includes('Loading chunk') ||
-      errorMessage.includes('Importing a module script failed');
-
-    if (isChunkFailure) {
+    // Covers Chrome/Safari/Firefox wording plus MIME-type (index.html
+    // served for a deleted .js chunk) and 404 variants.
+    if (isChunkLoadError(error)) {
       const storageKey = `kaizenq_chunk_reload_${location.pathname}`;
       // Time-based guard, not one-time: several deploys can land while a
-      // tab stays open (enroll -> player after an update), and a permanent
-      // 'true' flag blocked recovery on the second stale-chunk hit, leaving
-      // the student on this notice. Allow one reload per 15s window.
-      const lastAttempt = Number(sessionStorage.getItem(storageKey) || '0');
-      if (Date.now() - lastAttempt > 15000) {
-        sessionStorage.setItem(storageKey, String(Date.now()));
+      // tab stays open, and a permanent flag blocked recovery on the
+      // second stale-chunk hit, leaving the student on this notice.
+      // Legacy 'true' flags count as expired. One reload per 15s window.
+      if (claimChunkReload(storageKey)) {
         console.warn('[RouteErrorBoundary] Detected stale dynamic chunk cache, refreshing page...');
         window.location.reload();
       }
