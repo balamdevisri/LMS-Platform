@@ -123,80 +123,210 @@ const PUBLIC_QUANTUM_ROUTES = [
   },
 ];
 
+const PUBLIC_ROUTES = [
+  { path: '/', title: 'KaizenQ LMS — Online Courses in India | AI, Coding & Career Skills',
+    description: 'KaizenQ is an online learning platform (LMS) in India with 83+ courses in AI, Generative AI, coding, data, cloud and engineering, AI tutor support, labs, internships and certificates.',
+    heading: 'KaizenQ — Online Courses in India for AI, Coding and Career Skills',
+    body: 'Learn Generative AI, Artificial Intelligence, Python, Java, React, Data Science, Cloud, Cyber Security and Quantum Computing online with KaizenQ LMS by Shaivika Groups. Courses include structured lessons, quizzes, hands-on labs, an AI tutor that answers from course material, and verifiable certificates. Students across India — including Andhra Pradesh, Hyderabad, Bangalore and Kadapa — can learn from anywhere, at their own pace.' },
+  { path: '/courses', title: 'Online Courses in India — AI, Coding, Data & Engineering | KaizenQ',
+    description: 'Browse 83+ online courses in India on KaizenQ: Generative AI, AI & ML, Python, Java, React, Data Science, AWS, DevOps, Cyber Security, Quantum Computing and more.',
+    heading: 'Online Courses in India — AI, Coding, Data and Engineering',
+    body: 'Explore KaizenQ online courses for B.Tech students, freshers and working professionals in India and worldwide. Every course has structured modules, simple-English lessons with definitions and examples, quizzes, projects and certificate support.' },
+  { path: '/lms', title: 'KaizenQ LMS — Learning Management System for Students in India',
+    description: 'KaizenQ LMS: structured online courses, AI tutor, quizzes, labs, progress tracking and verifiable certificates for students and colleges in India.',
+    heading: 'KaizenQ LMS — Learning Management System',
+    body: 'KaizenQ LMS helps students learn with structured courses, an AI tutor powered by course material, interactive labs, quizzes, progress tracking and verifiable certificates.' },
+  { path: '/internships', title: 'Virtual Internships in India for Students | KaizenQ',
+    description: 'Virtual and hybrid internship opportunities for students in India through KaizenQ and Shaivika Groups in AI, web development, data and technology roles.',
+    heading: 'Virtual Internships in India for Students',
+    body: 'Explore virtual internship opportunities with KaizenQ and Shaivika Groups for students interested in AI, software development, data and technology careers.' },
+  { path: '/pricing', title: 'Course Pricing | KaizenQ Online Courses India',
+    description: 'See KaizenQ online course pricing in India. Affordable courses with structured lessons, AI tutor support, labs and certificates.',
+    heading: 'KaizenQ Course Pricing', body: 'Affordable online courses for students in India with structured lessons, AI tutor support, interactive labs and certificates.' },
+  { path: '/about', title: 'About KaizenQ — Online Learning Platform by Shaivika Groups',
+    description: 'KaizenQ is the online learning platform of Shaivika Groups, building practical technology education, AI tutoring and virtual labs for students in India.',
+    heading: 'About KaizenQ', body: 'KaizenQ is the learning platform of Shaivika Groups. We build practical technology education: structured online courses, an AI tutor, quantum and electronics labs, internships and certificates for students in India and worldwide.' },
+  { path: '/contact', title: 'Contact KaizenQ — Online Courses & LMS Support India',
+    description: 'Contact KaizenQ for online courses, LMS, internships and college collaboration enquiries in India.',
+    heading: 'Contact KaizenQ', body: 'Contact the KaizenQ team for course, LMS, internship and college collaboration enquiries.' },
+  { path: '/careers', title: 'Careers at KaizenQ & Shaivika Groups',
+    description: 'Career and internship opportunities at KaizenQ and Shaivika Groups in AI, software, content and education technology.',
+    heading: 'Careers at KaizenQ', body: 'Explore career and internship opportunities with KaizenQ and Shaivika Groups.' },
+  { path: '/verify-certificate', title: 'Verify Certificate | KaizenQ LMS',
+    description: 'Verify a KaizenQ course certificate online using its certificate ID.',
+    heading: 'Verify Your KaizenQ Certificate', body: 'Enter a KaizenQ certificate ID to verify a course completion certificate issued by KaizenQ LMS.' },
+  { path: '/privacy', title: 'Privacy Policy | KaizenQ', description: 'KaizenQ privacy policy for learners using the KaizenQ LMS and online courses.', heading: 'Privacy Policy', body: 'KaizenQ privacy policy.' },
+  { path: '/terms', title: 'Terms of Use | KaizenQ', description: 'KaizenQ terms of use for the LMS and online courses.', heading: 'Terms of Use', body: 'KaizenQ terms of use.' },
+  { path: '/refunds', title: 'Refund Policy | KaizenQ', description: 'KaizenQ refund policy for online courses.', heading: 'Refund Policy', body: 'KaizenQ refund policy.' },
+];
+
+const COURSE_TITLE_OVERRIDES = {
+  'generative-ai-agentic-ai': 'Generative AI Course Online in India | KaizenQ',
+  'artificial-intelligence': 'Artificial Intelligence Course Online in India | KaizenQ',
+  'machine-learning': 'Machine Learning Course Online in India | KaizenQ',
+  'data-science': 'Data Science Course Online in India | KaizenQ',
+  'python-through-oops': 'Python Course Online in India for Beginners | KaizenQ',
+  'java-through-oops': 'Java Course Online in India for Beginners | KaizenQ',
+  'react-js-complete-course': 'React JS Course Online in India | KaizenQ',
+  'aws': 'AWS Cloud Course Online in India | KaizenQ',
+  'data-structures-and-algorithms': 'Data Structures and Algorithms Course | KaizenQ India',
+  'cyber-security': 'Cyber Security Course Online in India | KaizenQ',
+  'devops-engineering': 'DevOps Course Online in India | KaizenQ',
+  'web-development': 'Web Development Course Online in India | KaizenQ',
+  'digital-marketing': 'Digital Marketing Course Online in India | KaizenQ',
+  'ui-ux-design': 'UI UX Design Course Online in India | KaizenQ',
+  'quantum-computing': 'Quantum Computing Course in India for Beginners | KaizenQ',
+};
+
 function escapeAttr(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
+function escapeHtml(value) { return escapeAttr(value); }
+function truncate(text, max) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  return t.length <= max ? t : t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
+}
 function replaceMetaByName(html, name, content) {
-  const escaped = escapeAttr(content);
+  const tag = `<meta name="${name}" content="${escapeAttr(content)}" />`;
   const re = new RegExp(`<meta\\s+name="${name}"\\s+content="[^"]*"\\s*\\/?>`, 'i');
-  const tag = `<meta name="${name}" content="${escaped}" />`;
   return re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n</head>`);
 }
-
 function replaceMetaByProp(html, prop, content) {
-  const escaped = escapeAttr(content);
+  const tag = `<meta property="${prop}" content="${escapeAttr(content)}" />`;
   const re = new RegExp(`<meta\\s+property="${prop}"\\s+content="[^"]*"\\s*\\/?>`, 'i');
-  const tag = `<meta property="${prop}" content="${escaped}" />`;
   return re.test(html) ? html.replace(re, tag) : html.replace('</head>', `  ${tag}\n</head>`);
 }
 
-function injectRouteSeo(templateHtml, route) {
-  const canonical = `${SITE_ORIGIN}${route.path}`;
-  let out = templateHtml;
+function courseRoutes(coursesDir) {
+  if (!coursesDir || !fs.existsSync(coursesDir)) return [];
+  const routes = [];
+  for (const file of fs.readdirSync(coursesDir).sort()) {
+    if (!file.endsWith('.json') || file === 'index.json' || file === 'internships.json') continue;
+    let c;
+    try { c = JSON.parse(fs.readFileSync(path.join(coursesDir, file), 'utf8')); } catch { continue; }
+    const slug = c.slug || file.replace(/\.json$/, '');
+    const cleanTitle = String(c.title || slug).split('—')[0].trim();
+    const title = COURSE_TITLE_OVERRIDES[slug] ||
+      truncate(`${cleanTitle} Online Course in India | KaizenQ`, 70);
+    const description = truncate(
+      c.shortDescription || c.description || `Learn ${cleanTitle} online in India with KaizenQ structured lessons, quizzes, projects and certificate support.`, 158);
+    routes.push({
+      path: `/course/${slug}`, title, description,
+      heading: `${c.title || cleanTitle} — Online Course in India`,
+      body: truncate(c.description || c.shortDescription || '', 600),
+      course: c,
+    });
+  }
+  return routes;
+}
 
+function jsonLdFor(route) {
+  const canonical = `${SITE_ORIGIN}${route.path === '/' ? '/' : route.path}`;
+  const graph = [];
+  if (route.path === '/') {
+    graph.push({ '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, url: `${SITE_ORIGIN}/`, name: 'KaizenQ',
+      alternateName: ['Kaizen Q', 'KaizenQ LMS'], publisher: { '@id': `${SITE_ORIGIN}/#organization` }, inLanguage: 'en-IN' });
+    graph.push({ '@type': 'FAQPage', mainEntity: [
+      { '@type': 'Question', name: 'What is KaizenQ?', acceptedAnswer: { '@type': 'Answer', text: 'KaizenQ is an online learning platform (LMS) by Shaivika Groups with structured courses in AI, coding, data, cloud and engineering, an AI tutor, interactive labs and verifiable certificates.' } },
+      { '@type': 'Question', name: 'Can students in India learn on KaizenQ online?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. KaizenQ courses are online and self-paced, so students across India, including Andhra Pradesh, Hyderabad, Bangalore and Kadapa, can learn from anywhere.' } },
+      { '@type': 'Question', name: 'Does KaizenQ give certificates?', acceptedAnswer: { '@type': 'Answer', text: 'KaizenQ issues course completion certificates that can be verified online on the KaizenQ verify-certificate page.' } },
+    ]});
+  }
+  if (route.course) {
+    const c = route.course;
+    const course = { '@type': 'Course', name: c.title, description: truncate(c.description || c.shortDescription || '', 300),
+      url: canonical, inLanguage: c.language || 'English',
+      provider: { '@type': 'Organization', name: 'KaizenQ', url: `${SITE_ORIGIN}/` } };
+    if (c.thumbnail) course.image = c.thumbnail;
+    if (typeof c.price === 'number' && c.price > 0) {
+      course.offers = { '@type': 'Offer', price: c.price, priceCurrency: 'INR', availability: 'https://schema.org/InStock', url: canonical };
+    }
+    graph.push(course);
+    graph.push({ '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+      { '@type': 'ListItem', position: 2, name: 'Courses', item: `${SITE_ORIGIN}/courses` },
+      { '@type': 'ListItem', position: 3, name: c.title, item: canonical },
+    ]});
+  }
+  return graph.length ? { '@context': 'https://schema.org', '@graph': graph } : null;
+}
+
+function seoBody(route, allCourses) {
+  const links = [];
+  if (route.path === '/' || route.path === '/courses') {
+    const top = ['generative-ai-agentic-ai','artificial-intelligence','machine-learning','data-science','python-through-oops','java-through-oops','react-js-complete-course','aws','quantum-computing','cyber-security'];
+    const bySlug = new Map(allCourses.map((r) => [r.path.replace('/course/', ''), r]));
+    const list = route.path === '/courses' ? allCourses : top.map((s) => bySlug.get(s)).filter(Boolean);
+    links.push('<nav aria-label="KaizenQ courses"><ul>' +
+      list.map((r) => `<li><a href="${r.path}">${escapeHtml(r.course.title)}</a></li>`).join('') + '</ul></nav>');
+  }
+  const skills = route.course && Array.isArray(route.course.skills) && route.course.skills.length
+    ? `<h2>What you will learn</h2><ul>${route.course.skills.slice(0, 8).map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : '';
+  return `<main><h1>${escapeHtml(route.heading || route.title)}</h1><p>${escapeHtml(route.body || route.description)}</p>${skills}` +
+    `<p><a href="/courses">Browse all KaizenQ online courses</a> · <a href="/quantum-lab">Quantum Computing Lab</a> · <a href="/internships">Virtual internships</a></p>${links.join('')}</main>`;
+}
+
+function injectRouteSeo(templateHtml, route, allCourses = []) {
+  const canonical = `${SITE_ORIGIN}${route.path === '/' ? '/' : route.path}`;
+  let out = templateHtml;
   out = out.replace(/<title>[^<]*<\/title>/i, `<title>${escapeAttr(route.title)}</title>`);
   out = replaceMetaByName(out, 'description', route.description);
-
-  const canonicalRe = /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i;
+  out = replaceMetaByName(out, 'robots', 'index, follow');
   const canonicalTag = `<link rel="canonical" href="${escapeAttr(canonical)}" />`;
-  out = canonicalRe.test(out)
-    ? out.replace(canonicalRe, canonicalTag)
-    : out.replace('</head>', `  ${canonicalTag}\n</head>`);
-
-  out = replaceMetaByProp(out, 'og:type', 'website');
+  const canonicalRe = /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i;
+  out = canonicalRe.test(out) ? out.replace(canonicalRe, canonicalTag) : out.replace('</head>', `  ${canonicalTag}\n</head>`);
+  out = replaceMetaByProp(out, 'og:type', route.course ? 'article' : 'website');
   out = replaceMetaByProp(out, 'og:url', canonical);
   out = replaceMetaByProp(out, 'og:title', route.title);
   out = replaceMetaByProp(out, 'og:description', route.description);
-  out = replaceMetaByProp(out, 'og:image', DEFAULT_OG_IMAGE);
+  out = replaceMetaByProp(out, 'og:image', (route.course && route.course.thumbnail) || DEFAULT_OG_IMAGE);
   out = replaceMetaByProp(out, 'og:site_name', 'KaizenQ');
-
   out = replaceMetaByName(out, 'twitter:card', 'summary_large_image');
   out = replaceMetaByName(out, 'twitter:url', canonical);
   out = replaceMetaByName(out, 'twitter:title', route.title);
   out = replaceMetaByName(out, 'twitter:description', route.description);
-  out = replaceMetaByName(out, 'twitter:image', DEFAULT_OG_IMAGE);
-
+  out = replaceMetaByName(out, 'twitter:image', (route.course && route.course.thumbnail) || DEFAULT_OG_IMAGE);
+  const ld = jsonLdFor(route);
+  if (ld) out = out.replace('</head>', `  <script type="application/ld+json">${JSON.stringify(ld)}</script>\n</head>`);
+  // Indexable prerendered content inside #root; React replaces it on load.
+  out = out.replace(/<div id="root"><\/div>/, `<div id="root">${seoBody(route, allCourses)}</div>`);
   return out;
 }
 
-function prerenderQuantumSeo(distDir) {
-  const indexHtmlPath = path.join(distDir, 'index.html');
-  if (!fs.existsSync(indexHtmlPath)) {
-    throw new Error(`index.html not found in ${distDir}. Run vite build first.`);
-  }
-  const templateHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+function buildSitemap(routes) {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls = routes.map((r) => {
+    const priority = r.path === '/' ? '1.0' : r.path === '/courses' ? '0.9' : r.course ? '0.8' : '0.7';
+    return `  <url><loc>${SITE_ORIGIN}${r.path === '/' ? '/' : r.path}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>${priority}</priority></url>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
 
-  for (const route of PUBLIC_QUANTUM_ROUTES) {
-    const rel = route.path.replace(/^\/+/, '');
-    const outDir = path.join(distDir, rel);
+function prerenderQuantumSeo(distDir, coursesDir) {
+  const indexHtmlPath = path.join(distDir, 'index.html');
+  if (!fs.existsSync(indexHtmlPath)) throw new Error(`index.html not found in ${distDir}. Run vite build first.`);
+  const templateHtml = fs.readFileSync(indexHtmlPath, 'utf8');
+  const dir = coursesDir || path.resolve(__dirname, '..', 'frontend', 'public', 'courses-json');
+  const courses = courseRoutes(dir);
+  const quantum = PUBLIC_QUANTUM_ROUTES.map((r) => ({ ...r, heading: r.title.split('|')[0].trim(), body: r.description }));
+  // Quantum course route is also a course route; course version wins (richer schema).
+  const coursePaths = new Set(courses.map((r) => r.path));
+  const routes = [...PUBLIC_ROUTES, ...quantum.filter((r) => !coursePaths.has(r.path)), ...courses];
+  for (const route of routes) {
+    const html = injectRouteSeo(templateHtml, route, courses);
+    if (route.path === '/') { fs.writeFileSync(indexHtmlPath, html, 'utf8'); continue; }
+    const outDir = path.join(distDir, route.path.replace(/^\/+/, ''));
     fs.mkdirSync(outDir, { recursive: true });
-    const html = injectRouteSeo(templateHtml, route);
     fs.writeFileSync(path.join(outDir, 'index.html'), html, 'utf8');
   }
-  console.log(
-    `[SEO-PRERENDER] Generated ${PUBLIC_QUANTUM_ROUTES.length} static HTML files under ${distDir}/quantum-lab*`
-  );
+  fs.writeFileSync(path.join(distDir, 'sitemap.xml'), buildSitemap(routes), 'utf8');
+  console.log(`[SEO-PRERENDER] Generated ${routes.length} static HTML files (${courses.length} courses) + sitemap.xml under ${distDir}`);
+  return routes;
 }
 
 if (require.main === module) {
   const rootDir = path.resolve(__dirname, '..');
-  const distDir = path.join(rootDir, 'frontend', 'dist');
-  prerenderQuantumSeo(distDir);
+  prerenderQuantumSeo(path.join(rootDir, 'frontend', 'dist'));
 }
 
-module.exports = { PUBLIC_QUANTUM_ROUTES, injectRouteSeo, prerenderQuantumSeo };
+module.exports = { PUBLIC_QUANTUM_ROUTES, PUBLIC_ROUTES, courseRoutes, buildSitemap, injectRouteSeo, prerenderQuantumSeo };
