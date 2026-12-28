@@ -4,7 +4,8 @@ import {
   Square, Upload, Video, VideoOff, Volume2, VolumeX,
 } from 'lucide-react';
 import {
-  ROLES, buildInterview, extractPdfText, extractResumeProfile, scoreAnswer, summarise,
+  AdaptiveEngine, ROLES, buildInterview, extractPdfText, extractResumeProfile,
+  questionDifficulty, scoreAnswer, summarise,
   type AnswerScore, type InterviewLevel, type InterviewQuestion, type InterviewRole,
 } from '@/services/aiInterviewer';
 
@@ -64,6 +65,8 @@ export const AiInterviewerPage: React.FC = () => {
   const [aiSpeaking, setAiSpeaking] = useState(false);
   const [aiState, setAiState] = useState<'idle' | 'greeting' | 'asking' | 'listening' | 'thinking' | 'feedback' | 'closing'>('idle');
   const followUpsDoneRef = useRef<Set<string>>(new Set());
+  const engineRef = useRef<AdaptiveEngine | null>(null);
+  const [adaptiveNote, setAdaptiveNote] = useState('');
   const [voiceNote, setVoiceNote] = useState('');
   // Camera / mic / location (local only)
   const [cameraOn, setCameraOn] = useState(false);
@@ -350,6 +353,11 @@ export const AiInterviewerPage: React.FC = () => {
     setIncomplete('');
     setStage('interview');
     followUpsDoneRef.current = new Set();
+    // ML + RL adaptive engine (contextual bandit). Q-values persist locally.
+    let savedQ = {};
+    try { savedQ = JSON.parse(localStorage.getItem('kaizenq_interviewer_qtable') || '{}'); } catch { savedQ = {}; }
+    engineRef.current = new AdaptiveEngine({ seed: Date.now() % 100000, qTable: savedQ });
+    setAdaptiveNote('Adaptive engine on: ML scoring + RL question selection.');
     if (voiceOn && qs[0]) {
       say(
         `Hello, welcome to your KaizenQ AI interview for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role. ` +
@@ -412,13 +420,33 @@ export const AiInterviewerPage: React.FC = () => {
         }
         setStage('result');
       } else {
+        // RL: reward from score, choose easier/same/harder, reorder rest.
+        const engine = engineRef.current;
+        let ordered = questions;
+        if (engine) {
+          const avg = nextScores.reduce((sum, x) => sum + x.score, 0) / nextScores.length;
+          const state = engine.stateFor(current.topic, avg);
+          const action = engine.chooseAction(state);
+          engine.update(state, action, engine.rewardFor(result.score, answer.length));
+          try {
+            localStorage.setItem('kaizenq_interviewer_qtable', JSON.stringify(engine.qTable));
+          } catch { /* storage optional */ }
+          const remaining = engine.orderRemaining(
+            questions.slice(index + 1), questionDifficulty(current), action,
+          );
+          ordered = [...questions.slice(0, index + 1), ...remaining];
+          setQuestions(ordered);
+          setAdaptiveNote(
+            `Adaptive engine (ML + RL): your score ${result.score}/10, next question level: ${action}.`,
+          );
+        }
         const next = index + 1;
         setIndex(next);
         setAnswer('');
         setShowExplain(false);
         if (voiceOn) {
           say(
-            `Thank you. Score ${result.score} out of 10. ${result.feedback} Next question. ${questions[next].question}`,
+            `Thank you. Score ${result.score} out of 10. ${result.feedback} Next question. ${ordered[next].question}`,
             'feedback',
           );
         }
@@ -655,6 +683,11 @@ export const AiInterviewerPage: React.FC = () => {
                   Voice typing is not supported in this browser. Typing works. For voice, use Chrome.
                 </p>
               )}
+              <p className="text-xs text-zinc-500">
+                Adaptive engine: ML extracts skills and scores answers; reinforcement
+                learning (contextual bandit) chooses easier or harder next questions
+                from your scores. It learns on this device only.
+              </p>
               <button onClick={joinInterview}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-indigo-600 px-4 py-3 text-base font-extrabold text-white transition hover:bg-indigo-500">
                 <Play size={18} /> Join Interview
@@ -725,6 +758,7 @@ export const AiInterviewerPage: React.FC = () => {
               <span className="text-sm font-bold text-indigo-400">
                 Question {index + 1} / {questions.length} · {current.topic}
               </span>
+              {adaptiveNote && <p className="text-xs text-zinc-400">{adaptiveNote}</p>}
               <p className="text-lg font-bold leading-snug">{current.question}</p>
               {!showExplain ? (
                 <button onClick={() => setShowExplain(true)} className="text-sm font-bold text-indigo-400">

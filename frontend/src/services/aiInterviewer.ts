@@ -530,3 +530,106 @@ export async function extractPdfText(file: File): Promise<string> {
     return '';
   }
 }
+
+// ── Adaptive engine: lightweight ML + reinforcement learning ────────────────
+// Honest scope: ML = TF-IDF/rubric skill extraction & scoring above.
+// RL = contextual bandit (Q-learning style), NOT deep RL. State is
+// topic+performance band, actions are easier/same/harder next question,
+// reward comes from the answer score. Epsilon-greedy exploration with a
+// seeded RNG so behaviour is deterministic in tests. Q-values persist in
+// localStorage in the browser; nothing is uploaded.
+export type DifficultyAction = 'easier' | 'same' | 'harder';
+export type QTable = Record<string, Record<DifficultyAction, number>>;
+
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function questionDifficulty(q: InterviewQuestion): number {
+  // 1 easy .. 3 hard, from rubric size + source.
+  const base = q.source === 'project' ? 2 : q.source === 'skill' ? 2 : 1;
+  return Math.min(3, base + (q.keyPoints.length >= 4 ? 1 : 0));
+}
+
+export class AdaptiveEngine {
+  qTable: QTable;
+  epsilon: number;
+  alpha: number;
+  private rng: () => number;
+  lastAction: DifficultyAction = 'same';
+  lastState = '';
+
+  constructor(opts: { seed?: number; epsilon?: number; alpha?: number; qTable?: QTable } = {}) {
+    this.rng = mulberry32(opts.seed ?? 42);
+    this.epsilon = opts.epsilon ?? 0.15;
+    this.alpha = opts.alpha ?? 0.3;
+    this.qTable = opts.qTable ?? {};
+  }
+
+  stateFor(topic: string, avgScore: number): string {
+    const band = avgScore >= 7 ? 'strong' : avgScore >= 4 ? 'mid' : 'weak';
+    return `${topic.toLowerCase()}|${band}`;
+  }
+
+  private row(state: string): Record<DifficultyAction, number> {
+    if (!this.qTable[state]) {
+      // Sensible priors: strong -> harder, weak -> easier.
+      const band = state.split('|')[1];
+      this.qTable[state] = band === 'strong'
+        ? { easier: 0, same: 0.2, harder: 0.5 }
+        : band === 'weak'
+          ? { easier: 0.5, same: 0.2, harder: 0 }
+          : { easier: 0.1, same: 0.3, harder: 0.1 };
+    }
+    return this.qTable[state];
+  }
+
+  chooseAction(state: string): DifficultyAction {
+    const actions: DifficultyAction[] = ['easier', 'same', 'harder'];
+    let action: DifficultyAction;
+    if (this.rng() < this.epsilon) {
+      action = actions[Math.floor(this.rng() * actions.length)];
+    } else {
+      const row = this.row(state);
+      action = actions.reduce((best, a) => (row[a] > row[best] ? a : best), 'same' as DifficultyAction);
+    }
+    this.lastAction = action;
+    this.lastState = state;
+    return action;
+  }
+
+  /** Reward from answer score (0-10) + confidence (answer length). */
+  rewardFor(score: number, answerLength: number): number {
+    const confidence = Math.min(1, answerLength / 240);
+    return (score - 5) / 5 + confidence * 0.2;
+  }
+
+  update(state: string, action: DifficultyAction, reward: number): number {
+    const row = this.row(state);
+    row[action] += this.alpha * (reward - row[action]);
+    return row[action];
+  }
+
+  /** Reorder remaining questions toward the chosen difficulty. */
+  orderRemaining(
+    remaining: InterviewQuestion[],
+    currentDifficulty: number,
+    action: DifficultyAction,
+  ): InterviewQuestion[] {
+    const target = action === 'harder'
+      ? Math.min(3, currentDifficulty + 1)
+      : action === 'easier'
+        ? Math.max(1, currentDifficulty - 1)
+        : currentDifficulty;
+    return [...remaining].sort(
+      (a, b) => Math.abs(questionDifficulty(a) - target)
+        - Math.abs(questionDifficulty(b) - target),
+    );
+  }
+}
