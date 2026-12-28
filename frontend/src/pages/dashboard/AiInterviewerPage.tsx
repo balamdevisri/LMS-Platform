@@ -45,6 +45,25 @@ function getRecognition(): Recognition | null {
   return Ctor ? new Ctor() : null;
 }
 
+// Lobby confirm-box text for structured resume items (editable by user).
+const formatExperience = (e?: { role: string; company: string; years: string }) =>
+  e ? `${e.role}${e.role && e.company ? ' — ' : ''}${e.company}${e.years ? ` (${e.years})` : ''}` : '';
+const parseExperience = (text: string) => {
+  const years = text.match(/\((\d+(?:\.\d+)?\s*years?)\)/i)?.[1] || '';
+  const clean = text.replace(/\([^)]*\)/, '').trim();
+  const [role, company] = clean.split(/\s[-–—]\s/);
+  return clean ? [{ role: company ? role.trim() : '', company: (company || role).trim(), years }] : [];
+};
+const formatEducation = (e?: { degree: string; institution: string; year: string; expected: boolean }) =>
+  e ? `${e.degree}${e.institution ? ` — ${e.institution}` : ''}${e.year ? ` (${e.expected ? 'Expected ' : ''}${e.year})` : ''}` : '';
+const parseEducation = (text: string) => {
+  const year = text.match(/\b(20[2-9]\d)\b/)?.[1] || '';
+  const expected = /expected|graduating|final/i.test(text);
+  const clean = text.replace(/\([^)]*\)/, '').trim();
+  const [degree, institution] = clean.split(/\s[-–—]\s/);
+  return clean ? [{ degree: degree.trim(), institution: (institution || '').trim(), year, expected }] : [];
+};
+
 type Stage = 'lobby' | 'interview' | 'result';
 type PermState = 'idle' | 'granted' | 'denied' | 'unsupported';
 
@@ -53,6 +72,14 @@ export const AiInterviewerPage: React.FC = () => {
   const [resumeText, setResumeText] = useState('');
   const [skillsEdit, setSkillsEdit] = useState<string | null>(null);
   const [projectsEdit, setProjectsEdit] = useState<string | null>(null);
+  const [achievementsEdit, setAchievementsEdit] = useState<string | null>(null);
+  const [experienceEdit, setExperienceEdit] = useState<string | null>(null);
+  const [educationEdit, setEducationEdit] = useState<string | null>(null);
+  const [strengthsEdit, setStrengthsEdit] = useState<string | null>(null);
+  const resetProfileEdits = () => {
+    setSkillsEdit(null); setProjectsEdit(null); setAchievementsEdit(null);
+    setExperienceEdit(null); setEducationEdit(null); setStrengthsEdit(null);
+  };
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
   const [role, setRole] = useState<InterviewRole>('ai-engineer');
@@ -101,13 +128,21 @@ export const AiInterviewerPage: React.FC = () => {
   warningRef.current = warning;
 
   const parsedProfile = useMemo(() => extractResumeProfile(resumeText), [resumeText]);
-  // User confirms/edits extracted skills & projects before joining.
+  // User confirms/edits extracted resume items before joining.
   const profile = useMemo(() => ({
     skills: skillsEdit === null ? parsedProfile.skills
       : skillsEdit.split(',').map((s) => s.trim()).filter(Boolean),
     projects: projectsEdit === null ? parsedProfile.projects
       : projectsEdit.split(',').map((s) => s.trim()).filter(Boolean),
-  }), [parsedProfile, skillsEdit, projectsEdit]);
+    achievements: achievementsEdit === null ? parsedProfile.achievements
+      : achievementsEdit.split(';').map((s) => s.trim()).filter(Boolean),
+    experience: experienceEdit === null ? parsedProfile.experience
+      : parseExperience(experienceEdit),
+    education: educationEdit === null ? parsedProfile.education
+      : parseEducation(educationEdit),
+    strengths: strengthsEdit === null ? parsedProfile.strengths
+      : strengthsEdit.split(',').map((s) => s.trim()).filter(Boolean),
+  }), [parsedProfile, skillsEdit, projectsEdit, achievementsEdit, experienceEdit, educationEdit, strengthsEdit]);
   const current = questions[index];
   const summary = useMemo(
     () => (stage === 'result' ? summarise(questions, scores) : null),
@@ -352,8 +387,7 @@ export const AiInterviewerPage: React.FC = () => {
         setFileError('Could not read text from this file. Please paste your resume text below.');
       } else {
         setResumeText(text);
-        setSkillsEdit(null);
-        setProjectsEdit(null);
+        resetProfileEdits();
       }
     } catch {
       setFileError('Could not read this file. Please paste your resume text below.');
@@ -670,7 +704,7 @@ export const AiInterviewerPage: React.FC = () => {
                     onChange={(e) => void onFile(e.target.files?.[0])} />
                 </label>
                 {fileError && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{fileError}</p>}
-                <textarea value={resumeText} onChange={(e) => { setResumeText(e.target.value); setSkillsEdit(null); setProjectsEdit(null); }} rows={5}
+                <textarea value={resumeText} onChange={(e) => { setResumeText(e.target.value); resetProfileEdits(); }} rows={5}
                   placeholder="…or paste your resume text here (skills and projects)"
                   className={inputCls} />
                 {resumeText.trim().length >= 40 && (
@@ -690,8 +724,33 @@ export const AiInterviewerPage: React.FC = () => {
                         onChange={(e) => setProjectsEdit(e.target.value)}
                         className={inputCls} placeholder="KaizenQ LMS, CampusRAG Tutor" />
                     </label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Achievement (semicolon tho separate cheyi)
+                      <input value={achievementsEdit ?? (parsedProfile.achievements || []).join('; ')}
+                        onChange={(e) => setAchievementsEdit(e.target.value)}
+                        className={inputCls} placeholder="Finalist — UIDAI Data Science Hackathon" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Experience (Role — Company (years))
+                      <input value={experienceEdit ?? formatExperience(parsedProfile.experience?.[0])}
+                        onChange={(e) => setExperienceEdit(e.target.value)}
+                        className={inputCls} placeholder="AI Engineer — Shaivika Groups (2 years)" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Education / Graduation
+                      <input value={educationEdit ?? formatEducation(parsedProfile.education?.[0])}
+                        onChange={(e) => setEducationEdit(e.target.value)}
+                        className={inputCls} placeholder="B.Tech CSE — College (Expected 2027)" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Strengths (comma tho separate cheyi)
+                      <input value={strengthsEdit ?? (parsedProfile.strengths || []).join(', ')}
+                        onChange={(e) => setStrengthsEdit(e.target.value)}
+                        className={inputCls} placeholder="Team leadership, Mentoring" />
+                    </label>
                     <p className="text-xs text-slate-600 dark:text-zinc-400">
-                      Questions ee skills/projects meeda ne adugutundi.
+                      Questions skills, projects, achievement, experience,
+                      graduation mariyu strengths meeda adugutundi.
                     </p>
                   </div>
                 )}
