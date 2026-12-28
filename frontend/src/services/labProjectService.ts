@@ -28,7 +28,7 @@ function readLocal(): LabProjectRecord[] {
 function writeLocal(items: LabProjectRecord[]) {
   try {
     localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(items));
-  } catch {}
+  } catch (e) { throw new Error('Could not save project locally. Browser storage may be full.'); }
 }
 
 function collectionFor(type: LabProjectType): 'quantumLabProjects' | 'electronicsProjects' {

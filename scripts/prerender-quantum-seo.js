@@ -9,7 +9,7 @@ const DEFAULT_OG_IMAGE =
 const PUBLIC_QUANTUM_ROUTES = [
   {
     path: '/quantum-lab',
-    title: 'KaizenQ Quantum & Electronics Lab | Engineering Simulation Suite',
+    title: 'Quantum Computing Lab Online | KaizenQ Quantum & Electronics Lab India',
     description:
       'Interactive Quantum Technology and Electronics Engineering labs inside KaizenQ LMS — 3D Bloch spheres, circuit studio, MNA simulator, digital logic, and analysis.',
   },
@@ -27,31 +27,31 @@ const PUBLIC_QUANTUM_ROUTES = [
   },
   {
     path: '/quantum-lab/quantum/fundamentals',
-    title: 'Quantum Fundamentals | KaizenQ Quantum Lab',
+    title: 'Quantum Computing Fundamentals for Beginners | KaizenQ India',
     description:
       'Learn superposition, relative phase, quantum interference, entanglement, and Born rule measurement with interactive simulations.',
   },
   {
     path: '/quantum-lab/quantum/qubits',
-    title: 'Qubits & Bloch Sphere Visualizer | KaizenQ Quantum Lab',
+    title: 'Bloch Sphere Simulator Online | Qubits Visualizer | KaizenQ',
     description:
       'Interactive Bloch sphere state explorer with continuous theta and phi sliders, canonical states, and live Born probabilities.',
   },
   {
     path: '/quantum-lab/quantum/gates',
-    title: 'Quantum Gate Explorer | KaizenQ Quantum Lab',
+    title: 'Quantum Gates Explained | Gate Explorer | KaizenQ Quantum Lab',
     description:
       'Inspect exact 2x2 unitary matrices, rotation axes, and live input-to-output transformations for H, X, Y, Z, S, and T gates.',
   },
   {
     path: '/quantum-lab/quantum/circuit-studio',
-    title: 'Quantum Circuit Studio | KaizenQ Quantum Lab',
+    title: 'Quantum Circuit Simulator Online Free for Students | KaizenQ',
     description:
       'Build and simulate 1–5 qubit quantum circuits with drag-and-drop gates, 3D Bloch spheres, timeline scrubbing, OpenQASM 2.0 export, and noise mode.',
   },
   {
     path: '/quantum-lab/quantum/algorithms',
-    title: 'Quantum Algorithms & BB84 QKD | KaizenQ Quantum Lab',
+    title: 'Quantum Algorithms Explained | Grover & BB84 Simulator | KaizenQ',
     description:
       'Step through Deutsch–Jozsa, Grover Search, Quantum Teleportation, and an interactive BB84 Quantum Key Distribution simulator.',
   },
@@ -63,7 +63,7 @@ const PUBLIC_QUANTUM_ROUTES = [
   },
   {
     path: '/quantum-lab/electronics',
-    title: 'Electronics Engineering Hub | KaizenQ Lab',
+    title: 'Electronics Lab Simulator Online | Virtual Lab for Students | KaizenQ',
     description:
       'Design and simulate analog and digital circuits inside KaizenQ — component library, 2D schematic editor, MNA solver, oscilloscope, digital logic, and PCB Studio.',
   },
@@ -114,6 +114,12 @@ const PUBLIC_QUANTUM_ROUTES = [
     title: 'Quantum & Electronics Lab Challenges | KaizenQ',
     description:
       'Solve target-state quantum circuit challenges and build verified engineering skills inside the KaizenQ Lab.',
+  },
+  {
+    path: '/course/quantum-computing',
+    title: 'Quantum Computing Course in India for Beginners | KaizenQ',
+    description:
+      'Learn quantum computing online in India — qubits, gates, algorithms and Qiskit concepts with KaizenQ Quantum Lab practice. Quantum computing course for B.Tech students and beginners.',
   },
 ];
 
