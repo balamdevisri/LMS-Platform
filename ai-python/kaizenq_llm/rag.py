@@ -235,6 +235,9 @@ def _clean_sentence(s: str) -> str | None:
     """Strip template prefixes; return None for pure boilerplate/code."""
     s = s.strip().strip("-• ").strip()
     s = re.sub(r"^(🚀\s*)?(example|answer)\s*:\s*", "", s, flags=re.I)
+    # "Real-World Example A support team uses..." — heading glued to the
+    # example sentence; keep the sentence only.
+    s = re.sub(r"^real[- ]world example\s+", "", s, flags=re.I)
     low = s.lower()
     # "... Concept Flowchart Why This Lesson Matters <real sentence>":
     # keep only the real sentence after the last template marker.
@@ -348,6 +351,39 @@ _EXAMPLE_RE = re.compile(
 _EXAMPLE_SENTENCE_RE = re.compile(
     r"\b(for example|e\.g\.|such as|imagine|suppose|like writing|like a|like an|"
     r"in real life|real[- ]world|practical)\b", re.I)
+_EXAMPLE_HEADING_RE = re.compile(r"^\s*real[- ]world example\b", re.I)
+# Opposite concepts taught side by side: an example of the opposite is
+# not an example of the asked topic (live 2026-12-28: "example of
+# Generative AI" led with the Discriminative AI spam-filter definition
+# because it contains "like a").
+_OPPOSITES = {"generative": "discriminative", "discriminative": "generative",
+              "supervised": "unsupervised", "unsupervised": "supervised"}
+
+
+def _is_example_sentence(s: str, raw: set[str], heading: bool = False) -> bool:
+    """True if s can lead an example-intent answer for topic `raw`.
+
+    Round 2: Definition: lines are never the example, even when they
+    contain "like a ..." — the example inside a definition belongs to
+    the defined term, which may be the opposite concept. A sentence
+    under a "Real-World Example" heading, or one with an example marker
+    AND a topic term, qualifies.
+    """
+    low = s.lower()
+    if _DEF_STRONG.search(s):
+        return False
+    topic = {t for t in raw if len(t) > 2}
+    for t in list(topic):
+        topic.update(SYNONYMS.get(t, []))
+    for t in raw:
+        opp = _OPPOSITES.get(t)
+        if opp and opp in low and t not in low:
+            return False
+    if heading:
+        return True
+    if not _EXAMPLE_SENTENCE_RE.search(s):
+        return False
+    return not topic or any(t in low for t in topic)
 
 
 def _intent(question: str, mode: str = "tutor") -> str:
@@ -374,6 +410,7 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
     ranked = []
     for i, chunk in enumerate(chunks, 1):
         for sent in re.split(r"(?<=[.!?])\s+", chunk["text"]):
+            heading_example = bool(_EXAMPLE_HEADING_RE.match(sent.strip()))
             s = _clean_sentence(sent)
             if not s or not (40 <= len(s) <= 340):
                 continue
@@ -390,15 +427,17 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
                 score += 3.0 if _defines_topic(s, raw) else 0.5
             # Example intent: a concrete example sentence must lead, not
             # definitions (2026-12-28 screenshot: "real-world example of
-            # Generative AI" answered with three definitions).
-            if _intent(question) == "example" and _EXAMPLE_SENTENCE_RE.search(s):
-                score += 9.0
+            # Generative AI" answered with three definitions; round 2:
+            # the Discriminative definition then led because of "like a").
+            example_ok = _is_example_sentence(s, raw, heading_example)
+            if _intent(question) == "example" and example_ok:
+                score += 9.0 + (4.0 if heading_example else 0.0)
             # Comparison questions need sentences covering both sides.
             if len(terms) >= 2 and hits >= 2:
                 score += 2.0
             if chunk.get("moduleTitle") == "Course overview" and not course_question:
                 score -= 8.0
-            ranked.append((score, i, s))
+            ranked.append((score, i, s, example_ok))
     ranked.sort(key=lambda x: x[0], reverse=True)
 
     def norm_of(s: str) -> str:
@@ -407,7 +446,7 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
     out, seen = [], []
 
     def take(entry) -> bool:
-        _, i, s = entry
+        _, i, s = entry[0], entry[1], entry[2]
         norm = norm_of(s)
         if any(norm[:70] == prev[:70] or norm in prev or prev in norm
                for prev in seen):
@@ -417,7 +456,7 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
 
     # Example intent: reserve slot 1 for the best concrete example.
     if _intent(question) == "example":
-        ex = next((e for e in ranked if _EXAMPLE_SENTENCE_RE.search(e[2])), None)
+        ex = next((e for e in ranked if e[3]), None)
         if ex:
             take(ex)
     # Comparison: reserve the first slots for one definition per side
@@ -485,7 +524,8 @@ def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "t
                      else "From your KaizenQ course material:"]
         if sentences:
             for n, (src, s) in enumerate(sentences, 1):
-                prefix = "Example: " if intent == "example" and n == 1 else ""
+                prefix = "Example: " if intent == "example" and n == 1 \
+                    and not _DEF_STRONG.search(s) else ""
                 lines.append(f"{n}. {prefix}{s} [{src}]")
         else:
             # No sentence matched the question terms (thin template
