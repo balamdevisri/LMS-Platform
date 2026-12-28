@@ -11,7 +11,13 @@ from typing import Any
 
 STOP = {"what","is","a","an","the","explain","simply","with","example","how","why",
         "when","where","which","give","tell","about","in","of","to","for","and","or",
-        "please","me","i","do","does","can","you","kaizenq","course","lesson","topic"}
+        "please","me","i","do","does","can","you","kaizenq","course","lesson","topic",
+        # Comparison/definition phrasing is not topic content. Keeping these
+        # as query terms made the relevance guard reject good chunks for
+        # "difference between X and Y" questions (2026-12-28 audit:
+        # list vs tuple, ML vs DL both returned no-match).
+        "difference","between","vs","versus","compare","comparison","define",
+        "definition","meaning","simple","words","example"}
 TOKEN = re.compile(r"[a-z0-9][a-z0-9+#.]{1,}")
 SYNONYMS = {  # query expansion from KaizenQ teaching vocabulary
     "ml": ["machine", "learning"], "ai": ["artificial", "intelligence"],
@@ -19,6 +25,9 @@ SYNONYMS = {  # query expansion from KaizenQ teaching vocabulary
     "oop": ["object", "oriented"], "oops": ["object", "oriented"],
     "rag": ["retrieval", "augmented", "generation"], "llm": ["large", "language", "model"],
     "k8s": ["kubernetes"], "nlp": ["natural", "language", "processing"],
+    # Indian-English spellings students actually type.
+    "normalisation": ["normalization"], "organisation": ["organization"],
+    "behaviour": ["behavior"],
 }
 
 def tokens(text: str) -> list[str]:
@@ -109,12 +118,22 @@ class HybridIndex:
         best_bm = by_bm[0][0]
         fused = [x for x in fused if x[0] >= best_bm * 0.30][:30]
         # MMR: relevance minus overlap with already-picked lessons.
+        # Title-match bonus: a lesson *about* the topic beats a lesson that
+        # merely mentions the words (audit: "HTML vs CSS" retrieved a JSX
+        # notes chunk). Per-lesson cap stops one lesson filling all sources
+        # (audit: SQL join cited the same lesson 4 times).
+        qterms = set(terms)
         picked: list[tuple[float, dict]] = []
         picked_terms: list[set] = []
+        lesson_counts: Counter = Counter()
         while fused and len(picked) < top_k:
+            pool = [x for x in fused
+                    if lesson_counts[(x[2]["courseSlug"], x[2]["lessonTitle"])] < 2] or fused
             best, best_score = None, -1e9
-            for bm, cos, c in fused:
-                rel = bm / best_bm + cos
+            for bm, cos, c in pool:
+                title_terms = set(tokens(c["lessonTitle"] + " " + c["courseTitle"]))
+                title_bonus = 0.6 * len(qterms & title_terms) / max(1, len(qterms))
+                rel = bm / best_bm + cos + title_bonus
                 overlap = 0.0
                 ct = set(c["_tf"])
                 for pt in picked_terms:
@@ -124,25 +143,94 @@ class HybridIndex:
                     best, best_score = (bm, c), score
             fused = [x for x in fused if x[2] is not best[1]]
             picked.append(best); picked_terms.append(set(best[1]["_tf"]))
+            lesson_counts[(best[1]["courseSlug"], best[1]["lessonTitle"])] += 1
         return picked
 
-def _best_sentences(question: str, chunks: list[dict], limit: int = 6):
+# Lesson-template boilerplate. The 2026-12-28 live audit (12 student
+# questions) showed retrieval usually found the right lesson, but answer
+# composition ranked sentences by keyword hits only, so students got
+# "Learning Objectives...", "Concept Flowchart Why This Lesson Matters...",
+# module headings and practice tasks, with the actual definition buried at
+# point 6 or missing. These markers are template text, never an answer.
+_BOILERPLATE = (
+    "learning objectives", "concept flowchart", "why this lesson matters",
+    "key takeaways", "practice exercise", "your task", "module goal",
+    "in this lesson you will", "after completing this", "you will be able to",
+    "questions from page", "common mistakes", "re-read the module",
+    "list the key terms", "upi payment", "card payment", "check question",
+    "next step:", "interview questions", "complete notes",
+)
+_DEF_STRONG = re.compile(r"\bdefinition\s*:", re.I)
+_DEF_WEAK = re.compile(
+    r"\b(is|are)\s+(a|an|the)\b|\brefers to\b|\bmeans\b|\bstands for\b", re.I)
+
+
+def _clean_sentence(s: str) -> str | None:
+    """Strip template prefixes; return None for pure boilerplate/code."""
+    s = s.strip().strip("-• ").strip()
+    s = re.sub(r"^(🚀\s*)?(example|answer)\s*:\s*", "", s, flags=re.I)
+    low = s.lower()
+    # "... Concept Flowchart Why This Lesson Matters <real sentence>":
+    # keep only the real sentence after the last template marker.
+    cut = -1
+    for marker in ("why this lesson matters", "concept flowchart"):
+        pos = low.rfind(marker)
+        if pos > cut:
+            cut = pos + len(marker)
+    if cut > 0:
+        tail = s[cut:].strip(" -:").strip()
+        if len(tail) >= 40:
+            s, low = tail, tail.lower()
+    # Repeated module heading glued to a definition:
+    # "Module 4: ... 4.1 Introduction to Pods A Pod is the smallest..."
+    if low.startswith(("module ", "unit ", "chapter ")):
+        m = re.search(r"([A-Z][A-Za-z0-9]+(?: [A-Za-z0-9]+){0,2}\s+(?:is|are)\s+(?:a|an|the)\s+.+)$", s)
+        if m:
+            s, low = m.group(1).strip(), m.group(1).lower()
+    if any(b in low for b in _BOILERPLATE):
+        return None
+    if s.endswith("?"):  # a question from the lesson is not an answer
+        return None
+    if "<" in s and ">" in s:  # JSX/HTML/command placeholders
+        return None
+    if re.search(r"\b(import|export default|function\s+\w+\s*\()", s):
+        return None
+    if re.match(r"(?i)(task|step|module|unit|chapter)\s+\d+\b", s):
+        return None
+    return s
+
+
+def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
     terms = set(tokens(question))
     ranked = []
     for i, chunk in enumerate(chunks, 1):
         for sent in re.split(r"(?<=[.!?])\s+", chunk["text"]):
-            s = sent.strip()
-            if not (40 <= len(s) <= 340):
+            s = _clean_sentence(sent)
+            if not s or not (40 <= len(s) <= 340):
                 continue
-            hits = sum(1 for t in terms if t in s.lower())
-            if hits:
-                ranked.append((hits + 1.0 / i, i, s))
+            low = s.lower()
+            hits = sum(1 for t in terms if t in low)
+            if not hits:
+                continue
+            score = hits * 2.0 + 1.0 / i
+            # Definition first: that is what a student asked for.
+            if _DEF_STRONG.search(s):
+                score += 6.0
+            elif _DEF_WEAK.search(s):
+                score += 3.0
+            # Comparison questions need sentences covering both sides.
+            if len(terms) >= 2 and hits >= 2:
+                score += 2.0
+            ranked.append((score, i, s))
     ranked.sort(key=lambda x: x[0], reverse=True)
-    out, seen = [], set()
+    out, seen = [], []
     for _, i, s in ranked:
-        if s.lower()[:80] in seen:
+        norm = re.sub(r"[^a-z0-9 ]", "", s.lower())
+        norm = re.sub(r"\s+", " ", norm).strip()
+        if any(norm[:70] == prev[:70] or norm in prev or prev in norm
+               for prev in seen):
             continue
-        seen.add(s.lower()[:80]); out.append((i, s))
+        seen.append(norm); out.append((i, s))
         if len(out) >= limit:
             break
     return out
