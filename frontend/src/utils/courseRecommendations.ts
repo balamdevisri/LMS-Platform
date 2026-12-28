@@ -166,6 +166,8 @@ export function recommendCourses<T extends RecommendableCourse>(
       score += Math.min(2, Math.log1p(course.enrollmentCount || 0) / 3);
       score += Math.min(1, (course.rating || 0) / 5);
       if (levelOf(course).includes('beginner') || levelOf(course).includes('all')) score += 1;
+      if (levelOf(course).trim() === 'advanced') score -= 2;
+      if (levelOf(course).trim() === 'intermediate') score -= 0.5;
       return { course, score, reason: 'Popular starter course for new students' };
     });
     return scored
@@ -191,7 +193,7 @@ export function recommendCourses<T extends RecommendableCourse>(
 
   const sharedLabels = (candidate: T, source: RecommendableCourse): string[] => {
     const sourceLabels = new Map<string, string>();
-    for (const label of [...(source.skills || []), ...(source.tags || [])]) {
+    for (const label of [...(source.tags || []), ...(source.skills || [])]) {
       sourceLabels.set(label.toLowerCase(), label);
     }
     const shared: string[] = [];
@@ -203,11 +205,83 @@ export function recommendCourses<T extends RecommendableCourse>(
     return shared;
   };
 
+  // Correctness audit (28 Dec 2026, real 83-course catalog): pure TF-IDF
+  // recommended sideways duplicates first (Python OOPs -> Java OOPs,
+  // Java OOPs -> Python OOPs) and random high-overlap courses for GenAI.
+  // Ranking now also weighs track continuity, level progression and
+  // skill overlap, and penalises sideways/unrelated jumps.
+  const CATEGORY_GROUPS: string[][] = [
+    ['Programming', 'Tech & Data', 'Frontend Development', 'Backend Development',
+     'Full Stack Development', 'Computer Science', 'Databases', 'Programming Fundamentals'],
+    ['AI & Emerging Tech', 'Tech & Data', 'Computer Science', 'Programming'],
+    ['Cloud & DevOps', 'DevOps & Systems', 'DevOps & Cloud', 'DevOps',
+     'Cloud Computing', 'Security & Networking'],
+  ];
+  const enrolledCategories = new Set(enrolled.map((c) => c.category).filter(Boolean));
+  const relatedCategories = new Set<string>([...enrolledCategories] as string[]);
+  for (const group of CATEGORY_GROUPS) {
+    if (group.some((g) => enrolledCategories.has(g))) {
+      for (const g of group) relatedCategories.add(g);
+    }
+  }
+  const GENERIC_TITLE = new Set([
+    'through', 'oops', 'complete', 'mastery', 'fundamentals', 'introduction',
+    'advanced', 'beginner', 'development', 'engineering', 'applications',
+  ]);
+  const trackWords = new Set<string>();
+  for (const c of enrolled) {
+    for (const w of tokenize(c.title || '')) {
+      if (!GENERIC_TITLE.has(w)) trackWords.add(w);
+    }
+    for (const skill of c.skills || []) {
+      if (!skill.includes(' ') && skill.length >= 3) trackWords.add(skill.toLowerCase());
+    }
+  }
+  const enrolledSkillLabels = new Set(
+    enrolled.flatMap((c) => (c.skills || []).map((x) => x.toLowerCase())),
+  );
+  const enrolledSkillTokens = new Set(
+    enrolled.flatMap((c) => (c.skills || []).flatMap((x) => tokenize(x))),
+  );
+  const maxProgress = Math.max(...enrolled.map((c) => Number(c.progress) || 0));
+
   const scored = candidates.map((course) => {
     const vector = vectorOf(course);
     let score = cosine(profile, vector);
-    // Gentle next-level push after finishing a beginner course.
-    if (completedBeginner && levelOf(course).includes('intermediate')) score += 0.03;
+    const level = levelOf(course).trim();
+    // Track / category continuity.
+    if (course.category && enrolledCategories.has(course.category)) score += 0.03;
+    for (const group of CATEGORY_GROUPS) {
+      if (course.category && group.includes(course.category)
+        && group.some((g) => enrolledCategories.has(g))) score += 0.02;
+    }
+    if (course.category && !relatedCategories.has(course.category)) score -= 0.25;
+    const titleWords = new Set(tokenize(course.title || ''));
+    const sameTrack = [...trackWords].some((w) => titleWords.has(w));
+    if (sameTrack) score += 0.22;
+    // Exact skill overlap.
+    const sharedSkills = (course.skills || [])
+      .filter((x) => enrolledSkillLabels.has(x.toLowerCase())).length;
+    score += 0.03 * sharedSkills;
+    const candidateSkillTokens = new Set(
+      (course.skills || []).flatMap((x) => tokenize(x)),
+    );
+    if (![...candidateSkillTokens].some((w) => enrolledSkillTokens.has(w))) {
+      score -= 0.10;
+    }
+    // Level progression: beginner -> intermediate next, not advanced,
+    // and not backwards to beginner while a course is in progress.
+    if (completedBeginner && level === 'intermediate') score += 0.09;
+    if (completedBeginner && level === 'advanced') score -= 0.12;
+    if (maxProgress < 100 && level === 'advanced') score -= 0.22;
+    if (maxProgress < 100 && level === 'beginner') score -= 0.30;
+    if (maxProgress < 100 && level === 'intermediate') score += 0.05;
+    // Sideways duplicate: finished a beginner course, candidate is another
+    // beginner course with near-identical skills but a different track
+    // (Python OOPs -> Java OOPs). A next step beats a sideways repeat.
+    if (completedBeginner && level === 'beginner' && sharedSkills >= 3 && !sameTrack) {
+      score -= 0.75;
+    }
     if (course.featured) score += 0.01;
 
     // Reason: the enrolled course this one is most similar to.
