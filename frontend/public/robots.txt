@@ -3,6 +3,13 @@ Allow: /
 Disallow: /admin/
 Disallow: /dashboard/
 Disallow: /auth/
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+Disallow: /student-login
+Disallow: /student-signup
+Disallow: /profile
+Disallow: /settings
 Disallow: /live-classroom/
 Disallow: /student/
 
