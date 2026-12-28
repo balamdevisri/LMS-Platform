@@ -1,0 +1,34 @@
+# KaizenQ LMS - Render Blueprint for the ai-python backend.
+#
+# Why this file exists (2026-12-28): PR #106 (own-data RAG AI Tutor) merged
+# to main, but the live Render service kept serving old code - /health had
+# no "local_rag" field and POST /ai/tutor timed out. The repo had no
+# render.yaml, so the service settings lived only in the Render dashboard
+# and nothing in the repo guaranteed auto-deploy from main.
+#
+# IMPORTANT before any Blueprint sync: confirm the existing service name in
+# the Render dashboard (live URL is lms-platform-qhkw.onrender.com) and make
+# "name" below match it exactly, so sync updates the existing service
+# instead of creating a duplicate. Do not paste secret values here -
+# sync:false means "keep the value already set in the dashboard".
+# plan: free is pinned - zero investment, never upgrade without owner approval.
+services:
+  - type: web
+    name: lms-platform
+    runtime: python
+    plan: free
+    branch: main
+    rootDir: ai-python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
