@@ -152,7 +152,7 @@ export const AITutorDrawer: React.FC<AITutorDrawerProps> = ({
   const buildWelcomeMessage = (title: string): Message => ({
     id: `welcome_${title}`,
     sender: 'ai',
-    text: `Hello! I am your **KaizenQ AI Mentor** powered by Gemini. I have the full context of **"${title}"** — ask me to explain concepts, debug code, quiz you, or prep for interviews!`,
+    text: `Hello! I am your **KaizenQ AI Mentor** powered by KaizenQ LLM + RAG from your course material. I have the full context of **"${title}"** — ask me to explain concepts, debug code, quiz you, or prep for interviews!`,
     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   });
 

@@ -138,34 +138,51 @@ async function _askAiTutorOnce(
     if (token) headers['Authorization'] = `Bearer ${token}`;
   } catch {}
   const slowTimer = onSlow ? window.setTimeout(onSlow, 4000) : undefined;
-  try {
+  // Render Free wake-up: first fetch can fail/time out while the instance
+  // sleeps (~1 min). Retry once automatically so the first question after
+  // sleep succeeds without the student re-asking. Total wait capped ~90s
+  // (45s attempt + 3s pause + 40s retry); onSlow shows waiting text.
+  const attempt = async (timeoutMs: number) => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 90000);
-    let res: Response;
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      res = await fetch(`${AI_TUTOR_API_BASE_URL}/ai/tutor`, {
+      const res = await fetch(`${AI_TUTOR_API_BASE_URL}/ai/tutor`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error(String(data?.detail || '').includes('Daily') ? 'daily-quota' : 'rate-limit');
+      if (res.status === 401) throw new Error('sign-in-required');
+      if (res.status === 502 || res.status === 503 || res.status === 504) throw new Error('ai-busy');
+      if (!res.ok) throw new Error(`http-${res.status}`);
+      if (!data?.answer) throw new Error('empty');
+      return {
+        answer: String(data.answer),
+        provider: String(data.provider || 'kaizenq-llm-rag-v1'),
+        sources: Array.isArray(data.sources) ? data.sources : [],
+        followups: Array.isArray(data.followups) ? data.followups.filter((f: unknown) => typeof f === 'string').slice(0, 3) : [],
+        cached: Boolean(data.cached),
+        quotaRemaining: typeof data.quota_remaining === 'number' ? data.quota_remaining : undefined,
+      };
     } finally {
       window.clearTimeout(timeout);
     }
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 429) throw new Error(String(data?.detail || '').includes('Daily') ? 'daily-quota' : 'rate-limit');
-    if (res.status === 401) throw new Error('sign-in-required');
-    if (res.status === 502 || res.status === 503 || res.status === 504) throw new Error('ai-busy');
-    if (!res.ok) throw new Error(`http-${res.status}`);
-    if (!data?.answer) throw new Error('empty');
-    return {
-      answer: String(data.answer),
-      provider: String(data.provider || 'gemini'),
-      sources: Array.isArray(data.sources) ? data.sources : [],
-      followups: Array.isArray(data.followups) ? data.followups.filter((f: unknown) => typeof f === 'string').slice(0, 3) : [],
-      cached: Boolean(data.cached),
-      quotaRemaining: typeof data.quota_remaining === 'number' ? data.quota_remaining : undefined,
-    };
+  };
+  try {
+    try {
+      return await attempt(45000);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const retryable = msg === 'ai-busy' || msg === 'empty' ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        err instanceof TypeError; // network failure while waking
+      if (!retryable) throw err;
+      warmUpAiTutor();
+      await new Promise((r) => window.setTimeout(r, 3000));
+      return await attempt(40000);
+    }
   } finally {
     if (slowTimer) window.clearTimeout(slowTimer);
   }

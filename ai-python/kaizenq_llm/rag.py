@@ -17,13 +17,14 @@ STOP = {"what","is","a","an","the","explain","simply","with","example","how","wh
         # "difference between X and Y" questions (2026-12-28 audit:
         # list vs tuple, ML vs DL both returned no-match).
         "difference","between","vs","versus","compare","comparison","define",
+        "practical","real","world","summarize","summary","quiz","interview",
         "definition","meaning","simple","words","example"}
 TOKEN = re.compile(r"[a-z0-9][a-z0-9+#.]{1,}")
 SYNONYMS = {  # query expansion from KaizenQ teaching vocabulary
     "ml": ["machine", "learning"], "ai": ["artificial", "intelligence"],
     "js": ["javascript"], "db": ["database"], "dsa": ["data", "structures", "algorithms"],
     "oop": ["object", "oriented"], "oops": ["object", "oriented"],
-    "rag": ["retrieval", "augmented", "generation"], "llm": ["large", "language", "model"],
+    "rag": ["retrieval", "augmented", "generation"], "gen": ["generative"], "llm": ["large", "language", "model"],
     "k8s": ["kubernetes"], "nlp": ["natural", "language", "processing"],
     # Indian-English spellings students actually type. DBMS normalisation
     # lessons are titled by normal form, so expand to those terms too.
@@ -69,6 +70,18 @@ class HybridIndex:
 
     def search(self, question: str, course_slug: str | None = None,
                top_k: int = 5) -> list[tuple[float, dict]]:
+        hits = self._search_once(question, course_slug, top_k)
+        if not hits and course_slug:
+            # Cross-course question from a lesson page (2026-12-28:
+            # "Explain Gen AI" inside a Cloud lesson returned no-match).
+            # The scoped relevance guard can empty the results even when
+            # another of the 83 courses answers it — search all courses
+            # before giving up.
+            return self._search_once(question, None, top_k)
+        return hits
+
+    def _search_once(self, question: str, course_slug: str | None = None,
+                     top_k: int = 5) -> list[tuple[float, dict]]:
         terms = tokens(question)
         if not terms or not self.chunks:
             return []
@@ -94,8 +107,6 @@ class HybridIndex:
             cosine /= (qnorm * c["_norm"])
             if bm25 > 0:
                 scored.append((bm25, cosine, c))
-        if not scored and course_slug:
-            return self.search(question, None, top_k)
         if not scored:
             return []
         # Relevance guard: top chunk must cover most of the student's own
@@ -332,6 +343,28 @@ def _mentions_side(s: str, side: tuple[str, set[str]]) -> bool:
     return bool(expanded) and all(t in low for t in expanded)
 
 
+_EXAMPLE_RE = re.compile(
+    r"\b(example|examples|real[- ]world|practical|use case|application)\b", re.I)
+_EXAMPLE_SENTENCE_RE = re.compile(
+    r"\b(for example|e\.g\.|such as|imagine|suppose|like writing|like a|like an|"
+    r"in real life|real[- ]world|practical)\b", re.I)
+
+
+def _intent(question: str, mode: str = "tutor") -> str:
+    q = question.lower()
+    if mode in ("quiz", "interview"):
+        return mode
+    if _EXAMPLE_RE.search(q):
+        return "example"
+    if re.search(r"\b(summarize|summary|key concepts|bullet points)\b", q):
+        return "summary"
+    if re.search(r"\bquiz me\b", q):
+        return "quiz"
+    if "interview" in q:
+        return "interview"
+    return mode
+
+
 def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
     terms = set(tokens(question))
     raw = _raw_terms(question)
@@ -355,6 +388,11 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
                 score += 6.0 if _defines_topic(s, raw) else 1.0
             elif _DEF_WEAK.search(s):
                 score += 3.0 if _defines_topic(s, raw) else 0.5
+            # Example intent: a concrete example sentence must lead, not
+            # definitions (2026-12-28 screenshot: "real-world example of
+            # Generative AI" answered with three definitions).
+            if _intent(question) == "example" and _EXAMPLE_SENTENCE_RE.search(s):
+                score += 9.0
             # Comparison questions need sentences covering both sides.
             if len(terms) >= 2 and hits >= 2:
                 score += 2.0
@@ -377,6 +415,11 @@ def _best_sentences(question: str, chunks: list[dict], limit: int = 5):
         seen.append(norm); out.append((i, s))
         return True
 
+    # Example intent: reserve slot 1 for the best concrete example.
+    if _intent(question) == "example":
+        ex = next((e for e in ranked if _EXAMPLE_SENTENCE_RE.search(e[2])), None)
+        if ex:
+            take(ex)
     # Comparison: reserve the first slots for one definition per side
     # (list mutable AND tuple immutable; HTML AND CSS), in side order.
     # A sentence covering both sides satisfies both.
@@ -413,7 +456,8 @@ def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "t
                 "lessonId": c["lessonId"]} for i, c in enumerate(chunks, 1)]
     telugu = language_style in ("simple_telugu_mix", "te")
     sentences = _best_sentences(question, chunks)
-    if mode == "quiz":
+    intent = _intent(question, mode)
+    if intent == "quiz":
         lines = ["Quiz time — KaizenQ lesson nunchi ne questions:" if telugu
                  else "Quiz time — questions from your KaizenQ lessons:"]
         chosen = sentences[:3]
@@ -424,15 +468,25 @@ def compose_answer(question: str, hits: list[tuple[float, dict]], mode: str = "t
         lines.append("\nAnswers: " + ", ".join(
             f"{n}. {next((t for t in tokens(question) if t in s.lower()), 'see lesson')}"
             for n, (_, s) in enumerate(chosen, 1)))
-    elif mode == "interview":
-        lines = ["Interview-ready points from KaizenQ lessons:"]
-        lines += [f"- {s} [{src}]" for src, s in sentences[:5]]
+    elif intent == "interview":
+        topic = (re.search(r'"([^"]+)"', question) or [None, lesson_title or "this topic"])[1]
+        lines = ["Interview Q&A from KaizenQ lessons:",
+                 f"\nQ1: What is {topic}?"]
+        lines += [f"A: {s} [{src}]" if n == 0 else f"- {s} [{src}]"
+                  for n, (src, s) in enumerate(sentences[:5])]
         lines.append("\nFollow-up to practise: explain this with one real project example.")
     else:
-        lines = ["Sare, mana KaizenQ lesson data nunchi simple ga cheptanu:" if telugu
-                 else "From your KaizenQ course material:"]
+        if intent == "example":
+            lines = ["Real-world example from your KaizenQ course material:"]
+        elif intent == "summary":
+            lines = ["Summary from your KaizenQ course material:"]
+        else:
+            lines = ["Sare, mana KaizenQ lesson data nunchi simple ga cheptanu:" if telugu
+                     else "From your KaizenQ course material:"]
         if sentences:
-            lines += [f"{n}. {s} [{src}]" for n, (src, s) in enumerate(sentences, 1)]
+            for n, (src, s) in enumerate(sentences, 1):
+                prefix = "Example: " if intent == "example" and n == 1 else ""
+                lines.append(f"{n}. {prefix}{s} [{src}]")
         else:
             # No sentence matched the question terms (thin template
             # lessons, e.g. DBMS normalisation). Show cleaned lesson
