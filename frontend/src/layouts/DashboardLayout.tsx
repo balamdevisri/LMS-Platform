@@ -26,7 +26,7 @@ import {
   Globe,
   Tag,
   Briefcase,
-  Receipt, ClipboardList } from 'lucide-react';
+  Receipt, ClipboardList, Mic } from 'lucide-react';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SEOHead } from '@/components/seo/SEOHead';
@@ -239,6 +239,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Practice IDE', href: '/dashboard/practice-lab', icon: Terminal },
         { name: 'Quantum Lab', href: '/dashboard?tab=quantum-lab', icon: Atom },
         { name: 'Interview Prep', href: '/dashboard?tab=interview-prep', icon: HelpCircle },
+        { name: 'AI Interviewer', href: '/dashboard/ai-interviewer', icon: Mic },
         { name: 'Resume Builder', href: '/dashboard?tab=resume-builder', icon: FileText },
         { name: 'Portfolio', href: '/dashboard?tab=portfolio-builder', icon: Globe },
         { name: 'Certificates', href: '/dashboard?tab=certificates', icon: Award },

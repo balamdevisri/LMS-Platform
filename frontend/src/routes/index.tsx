@@ -85,6 +85,7 @@ const AchievementsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPag
 const LmsHub = lazyLoad(() => import('@/pages/lms/LmsHub').then(m => ({ LmsHub: m.LmsHub })), 'LmsHub');
 const Dashboard = lazyLoad(() => import('@/pages/dashboard/Dashboard'), 'Dashboard');
 const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage');
+const AiInterviewerPage = lazyLoad(() => import('@/pages/dashboard/AiInterviewerPage'), 'AiInterviewerPage');
 const Profile = lazyLoad(() => import('@/pages/dashboard/Profile'), 'Profile');
 const SettingsPage = lazyLoad(() => import('@/pages/dashboard/SettingsPage'), 'SettingsPage');
 const CoursesList = lazyLoad(() => import('@/pages/courses/CoursesList'), 'CoursesList');
@@ -276,6 +277,7 @@ const router = createBrowserRouter([
       { path: 'dashboard/leaderboard', element: <Navigate to="/dashboard" replace /> },
       { path: 'leaderboard', element: <Navigate to="/dashboard" replace /> },
       { path: 'dashboard/practice-lab', element: <PracticeLabPage /> },
+      { path: 'dashboard/ai-interviewer', element: <AiInterviewerPage /> },
       { path: 'dashboard/courses', element: <CoursesList /> },
       { path: 'dashboard/course/:slug', element: <CourseView /> },
       { path: 'dashboard/text-courses/:courseId?', element: <TextCourseViewerPage /> },
