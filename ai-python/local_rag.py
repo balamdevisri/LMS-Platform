@@ -19,7 +19,7 @@ from typing import Any
 _log = logging.getLogger("kaizenq.local_rag")
 _index = None
 _lock = threading.Lock()
-_stats = {"chunks": 0, "courses": 0, "engine": "kaizenq-llm-rag-v1"}
+_stats = {"chunks": 0, "courses": 0, "kb_entries": 0, "engine": "kaizenq-llm-rag-v1"}
 
 def _load_chunks() -> list[dict]:
     here = Path(__file__).resolve().parent
@@ -42,16 +42,38 @@ def _load_chunks() -> list[dict]:
                 return chunks
     return []
 
+def _with_extra_kb(chunks: list[dict]) -> list[dict]:
+    """Append extra knowledge base chunks unless already packed in.
+
+    The packed course index (4705 chunks) predates the KB, and
+    regenerating it needs frontend course JSON that Render does not
+    deploy; appending at load keeps KB searchable immediately and is
+    a no-op once build_chunk_index.py packs KB into the index.
+    """
+    if any(c.get("courseSlug") == "kaizenq-knowledge-base" for c in chunks):
+        return chunks
+    try:
+        from kaizenq_llm.corpus import kb_chunks
+        kb = kb_chunks(Path(__file__).resolve().parent / "data" / "extra_knowledge_base.json")
+    except Exception:
+        _log.exception("extra knowledge base unreadable, course index only")
+        return chunks
+    return chunks + kb
+
 def get_index():
     global _index
     if _index is None:
         with _lock:
             if _index is None:
                 from kaizenq_llm.rag import HybridIndex
-                chunks = _load_chunks()
+                chunks = _with_extra_kb(_load_chunks())
                 _index = HybridIndex([dict(c) for c in chunks])
-                _stats.update({"chunks": len(chunks),
-                               "courses": len({c.get("courseSlug") for c in chunks})})
+                _stats.update({
+                    "chunks": len(chunks),
+                    "courses": len({c.get("courseSlug") for c in chunks}
+                                   - {"kaizenq-knowledge-base"}),
+                    "kb_entries": sum(1 for c in chunks
+                                      if c.get("courseSlug") == "kaizenq-knowledge-base")})
                 _log.info("KaizenQ LLM+RAG index: %s", _stats)
     return _index
 

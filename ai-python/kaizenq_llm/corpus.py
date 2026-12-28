@@ -93,7 +93,45 @@ def split_chunks(text: str, size: int = 900, overlap_sentences: int = 1) -> list
         chunks.append(" ".join(buf))
     return [c for c in chunks if len(c) >= 60]
 
-def build_chunks(courses_dir: str | Path) -> tuple[list[dict], dict]:
+KB_SLUG = "kaizenq-knowledge-base"
+KB_TITLE = "KaizenQ Knowledge Base"
+
+def kb_chunks(kb_path: str | Path | None) -> list[dict]:
+    """Extra knowledge base entries -> searchable chunks.
+
+    Original simple-English entries (definition + real-world example +
+    key points) supplementing course lessons for topics students ask
+    that lessons cover thinly (2026-12-28). Clearly labelled as
+    KaizenQ Knowledge Base so citations never pretend to be a lesson;
+    ranking prefers real course material when both match (rag.py).
+    """
+    if not kb_path or not Path(kb_path).is_file():
+        return []
+    try:
+        doc = json.loads(Path(kb_path).read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    entries = doc.get("entries") if isinstance(doc, dict) else doc
+    chunks = []
+    for e in entries or []:
+        if not isinstance(e, dict) or not e.get("topic") or not e.get("definition"):
+            continue
+        topic = str(e["topic"]).strip()
+        points = "; ".join(str(x).strip() for x in (e.get("key_points") or []) if str(x).strip())
+        text = f"{topic} \u2014 Definition: {str(e['definition']).strip()}"
+        if e.get("example"):
+            text += f" Real-World Example {str(e['example']).strip()}"
+        if points:
+            text += f" Key points: {points}."
+        chunks.append({"courseSlug": KB_SLUG, "courseTitle": KB_TITLE,
+                       "moduleTitle": str(e.get("category") or "Knowledge Base"),
+                       "lessonTitle": topic,
+                       "lessonId": "kb-" + re.sub(r"[^a-z0-9]+", "-", topic.lower()).strip("-"),
+                       "text": clean(text)})
+    return chunks
+
+def build_chunks(courses_dir: str | Path,
+                 kb_path: str | Path | None = None) -> tuple[list[dict], dict]:
     courses = load_courses(courses_dir)
     lessons = iter_lessons(courses)
     chunks = []
@@ -102,7 +140,10 @@ def build_chunks(courses_dir: str | Path) -> tuple[list[dict], dict]:
             chunks.append({**{k: lesson[k] for k in
                               ("courseSlug", "courseTitle", "moduleTitle", "lessonTitle", "lessonId")},
                            "text": piece})
+    kb = kb_chunks(kb_path)
+    chunks.extend(kb)
     stats = {"courses": len(courses), "lessons": len(lessons), "chunks": len(chunks),
+             "kb_entries": len(kb),
              "chars": sum(len(l["text"]) for l in lessons)}
     return chunks, stats
 
