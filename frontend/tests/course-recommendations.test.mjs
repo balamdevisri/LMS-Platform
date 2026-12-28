@@ -60,3 +60,45 @@ test('dashboard uses pattern-based recommendations with reason line', () => {
   assert.match(dashboard, /\{reason\}/);
   assert.doesNotMatch(dashboard, /const recommendedCourses = courses\.filter/);
 });
+
+// Correctness audit 28 Dec 2026: sample profiles on real-catalog-shaped data.
+// Pure TF-IDF put sideways duplicates first (Python OOPs -> Java OOPs).
+const realCatalog = [
+  { id: 'py', slug: 'python-through-oops', title: 'Python Through OOPs', category: 'Programming', level: 'Beginner', tags: ['python', 'programming', 'oop'], skills: ['Python', 'OOP', 'Classes', 'Inheritance', 'Polymorphism'], shortDescription: 'Python programming with OOP classes inheritance', status: 'published', visibility: 'public', featured: true, enrollmentCount: 900, rating: 4.8 },
+  { id: 'java', slug: 'java-through-oops', title: 'Java Through OOPs', category: 'Programming', level: 'Beginner', tags: ['java', 'programming', 'oop'], skills: ['Java', 'OOP', 'Classes', 'Inheritance', 'Polymorphism', 'Interfaces'], shortDescription: 'Java programming with OOP classes inheritance', status: 'published', visibility: 'public' },
+  { id: 'pyfs', slug: 'python-full-stack-development', title: 'Python Full Stack Development', category: 'Tech & Data', level: 'Intermediate', tags: ['Python', 'Django / Flask', 'REST APIs'], skills: ['Python', 'Django / Flask', 'REST APIs', 'PostgreSQL'], shortDescription: 'Build web apps with Python Django REST APIs', status: 'published', visibility: 'public' },
+  { id: 'javafs', slug: 'java-full-stack-development', title: 'Java Full Stack Development', category: 'Tech & Data', level: 'Intermediate', tags: ['Java', 'Spring Boot', 'REST APIs'], skills: ['Java', 'Spring Boot', 'REST APIs', 'MySQL / PostgreSQL'], shortDescription: 'Build web apps with Java Spring Boot REST APIs', status: 'published', visibility: 'public' },
+  { id: 'sel', slug: 'selenium-testing-java', title: 'Selenium Testing with Java', category: 'Software Tools & Platforms', level: 'Intermediate', tags: ['Selenium WebDriver', 'Java'], skills: ['Selenium WebDriver', 'Java', 'TestNG'], shortDescription: 'Automate testing with Selenium and Java', status: 'published', visibility: 'public' },
+  { id: 'genai', slug: 'generative-ai-agentic-ai', title: 'Generative AI — From Fundamentals to Real-World Applications', category: 'AI & Emerging Tech', level: 'Beginner to Advanced', tags: ['LLMs', 'RAG', 'Vector Databases'], skills: ['LLMs & Transformers', 'Prompt Engineering', 'LLM APIs', 'RAG', 'AI Agents & Tool Use', 'AI Evaluation'], shortDescription: 'Generative AI LLMs RAG agents applications', status: 'published', visibility: 'public' },
+  { id: 'ml', slug: 'machine-learning', title: 'Machine Learning', category: 'AI & Emerging Tech', level: 'Intermediate', tags: ['Python', 'Scikit-learn'], skills: ['Python', 'Scikit-learn', 'Regression', 'Classification', 'Model Evaluation'], shortDescription: 'Machine learning models regression classification evaluation', status: 'published', visibility: 'public' },
+  { id: 'aifund', slug: 'ai-domain-fundamentals', title: 'AI Domain Fundamentals', category: 'AI & Emerging Tech', level: 'Beginner', tags: ['AI'], skills: ['Maths for AI', 'Python', 'Statistics', 'ML Concepts'], shortDescription: 'AI fundamentals maths statistics', status: 'published', visibility: 'public' },
+  { id: 'arvr', slug: 'ar-vr-development', title: 'AR/VR Development', category: 'AI & Emerging Tech', level: 'Intermediate', tags: ['Unity', 'VR'], skills: ['Unity', 'C#', 'XR Interaction Toolkit', '3D Design'], shortDescription: 'AR VR Unity 3D interaction', status: 'published', visibility: 'public' },
+  { id: 'react', slug: 'react-js-complete-course', title: 'React JS Complete Course', category: 'Frontend Development', level: 'Beginner', tags: ['react', 'javascript'], skills: ['React', 'JavaScript', 'Hooks'], shortDescription: 'React frontend JavaScript', status: 'published', visibility: 'public', featured: true, enrollmentCount: 800, rating: 4.7 },
+];
+
+test('audit: Python beginner completed -> Python next step first, not Java sideways', () => {
+  const enrolled = [{ ...realCatalog[0], progress: 100 }];
+  const titles = recommendCourses(realCatalog, enrolled, 3).map((r) => r.course.title);
+  assert.equal(titles[0], 'Python Full Stack Development', `got ${titles.join(', ')}`);
+});
+
+test('audit: Java completed -> Java Full Stack first', () => {
+  const enrolled = [{ ...realCatalog[1], progress: 100 }];
+  const titles = recommendCourses(realCatalog, enrolled, 3).map((r) => r.course.title);
+  assert.equal(titles[0], 'Java Full Stack Development', `got ${titles.join(', ')}`);
+});
+
+test('audit: GenAI in progress -> Machine Learning first, no beginner/backwards or AR-VR random', () => {
+  const enrolled = [{ ...realCatalog[5], progress: 40 }];
+  const titles = recommendCourses(realCatalog, enrolled, 3).map((r) => r.course.title);
+  assert.equal(titles[0], 'Machine Learning', `got ${titles.join(', ')}`);
+  assert.ok(!titles.includes('AI Domain Fundamentals'), `backwards beginner in ${titles.join(', ')}`);
+  assert.ok(!titles.includes('AR/VR Development'), `random AR/VR in ${titles.join(', ')}`);
+});
+
+test('audit: guest gets beginner starter courses', () => {
+  const result = recommendCourses(realCatalog, [], 3);
+  assert.ok(result.length > 0);
+  assert.ok(result.every((r) => /beginner/i.test(r.course.level || '')),
+    `guest top-3 should be beginner, got ${result.map((r) => r.course.title).join(', ')}`);
+});
