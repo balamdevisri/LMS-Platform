@@ -18,6 +18,7 @@ import {
 function speak(text: string, onDone?: () => void) {
   if (!('speechSynthesis' in window)) { onDone?.(); return; }
   window.speechSynthesis.cancel();
+  window.speechSynthesis.resume?.();
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'en-IN';
   utter.rate = 0.92;
@@ -68,6 +69,7 @@ export const AiInterviewerPage: React.FC = () => {
   const engineRef = useRef<AdaptiveEngine | null>(null);
   const [adaptiveNote, setAdaptiveNote] = useState('');
   const [voiceNote, setVoiceNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   // Camera / mic / location (local only)
   const [cameraOn, setCameraOn] = useState(false);
   const [micOn, setMicOn] = useState(false);
@@ -136,13 +138,21 @@ export const AiInterviewerPage: React.FC = () => {
   useEffect(() => {
     if (videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => undefined);
     }
   }, [cameraOn, stage]);
+  useEffect(() => {
+    if (sharing && screenVideoRef.current && screenStreamRef.current) {
+      screenVideoRef.current.srcObject = screenStreamRef.current;
+      void screenVideoRef.current.play().catch(() => undefined);
+    }
+  }, [sharing]);
 
   const startMicLevel = (stream: MediaStream) => {
     try {
       const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
       audioCtxRef.current = ctx;
+      void ctx.resume().catch(() => undefined);
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
@@ -210,43 +220,41 @@ export const AiInterviewerPage: React.FC = () => {
     });
   }, [startWarning, clearWarning]);
 
-  // Request camera and/or mic. Each is independent; denial never blocks.
-  const requestMedia = async (wantVideo: boolean, wantAudio: boolean) => {
+  // Request camera and mic SEPARATELY: a camera-less laptop must still
+  // get mic (mic-only mode), and a blocked mic must not kill the camera.
+  // Combined getUserMedia({video,audio}) fails as a whole if either fails.
+  const requestOne = async (kind: 'video' | 'audio'): Promise<boolean> => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      if (wantVideo) setCamPerm('unsupported');
-      if (wantAudio) setMicPerm('unsupported');
-      return;
+      if (kind === 'video') setCamPerm('unsupported'); else setMicPerm('unsupported');
+      return false;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: wantVideo ? { facingMode: 'user' } : false,
-        audio: wantAudio,
+      const stream = await navigator.mediaDevices.getUserMedia(
+        kind === 'video' ? { video: { facingMode: 'user' }, audio: false } : { video: false, audio: true },
+      );
+      if (!streamRef.current) streamRef.current = new MediaStream();
+      stream.getTracks().forEach((track) => {
+        streamRef.current!.getTracks().filter((x) => x.kind === track.kind)
+          .forEach((x) => { x.stop(); streamRef.current!.removeTrack(x); });
+        streamRef.current!.addTrack(track);
       });
-      // Merge into existing stream, replacing same-kind tracks.
-      const existing = streamRef.current;
-      if (existing) {
-        stream.getTracks().forEach((track) => {
-          existing.getTracks()
-            .filter((t) => t.kind === track.kind)
-            .forEach((t) => { t.stop(); existing.removeTrack(t); });
-          existing.addTrack(track);
-        });
-      } else {
-        streamRef.current = stream;
-      }
-      if (wantVideo) { setCamPerm('granted'); setCameraOn(true); }
-      if (wantAudio) {
-        setMicPerm('granted'); setMicOn(true);
-        if (streamRef.current) startMicLevel(streamRef.current);
-      }
+      if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); }
+      else { setMicPerm('granted'); setMicOn(true); startMicLevel(streamRef.current); }
       if (videoRef.current && streamRef.current) {
         videoRef.current.srcObject = streamRef.current;
+        void videoRef.current.play().catch(() => undefined);
       }
-      if (streamRef.current) watchCameraTrack(streamRef.current);
+      watchCameraTrack(streamRef.current);
+      return true;
     } catch {
-      if (wantVideo) { setCamPerm('denied'); setCameraOn(false); }
-      if (wantAudio) { setMicPerm('denied'); setMicOn(false); }
+      if (kind === 'video') { setCamPerm('denied'); setCameraOn(false); }
+      else { setMicPerm('denied'); setMicOn(false); }
+      return false;
     }
+  };
+  const requestMedia = async (wantVideo: boolean, wantAudio: boolean) => {
+    if (wantVideo) await requestOne('video');
+    if (wantAudio) await requestOne('audio');
   };
 
   const toggleCamera = () => {
@@ -259,8 +267,8 @@ export const AiInterviewerPage: React.FC = () => {
       setCameraOn(true);
       if (warning?.reason.startsWith('Camera')) clearWarning();
     } else {
-      void requestMedia(true, false).then(() => {
-        if (warningRef.current?.reason.startsWith('Camera')) clearWarning();
+      void requestOne('video').then((ok) => {
+        if (ok && warningRef.current?.reason.startsWith('Camera')) clearWarning();
       });
     }
   };
@@ -357,7 +365,7 @@ export const AiInterviewerPage: React.FC = () => {
     let savedQ = {};
     try { savedQ = JSON.parse(localStorage.getItem('kaizenq_interviewer_qtable') || '{}'); } catch { savedQ = {}; }
     engineRef.current = new AdaptiveEngine({ seed: Date.now() % 100000, qTable: savedQ });
-    setAdaptiveNote('Adaptive engine on: ML scoring + RL question selection.');
+    setAdaptiveNote(profile.skills.length ? `Resume skills found: ${profile.skills.join(', ')}. Adaptive engine on: ML scoring + RL question selection.` : 'No resume skills found — role questions only. Adaptive engine on: ML scoring + RL question selection.');
     if (voiceOn && qs[0]) {
       say(
         `Hello, welcome to your KaizenQ AI interview for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role. ` +
@@ -372,11 +380,13 @@ export const AiInterviewerPage: React.FC = () => {
     setAiSpeaking(false);
     recognitionRef.current?.stop();
     setListening(false);
+    setWarning(null);
     setStage(scores.length ? 'result' : 'lobby');
   };
 
   const submitAnswer = () => {
-    if (!current) return;
+    if (!current || submitting) return;
+    setSubmitting(true);
     stopSpeaking();
     recognitionRef.current?.stop();
     setListening(false);
@@ -451,6 +461,7 @@ export const AiInterviewerPage: React.FC = () => {
           );
         }
       }
+      setSubmitting(false);
     }, 900); // brief thinking pause, like a real interviewer
   };
 
@@ -795,9 +806,9 @@ export const AiInterviewerPage: React.FC = () => {
                   {listening ? <Square size={15} /> : <Mic size={15} />}
                   {listening ? 'Stop Listening' : 'Answer by Voice'}
                 </button>
-                <button onClick={submitAnswer} disabled={answer.trim().length < 3}
+                <button onClick={submitAnswer} disabled={submitting || answer.trim().length < 3}
                   className="flex-1 rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500 disabled:opacity-50">
-                  {index + 1 >= questions.length ? 'Submit & See Result' : 'Submit Answer'}
+                  {submitting ? 'Checking your answer…' : index + 1 >= questions.length ? 'Submit & See Result' : 'Submit Answer'}
                 </button>
               </div>
               {!sttSupported && (
