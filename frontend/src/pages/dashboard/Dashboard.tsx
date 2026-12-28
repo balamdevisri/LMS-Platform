@@ -27,6 +27,7 @@ import { CertificateService, AchievementService } from '@/services/achievementSe
 import type { Certificate } from '@/services/achievementService';
 import { courseService, clampProgressPercent } from '@/services/courseService';
 import { recommendCourses } from '@/utils/courseRecommendations';
+import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
 import type { ICourse } from '../../../../shared/types/course';
 import { courseTimeService } from '@/services/courseTimeService';
 import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
@@ -40,8 +41,20 @@ const lazyComponent = <T extends Record<string, any>, K extends keyof T>(
 ) => {
 
   const LazyComp = lazy(async () => {
-    const mod = await importFn();
-    return { default: mod[name] };
+    try {
+      const mod = await importFn();
+      clearChunkReload(`chunk_failed_${String(name)}`);
+      return { default: mod[name] };
+    } catch (error: any) {
+      // Stale lazy chunk after a deploy: reload once per interval to get
+      // the new bundle instead of crashing the dashboard into the
+      // "Learning Experience Notice" boundary.
+      if (isChunkLoadError(error) && claimChunkReload(`chunk_failed_${String(name)}`)) {
+        window.location.reload();
+        return { default: (() => null) as any };
+      }
+      throw error;
+    }
   });
   const ComponentWithSuspense = (props: any) => (
     <Suspense
@@ -873,7 +886,7 @@ export const Dashboard: React.FC = () => {
     : 0;
   // Pattern-based ML recommendations: TF-IDF/cosine over course metadata
   // vs the student's enrolled/completed profile, with a reason per course.
-  const recommendedCourses = recommendCourses(courses, enrolledCourses, 3);
+  const recommendedCourses = recommendCourses<any>(courses, enrolledCourses, 3);
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
 
   const firstName =
@@ -978,6 +991,49 @@ export const Dashboard: React.FC = () => {
                 <span className="text-[11px] font-medium text-slate-500">Logged</span>
               </div>
             </div>
+          </div>
+
+          {/* Recommended for you — high on the overview (right after the
+              summary cards, before Continue Learning) so it is visible on
+              phones without scrolling past every enrolled course. The
+              heading always renders: while the catalog loads it shows a
+              placeholder instead of silently disappearing. */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />Recommended for you</h2>
+              <Link to="/dashboard/courses" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">View catalog</Link>
+            </div>
+            {recommendedCourses.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {recommendedCourses.map(({ course, reason }: any) => (
+                  <Link key={course.id} to={`/course/${course.slug || course.id}`} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all">
+                    {(course.thumbnail || course.image || course.banner) && <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />}
+                    <div className="p-4 space-y-2">
+                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">{course.category || 'Course'}</span>
+                      <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
+                      <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                        <span>{course.level || 'All levels'}</span>
+                        {typeof course.price === 'number' && <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-live="polite">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
+                    <div className={`h-24 rounded-xl bg-slate-100 dark:bg-zinc-800 ${courses.length === 0 ? 'animate-pulse' : ''}`} />
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      {courses.length === 0
+                        ? 'Loading recommendations for you…'
+                        : 'No new recommendations yet — explore the catalog to find your next course.'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* OVERVIEW MAIN CONTENT */}
@@ -1198,30 +1254,6 @@ export const Dashboard: React.FC = () => {
             </div>
           )}
 
-          {recommendedCourses.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-indigo-500" />Recommended for you</h2>
-                <Link to="/dashboard/courses" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">View catalog</Link>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {recommendedCourses.map(({ course, reason }: any) => (
-                  <Link key={course.id} to={`/course/${course.slug || course.id}`} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all">
-                    {(course.thumbnail || course.image || course.banner) && <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />}
-                    <div className="p-4 space-y-2">
-                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">{course.category || 'Course'}</span>
-                      <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
-                      <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-                        <span>{course.level || 'All levels'}</span>
-                        {typeof course.price === 'number' && <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
 

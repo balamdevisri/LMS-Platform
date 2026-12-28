@@ -169,6 +169,10 @@ export interface CourseItem {
   shortDescription?: string;
   learningOutcomes?: string[];
   tags?: string[];
+  skills?: string[];
+  featured?: boolean;
+  enrollmentCount?: number;
+  visibility?: string;
   durationHours?: number;
   totalLessons?: number;
   totalDurationMinutes?: number;
@@ -293,6 +297,15 @@ export const normalizeContextCourse = (c: any): CourseItem => {
     shortDescription: c.shortDescription || (c.description ? c.description.slice(0, 160) : 'Practical learning track.'),
     learningOutcomes: Array.isArray(c.learningOutcomes) ? c.learningOutcomes : [],
     tags: Array.isArray(c.tags) ? c.tags : [],
+    // Recommendation signals: keep them through normalization, otherwise
+    // recommendCourses ranks on title/category only and the popular/
+    // featured guest fallback never sees real numbers.
+    skills: Array.isArray(c.skills) ? c.skills : [],
+    featured: Boolean(c.featured),
+    enrollmentCount: typeof c.enrollmentCount === 'number'
+      ? c.enrollmentCount
+      : (Number(c.students) || 0),
+    visibility: c.visibility || 'public',
     durationHours: c.durationHours,
     totalLessons: c.totalLessons,
     totalDurationMinutes: c.totalDurationMinutes,

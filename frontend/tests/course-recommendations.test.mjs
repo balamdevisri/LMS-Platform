@@ -56,7 +56,7 @@ test('dashboard uses pattern-based recommendations with reason line', () => {
     path.join(here, '../src/pages/dashboard/Dashboard.tsx'),
     'utf8',
   );
-  assert.match(dashboard, /recommendCourses\(courses, enrolledCourses, 3\)/);
+  assert.match(dashboard, /recommendCourses<any>\(courses, enrolledCourses, 3\)/);
   assert.match(dashboard, /\{reason\}/);
   assert.doesNotMatch(dashboard, /const recommendedCourses = courses\.filter/);
 });
@@ -101,4 +101,38 @@ test('audit: guest gets beginner starter courses', () => {
   assert.ok(result.length > 0);
   assert.ok(result.every((r) => /beginner/i.test(r.course.level || '')),
     `guest top-3 should be beginner, got ${result.map((r) => r.course.title).join(', ')}`);
+});
+
+test('real CourseContext shape: capitalised Published status is not filtered out', () => {
+  // CourseContext normalizes status to 'Published'/'Draft'. The old
+  // exact-lowercase check filtered out every real course, so the
+  // "Recommended for you" section never rendered for anyone.
+  const ctxCatalog = [
+    { id: 'py', slug: 'python-through-oops', title: 'Python Through OOPs', category: 'Programming', level: 'Beginner', tags: ['python'], skills: ['Python', 'OOP'], status: 'Published', visibility: 'public', featured: true, enrollmentCount: 900, rating: 4.8 },
+    { id: 'pyfs', slug: 'python-full-stack-development', title: 'Python Full Stack Development', category: 'Tech & Data', level: 'Intermediate', tags: ['Python'], skills: ['Python', 'Django'], status: 'Published', visibility: 'public' },
+    { id: 'draft1', slug: 'secret-draft', title: 'Secret Draft Course', category: 'Programming', level: 'Beginner', tags: ['python'], skills: ['Python'], status: 'Draft', visibility: 'public' },
+  ];
+  const guest = recommendCourses(ctxCatalog, [], 3);
+  assert.ok(guest.length > 0, 'guest fallback must return courses for Published catalog');
+  assert.ok(!guest.map((r) => r.course.title).includes('Secret Draft Course'), 'Draft excluded');
+  const student = recommendCourses(ctxCatalog, [{ ...ctxCatalog[0], progress: 100 }], 3);
+  assert.equal(student[0].course.title, 'Python Full Stack Development');
+  assert.match(student[0].reason, /Because you learned Python Through OOPs/);
+});
+
+test('visibility: both dashboards render Recommended for you high, with placeholder', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const student = fs.readFileSync(path.join(here, '../src/pages/dashboard/Dashboard.tsx'), 'utf8');
+  const admin = fs.readFileSync(path.join(here, '../src/pages/admin/AdminDashboard.tsx'), 'utf8');
+  // Student: section heading before Continue Learning list, always rendered.
+  assert.ok(student.indexOf('Recommended for you') < student.indexOf('>Continue Learning<')
+    || student.indexOf('Recommended for you') < student.lastIndexOf('Continue Learning'));
+  assert.match(student, /Loading recommendations for you/);
+  assert.doesNotMatch(student, /\{recommendedCourses\.length > 0 && \(\s*<div className="space-y-4">\s*<div className="flex items-center justify-between">\s*<h2[^>]*><Sparkles[^>]*\/>Recommended for you/);
+  // Admin (where admin-role users land): guest fallback + reason + course links.
+  assert.match(admin, /recommendCourses\(courses, \[\], 3\)/);
+  assert.match(admin, /Recommended for you/);
+  assert.match(admin, /\{reason\}/);
+  assert.match(admin, /to=\{`\/course\/\$\{course\.slug \|\| course\.id\}`\}/);
+  assert.match(admin, /Loading recommendations for you/);
 });

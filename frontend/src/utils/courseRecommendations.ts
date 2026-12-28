@@ -46,7 +46,8 @@ const STOPWORDS = new Set([
   'building', 'real', 'world', 'online', 'training', 'program', 'bootcamp',
 ]);
 
-function tokenize(text: string): string[] {
+function tokenize(text: unknown): string[] {
+  if (typeof text !== 'string') return [];
   return text
     .toLowerCase()
     .split(/[^a-z0-9+#.]+/)
@@ -66,8 +67,8 @@ function courseTokens(course: RecommendableCourse): Map<string, number> {
   };
   add(course.title, 3);
   add(course.category, 3);
-  for (const tag of course.tags || []) add(tag, 4);
-  for (const skill of course.skills || []) add(skill, 4);
+  for (const tag of stringLabels(course.tags)) add(tag, 4);
+  for (const skill of stringLabels(course.skills)) add(skill, 4);
   add(course.shortDescription, 1);
   return counts;
 }
@@ -80,9 +81,21 @@ function titleKey(course: RecommendableCourse): string {
   return String(course.title || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+// Real catalog rows can carry non-string tags/skills (objects, numbers,
+// nulls from imports). Keep only string labels so ranking never crashes
+// the dashboard render.
+function stringLabels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+}
+
 function isPublic(course: RecommendableCourse): boolean {
-  if (course.status && course.status !== 'published') return false;
-  if (course.visibility && course.visibility !== 'public') return false;
+  // CourseContext normalizes status to 'Published'/'Draft' (capitalised),
+  // while raw DB rows use 'published'/'draft'. Compare case-insensitively
+  // or every real catalog course is filtered out and no recommendation
+  // section ever renders.
+  if (course.status && String(course.status).toLowerCase() !== 'published') return false;
+  if (course.visibility && String(course.visibility).toLowerCase() !== 'public') return false;
   return Boolean(course.title);
 }
 
@@ -193,11 +206,11 @@ export function recommendCourses<T extends RecommendableCourse>(
 
   const sharedLabels = (candidate: T, source: RecommendableCourse): string[] => {
     const sourceLabels = new Map<string, string>();
-    for (const label of [...(source.tags || []), ...(source.skills || [])]) {
+    for (const label of [...stringLabels(source.tags), ...stringLabels(source.skills)]) {
       sourceLabels.set(label.toLowerCase(), label);
     }
     const shared: string[] = [];
-    for (const label of [...(candidate.skills || []), ...(candidate.tags || [])]) {
+    for (const label of [...stringLabels(candidate.skills), ...stringLabels(candidate.tags)]) {
       const match = sourceLabels.get(label.toLowerCase());
       if (match && !shared.includes(match)) shared.push(match);
       if (shared.length >= 2) break;
@@ -233,15 +246,15 @@ export function recommendCourses<T extends RecommendableCourse>(
     for (const w of tokenize(c.title || '')) {
       if (!GENERIC_TITLE.has(w)) trackWords.add(w);
     }
-    for (const skill of c.skills || []) {
+    for (const skill of stringLabels(c.skills)) {
       if (!skill.includes(' ') && skill.length >= 3) trackWords.add(skill.toLowerCase());
     }
   }
   const enrolledSkillLabels = new Set(
-    enrolled.flatMap((c) => (c.skills || []).map((x) => x.toLowerCase())),
+    enrolled.flatMap((c) => stringLabels(c.skills).map((x) => x.toLowerCase())),
   );
   const enrolledSkillTokens = new Set(
-    enrolled.flatMap((c) => (c.skills || []).flatMap((x) => tokenize(x))),
+    enrolled.flatMap((c) => stringLabels(c.skills).flatMap((x) => tokenize(x))),
   );
   const maxProgress = Math.max(...enrolled.map((c) => Number(c.progress) || 0));
 
@@ -260,11 +273,11 @@ export function recommendCourses<T extends RecommendableCourse>(
     const sameTrack = [...trackWords].some((w) => titleWords.has(w));
     if (sameTrack) score += 0.22;
     // Exact skill overlap.
-    const sharedSkills = (course.skills || [])
+    const sharedSkills = stringLabels(course.skills)
       .filter((x) => enrolledSkillLabels.has(x.toLowerCase())).length;
     score += 0.03 * sharedSkills;
     const candidateSkillTokens = new Set(
-      (course.skills || []).flatMap((x) => tokenize(x)),
+      stringLabels(course.skills).flatMap((x) => tokenize(x)),
     );
     if (![...candidateSkillTokens].some((w) => enrolledSkillTokens.has(w))) {
       score -= 0.10;
