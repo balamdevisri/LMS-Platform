@@ -51,6 +51,8 @@ type PermState = 'idle' | 'granted' | 'denied' | 'unsupported';
 export const AiInterviewerPage: React.FC = () => {
   const [stage, setStage] = useState<Stage>('lobby');
   const [resumeText, setResumeText] = useState('');
+  const [skillsEdit, setSkillsEdit] = useState<string | null>(null);
+  const [projectsEdit, setProjectsEdit] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
   const [role, setRole] = useState<InterviewRole>('ai-engineer');
@@ -98,7 +100,14 @@ export const AiInterviewerPage: React.FC = () => {
   stageRef.current = stage;
   warningRef.current = warning;
 
-  const profile = useMemo(() => extractResumeProfile(resumeText), [resumeText]);
+  const parsedProfile = useMemo(() => extractResumeProfile(resumeText), [resumeText]);
+  // User confirms/edits extracted skills & projects before joining.
+  const profile = useMemo(() => ({
+    skills: skillsEdit === null ? parsedProfile.skills
+      : skillsEdit.split(',').map((s) => s.trim()).filter(Boolean),
+    projects: projectsEdit === null ? parsedProfile.projects
+      : projectsEdit.split(',').map((s) => s.trim()).filter(Boolean),
+  }), [parsedProfile, skillsEdit, projectsEdit]);
   const current = questions[index];
   const summary = useMemo(
     () => (stage === 'result' ? summarise(questions, scores) : null),
@@ -343,6 +352,8 @@ export const AiInterviewerPage: React.FC = () => {
         setFileError('Could not read text from this file. Please paste your resume text below.');
       } else {
         setResumeText(text);
+        setSkillsEdit(null);
+        setProjectsEdit(null);
       }
     } catch {
       setFileError('Could not read this file. Please paste your resume text below.');
@@ -659,14 +670,30 @@ export const AiInterviewerPage: React.FC = () => {
                     onChange={(e) => void onFile(e.target.files?.[0])} />
                 </label>
                 {fileError && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{fileError}</p>}
-                <textarea value={resumeText} onChange={(e) => setResumeText(e.target.value)} rows={5}
+                <textarea value={resumeText} onChange={(e) => { setResumeText(e.target.value); setSkillsEdit(null); setProjectsEdit(null); }} rows={5}
                   placeholder="…or paste your resume text here (skills and projects)"
                   className={inputCls} />
                 {resumeText.trim().length >= 40 && (
-                  <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">
-                    Found skills: <b>{profile.skills.join(', ') || 'none yet'}</b>
-                    {profile.projects.length > 0 && <> · Projects: <b>{profile.projects.join(', ')}</b></>}
-                  </p>
+                  <div className="mt-3 space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-500/40 dark:bg-emerald-950/30">
+                    <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                      Resume read correct ga. Check chesi, tappu unte edit cheyi:
+                    </p>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Skills (comma tho separate cheyi)
+                      <input value={skillsEdit ?? parsedProfile.skills.join(', ')}
+                        onChange={(e) => setSkillsEdit(e.target.value)}
+                        className={inputCls} placeholder="Python, React, RAG" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
+                      Projects (comma tho separate cheyi)
+                      <input value={projectsEdit ?? parsedProfile.projects.join(', ')}
+                        onChange={(e) => setProjectsEdit(e.target.value)}
+                        className={inputCls} placeholder="KaizenQ LMS, CampusRAG Tutor" />
+                    </label>
+                    <p className="text-xs text-slate-600 dark:text-zinc-400">
+                      Questions ee skills/projects meeda ne adugutundi.
+                    </p>
+                  </div>
                 )}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">

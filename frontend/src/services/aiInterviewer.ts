@@ -44,7 +44,7 @@ const SKILL_ALIASES: Record<string, string[]> = {
   TypeScript: ['typescript'], React: ['react', 'reactjs', 'react.js'],
   'Node.js': ['node.js', 'nodejs', 'node'], SQL: ['sql', 'mysql', 'postgresql', 'postgres'],
   MongoDB: ['mongodb', 'mongo'], Firebase: ['firebase'], Git: ['git', 'github'],
-  HTML: ['html'], CSS: ['css', 'tailwind'], 'REST API': ['rest api', 'restful', 'api'],
+  HTML: ['html'], CSS: ['css'], 'REST API': ['rest api', 'restful', 'api'],
   'Machine Learning': ['machine learning', 'ml'], 'Deep Learning': ['deep learning'],
   'Generative AI': ['generative ai', 'genai', 'gen ai'], LLM: ['llm', 'large language model'],
   RAG: ['rag', 'retrieval augmented'], Pandas: ['pandas'], NumPy: ['numpy'],
@@ -54,6 +54,12 @@ const SKILL_ALIASES: Record<string, string[]> = {
   TensorFlow: ['tensorflow'], PyTorch: ['pytorch'], 'scikit-learn': ['scikit-learn', 'sklearn'],
   Express: ['express'], Angular: ['angular'], Vue: ['vue'], Flutter: ['flutter'],
   Django: ['django'], Flask: ['flask'], FastAPI: ['fastapi'],
+  'Agentic AI': ['agentic ai', 'ai agents', 'ai agent'],
+  'Prompt Engineering': ['prompt engineering'],
+  'Hybrid Search': ['hybrid search', 'bm25', 'tf-idf'],
+  'Next.js': ['next.js', 'nextjs'], Vercel: ['vercel'], Render: ['render'],
+  Supabase: ['supabase'], 'Tailwind CSS': ['tailwind css', 'tailwind'],
+  Vite: ['vite'], Postman: ['postman'],
 };
 
 export function extractResumeProfile(text: string): ResumeProfile {
@@ -65,17 +71,28 @@ export function extractResumeProfile(text: string): ResumeProfile {
     }))
     .map(([skill]) => skill);
 
-  // Projects: lines after a "Projects" heading, or lines that look like
-  // "Project Name – description". Keep short clean names only.
+  // Projects: heading variants ("Projects", "TOP 3 PROJECTS",
+  // "Key Projects:"), then title lines. Skip Live:/Tech:/bullet detail
+  // lines; a title is short-ish, not a sentence, often "Name — desc".
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const projects: string[] = [];
   let inProjects = false;
   for (const line of lines) {
-    if (/^projects?\b/i.test(line) && line.length < 30) { inProjects = true; continue; }
-    if (inProjects && /^(skills|education|experience|certifications|summary|achievements)\b/i.test(line)) break;
-    if (inProjects && line.length >= 3 && line.length <= 80) {
-      const name = line.replace(/^[-•*·\d.)\s]+/, '').split(/\s[-–—]\s|[|:]|\s-\s/)[0].trim();
-      if (name.length >= 3 && name.split(' ').length <= 6 && !projects.includes(name)) projects.push(name);
+    if (/^(top\s+\d+\s+)?(key\s+|selected\s+|personal\s+)?projects?\b/i.test(line) && line.length < 40) {
+      inProjects = true; continue;
+    }
+    if (inProjects && line.length < 40 && /^(skills|technical skills|education|experience|certifications|summary|achievements|key achievements)\b/i.test(line)
+      && !/[.!?]$/.test(line)) break;
+    if (!inProjects) continue;
+    if (/^(live|tech|github|link|demo|stack)\s*:/i.test(line)) continue;
+    if (/^[-•*·]/.test(line)) continue; // bullet detail, not a title
+    if (line.length < 3 || line.length > 110) continue;
+    const name = line.replace(/^\d+[.)]\s*/, '').split(/\s[-–—]\s|\s\|\s|:\s/)[0].trim();
+    const words = name.split(/\s+/).filter(Boolean);
+    if (name.length >= 3 && words.length >= 1 && words.length <= 6
+      && !/[.!?]$/.test(name)
+      && !projects.some((p) => p.toLowerCase() === name.toLowerCase())) {
+      projects.push(name);
       if (projects.length >= 4) break;
     }
   }
@@ -463,69 +480,234 @@ export function summarise(
 
 
 // ── Client-side PDF text extraction ─────────────────────────────────────────
-// Kept in the service (not the page component) and fully guarded: any
-// failure returns '' so the page still loads and the paste fallback works.
-// NOTE: the text-showing regex must be /\((?:\\.|[^()\\])*\)/ — an extra
-// ')' after the quantifier made the whole page chunk a SyntaxError
-// ("Invalid regular expression ... Unmatched ')'") on load.
+// Real resumes (Word/LibreOffice/Google Docs) use compressed streams,
+// hex strings <...> Tj/TJ and custom font encodings where glyph codes are
+// NOT ASCII — each font carries a /ToUnicode CMap mapping codes to real
+// characters. A literal-string-only scan returns '' for those files
+// (verified on a real resume PDF), so we parse objects, build the
+// font -> ToUnicode map, decompress FlateDecode streams and decode
+// hex + literal strings with the current font (Tf) tracked.
+// Fully guarded: any failure returns '' so paste fallback works.
+
+type CMap = Map<number, string>;
+
+function parseCMap(content: string): CMap {
+  const map: CMap = new Map();
+  const decodeDst = (hex: string): string => {
+    let out = '';
+    for (let i = 0; i + 4 <= hex.length; i += 4) {
+      out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
+    }
+    return out;
+  };
+  for (const block of content.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const m of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+      map.set(parseInt(m[1], 16), decodeDst(m[2]));
+    }
+  }
+  for (const block of content.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const m of block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g)) {
+      const lo = parseInt(m[1], 16);
+      const hi = parseInt(m[2], 16);
+      if (m[4]) {
+        const base = parseInt(m[4].slice(-4), 16);
+        const prefix = m[4].length > 4 ? decodeDst(m[4].slice(0, -4)) : '';
+        for (let c = lo; c <= hi && c - lo < 512; c++) {
+          map.set(c, prefix + String.fromCharCode(base + (c - lo)));
+        }
+      } else if (m[5]) {
+        const dsts = [...m[5].matchAll(/<([0-9A-Fa-f]+)>/g)];
+        dsts.forEach((d, i) => map.set(lo + i, decodeDst(d[1])));
+      }
+    }
+  }
+  return map;
+}
+
+function decodePdfBytes(bytes: number[], cmap: CMap | undefined): string {
+  if (!cmap || cmap.size === 0) {
+    return bytes.map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : b === 10 || b === 13 ? '\n' : '')).join('');
+  }
+  const twoByte = [...cmap.keys()].some((k) => k > 0xff);
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    if (twoByte && i + 1 < bytes.length) {
+      const code2 = (bytes[i] << 8) | bytes[i + 1];
+      if (cmap.has(code2)) { out += cmap.get(code2); i++; continue; }
+    }
+    out += cmap.get(bytes[i]) ?? '';
+  }
+  return out;
+}
+
+function literalStringBytes(s: string): number[] {
+  const bytes: number[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && i + 1 < s.length) {
+      const next = s[++i];
+      if (next === 'n') bytes.push(10);
+      else if (next === 'r') bytes.push(13);
+      else if (next === 't') bytes.push(9);
+      else if (next >= '0' && next <= '7') {
+        let oct = next;
+        while (oct.length < 3 && i + 1 < s.length && s[i + 1] >= '0' && s[i + 1] <= '7') oct += s[++i];
+        bytes.push(parseInt(oct, 8) & 0xff);
+      } else if (next !== '\n' && next !== '\r') bytes.push(next.charCodeAt(0) & 0xff);
+    } else {
+      bytes.push(ch.charCodeAt(0) & 0xff);
+    }
+  }
+  return bytes;
+}
+
+function hexStringBytes(hex: string): number[] {
+  const clean = hex.replace(/[^0-9A-Fa-f]/g, '');
+  const padded = clean.length % 2 ? `${clean}0` : clean;
+  const bytes: number[] = [];
+  for (let i = 0; i < padded.length; i += 2) bytes.push(parseInt(padded.slice(i, i + 2), 16));
+  return bytes;
+}
+
+/** Decode one content stream. fontCMaps: resource name (F1) -> CMap. */
+export function extractPdfStreamText(
+  content: string,
+  fontCMaps: Record<string, CMap> = {},
+): string {
+  const chunks: string[] = [];
+  let currentFont = '';
+  const tokenRe = /\/(F\w+)\s+[\d.]+\s+Tf|\((?:\\.|[^()\\])*\)\s*(?:Tj|'|")|<([0-9A-Fa-f\s]+)>\s*(?:Tj|'|")|\[((?:[^\[\]]|\((?:\\.|[^()\\])*\))*)\]\s*TJ|(-?[\d.]+)\s+(-?[\d.]+)\s+T[dD]|\bT\*/g;
+  let t: RegExpExecArray | null;
+  while ((t = tokenRe.exec(content)) !== null) {
+    const cmap = fontCMaps[currentFont];
+    if (t[1]) { currentFont = t[1]; continue; }
+    if (t[2] !== undefined) { chunks.push(decodePdfBytes(hexStringBytes(t[2]), cmap)); continue; }
+    if (t[3] !== undefined) {
+      const inner = t[3];
+      const partRe = /\((?:\\.|[^()\\])*\)|<([0-9A-Fa-f\s]+)>|(-?\d+(?:\.\d+)?)/g;
+      let p: RegExpExecArray | null;
+      while ((p = partRe.exec(inner)) !== null) {
+        if (p[1] !== undefined) chunks.push(decodePdfBytes(hexStringBytes(p[1]), cmap));
+        else if (p[2] !== undefined) { if (parseFloat(p[2]) < -120) chunks.push(' '); }
+        else chunks.push(decodePdfBytes(literalStringBytes(p[0].slice(1, -1)), cmap));
+      }
+      continue;
+    }
+    if (t[4] !== undefined || t[0] === 'T*') { chunks.push('\n'); continue; }
+    const lit = t[0].match(/^\((?:\\.|[^()\\])*\)/);
+    if (lit) chunks.push(decodePdfBytes(literalStringBytes(lit[0].slice(1, -1)), cmap));
+  }
+  return chunks.join('');
+}
+
+interface PdfObject { dict: string; stream?: string }
+
+function parsePdfObjects(raw: string): Map<number, PdfObject> {
+  const objects = new Map<number, PdfObject>();
+  const objRe = /(\d+)\s+\d+\s+obj\b([\s\S]*?)endobj/g;
+  let m: RegExpExecArray | null;
+  while ((m = objRe.exec(raw)) !== null) {
+    const body = m[2];
+    const streamMatch = body.match(/stream\r?\n([\s\S]*?)\r?\nendstream/);
+    objects.set(parseInt(m[1], 10), {
+      dict: streamMatch ? body.slice(0, streamMatch.index) : body,
+      stream: streamMatch?.[1],
+    });
+  }
+  return objects;
+}
+
+// TextDecoder('latin1') is really windows-1252 in browsers: bytes like
+// 0x9C become U+0153 and charCodeAt & 0xff then corrupts compressed
+// streams. Always convert bytes <-> latin1 manually.
+function bytesToLatin1(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    out += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return out;
+}
+
+async function inflateLatin1(content: string): Promise<string> {
+  try {
+    const bytes = Uint8Array.from(content, (c) => c.charCodeAt(0) & 0xff);
+    const ds = new (globalThis as any).DecompressionStream('deflate');
+    const decompressed = await new Response(
+      new Blob([bytes]).stream().pipeThrough(ds),
+    ).arrayBuffer();
+    return bytesToLatin1(new Uint8Array(decompressed));
+  } catch {
+    return content;
+  }
+}
+
+function buildFontCMaps(
+  objects: Map<number, PdfObject>,
+  streamOf: (num: number) => string | undefined,
+): Record<string, CMap> {
+  const fontCMaps: Record<string, CMap> = {};
+  for (const obj of objects.values()) {
+    for (const m of obj.dict.matchAll(/\/(F\w+)\s+(\d+)\s+\d+\s+R/g)) {
+      const fontObj = objects.get(parseInt(m[2], 10));
+      const tu = fontObj?.dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/);
+      const cmapStream = tu ? streamOf(parseInt(tu[1], 10)) : undefined;
+      if (cmapStream && cmapStream.includes('begincmap')) {
+        fontCMaps[m[1]] = parseCMap(cmapStream);
+      }
+    }
+  }
+  return fontCMaps;
+}
+
+async function pdfTextFromRaw(raw: string): Promise<string> {
+  const objects = parsePdfObjects(raw);
+  const streams = new Map<number, string>();
+  for (const [num, obj] of objects) {
+    if (obj.stream !== undefined) streams.set(num, await inflateLatin1(obj.stream));
+  }
+  const fontCMaps = buildFontCMaps(objects, (num) => streams.get(num));
+  const pieces: string[] = [];
+  for (const content of streams.values()) {
+    if (/\bBT\b/.test(content) && /(Tj|TJ)/.test(content)) {
+      pieces.push(extractPdfStreamText(content, fontCMaps));
+    }
+  }
+  if (!pieces.length) pieces.push(extractPdfStreamText(raw, fontCMaps));
+  return pieces.join('\n')
+    .replace(/[\uF000-\uF8FF]/g, '•') // private-use bullet glyphs
+    .replace(/\n•\n/g, '\n• ') // bullet alone on a line joins its text
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 export function extractPdfTextFromRaw(raw: string): string {
   try {
-    const chunks: string[] = [];
-    const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-    let m: RegExpExecArray | null;
+    const objects = parsePdfObjects(raw);
+    const fontCMaps = buildFontCMaps(objects, (num) => objects.get(num)?.stream);
+    const pieces: string[] = [];
     let sawStream = false;
-    while ((m = streamRe.exec(raw)) !== null) {
-      sawStream = true;
-      chunks.push(extractPdfStreamText(m[1]));
+    for (const obj of objects.values()) {
+      if (obj.stream && /\bBT\b/.test(obj.stream)) {
+        sawStream = true;
+        pieces.push(extractPdfStreamText(obj.stream, fontCMaps));
+      }
     }
-    // No stream markers (already-decompressed content): scan whole text.
-    if (!sawStream) chunks.push(extractPdfStreamText(raw));
-    return chunks.join(' ').replace(/[ \t]+/g, ' ').trim();
+    if (!sawStream) {
+      const streamMatch = raw.match(/stream\r?\n([\s\S]*?)\r?\nendstream/);
+      pieces.push(extractPdfStreamText(streamMatch ? streamMatch[1] : raw, fontCMaps));
+    }
+    return pieces.join('\n').replace(/[ \t]+/g, ' ').trim();
   } catch {
     return '';
   }
 }
 
-export function extractPdfStreamText(content: string): string {
-  const chunks: string[] = [];
-  const textRe = /\((?:\\.|[^()\\])*\)\s*(?:Tj|'|")|\[(?:[^\]]*)\]\s*TJ/g;
-  let t: RegExpExecArray | null;
-  while ((t = textRe.exec(content)) !== null) {
-    const parts = t[0].match(/\((?:\\.|[^()\\])*\)/g) || [];
-    for (const p of parts) {
-      chunks.push(p.slice(1, -1).replace(/\\([()\\])/g, '$1').replace(/\\n/g, ' '));
-    }
-    chunks.push('\n');
-  }
-  return chunks.join(' ');
-}
-
 export async function extractPdfText(file: File): Promise<string> {
   try {
     const buf = new Uint8Array(await file.arrayBuffer());
-    const raw = new TextDecoder('latin1').decode(buf);
-    // Try decompressing FlateDecode streams, then scan; fall back to raw.
-    const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-    const pieces: string[] = [];
-    let m: RegExpExecArray | null;
-    let sawStream = false;
-    while ((m = streamRe.exec(raw)) !== null) {
-      sawStream = true;
-      let content = m[1];
-      try {
-        const bytes = Uint8Array.from(content, (c) => c.charCodeAt(0) & 0xff);
-        const ds = new (globalThis as any).DecompressionStream('deflate');
-        const decompressed = await new Response(
-          new Blob([bytes]).stream().pipeThrough(ds),
-        ).arrayBuffer();
-        content = new TextDecoder('latin1').decode(decompressed);
-      } catch { /* uncompressed stream: use as-is */ }
-      pieces.push(extractPdfStreamText(content));
-    }
-    const text = (sawStream ? pieces.join(' ') : extractPdfTextFromRaw(raw))
-      .replace(/[ \t]+/g, ' ')
-      .trim();
-    return text;
+    const raw = bytesToLatin1(buf);
+    return await pdfTextFromRaw(raw);
   } catch {
     return '';
   }

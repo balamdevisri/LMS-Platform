@@ -131,3 +131,57 @@ test('weak topic links to exact KaizenQ course + skills', () => {
   assert.equal(courseForTopic('React Hooks').slug, 'react-js-complete-course');
   assert.ok(courseForTopic('Python').skills.includes('Python'));
 });
+
+test('resume parser: TOP 3 PROJECTS heading, bullet details skipped', () => {
+  const p = extractResumeProfile([
+    'SARABU MANOJ KUMAR',
+    'Skills: Generative AI, RAG, LLMs, Python, React',
+    'TOP 3 PROJECTS',
+    'KaizenQ LMS — Learning Platform with In-House LLM + RAG AI Tutor',
+    'Live: kaizenq.in',
+    '- Built own LLM + RAG engine from scratch with citations.',
+    'summary, quiz and cross-course questions handled by intent logic.',
+    'CampusRAG Tutor — RAG-Powered AI Tutor SaaS',
+    'Kaizen Q Events — Event Platform',
+    'EDUCATION',
+  ].join('\n'));
+  assert.deepEqual(p.projects, ['KaizenQ LMS', 'CampusRAG Tutor', 'Kaizen Q Events']);
+  for (const s of ['Generative AI', 'RAG', 'LLM', 'Python', 'React']) {
+    assert.ok(p.skills.includes(s), `missing ${s}`);
+  }
+});
+
+test('PDF parser: compressed hex strings with ToUnicode font map', async () => {
+  const { deflateSync } = await import('node:zlib');
+  const { extractPdfText } = await import('../src/services/aiInterviewer.ts');
+  // Custom encoding: code 01='P',02='y',03='t',04='h',05='o',06='n',07=' ',08='R',09='A',0A='G'
+  const cmap = [
+    '/CIDInit/ProcSet findresource begin 12 dict begin begincmap',
+    '1 begincodespacerange <00> <FF> endcodespacerange',
+    '10 beginbfchar',
+    '<01> <0050> <02> <0079> <03> <0074> <04> <0068> <05> <006F>',
+    '<06> <006E> <07> <0020> <08> <0052> <09> <0041> <0A> <0047>',
+    'endbfchar endcmap end end',
+  ].join('\n');
+  const content = 'BT /F1 12 Tf <0102030405060708090A> Tj ET';
+  const obj = (n, body) => `${n} 0 obj\n${body}\nendobj\n`;
+  const streamObj = (n, text) => {
+    const comp = deflateSync(Buffer.from(text, 'latin1'));
+    return Buffer.concat([
+      Buffer.from(`${n} 0 obj\n<</Length ${comp.length}/Filter/FlateDecode>>\nstream\n`, 'latin1'),
+      comp,
+      Buffer.from('\nendstream\nendobj\n', 'latin1'),
+    ]);
+  };
+  const pdf = Buffer.concat([
+    Buffer.from('%PDF-1.7\n', 'latin1'),
+    streamObj(2, content),
+    streamObj(5, cmap),
+    Buffer.from(obj(4, '<</Type/Font/Subtype/TrueType/BaseFont/Test/ToUnicode 5 0 R>>'), 'latin1'),
+    Buffer.from(obj(6, '<</F1 4 0 R>>'), 'latin1'),
+  ]);
+  const text = await extractPdfText(new File([pdf], 'resume.pdf', { type: 'application/pdf' }));
+  assert.equal(text, 'Python RAG');
+  const p = extractResumeProfile(text);
+  assert.ok(p.skills.includes('Python') && p.skills.includes('RAG'));
+});
