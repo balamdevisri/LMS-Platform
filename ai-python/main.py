@@ -277,9 +277,11 @@ def _tutor_answer(req: TutorRequest) -> dict[str, Any]:
         for h in req.history[-8:]
     )
 
-    # KaizenQ own-data RAG first: grounded in our course material, instant,
-    # free, and immune to external LLM overload (the 2026-12-28 'busy' bug).
-    if req.use_rag:
+    # With a model key, the model answers first: it can follow the conversation,
+    # the student's code and the lesson. If it fails or is overloaded (the
+    # 2026-12-28 'busy' bug), the except branch below still answers from our own
+    # course data. Without a key, that course data answers directly.
+    if req.use_rag and not GEMINI_API_KEY:
         local = local_rag_answer(req)
         if local:
             return local

@@ -73,10 +73,13 @@ export const Courses: React.FC = () => {
     void courseService
       .syncAllCatalogToFirebase()
       .then(({ synced, failed }) => {
-        if (synced > 0) toast.success(`Firebase sync complete: ${synced} courses stored.`);
-        if (failed.length > 0) toast.error(`Firebase sync failed for: ${failed.join(', ')}`);
+        if (synced > 0) toast.success(`${synced} ${synced === 1 ? 'course' : 'courses'} stored in Firebase.`);
+        if (failed.length > 0) {
+          const names = failed.slice(0, 3).join(', ') + (failed.length > 3 ? ` and ${failed.length - 3} more` : '');
+          toast.error(`Could not store in Firebase: ${names}`);
+        }
       })
-      .catch(() => toast.error('Firebase course sync failed. Check admin permissions.'));
+      .catch(() => toast.error('Courses could not be stored in Firebase. Check admin permissions.'));
   }, [userProfile?.role]);
 
   useEffect(() => {

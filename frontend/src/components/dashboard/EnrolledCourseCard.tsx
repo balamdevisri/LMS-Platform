@@ -3,18 +3,15 @@ import { Link } from 'react-router-dom';
 import { Clock } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/buttonStyles';
-import { getCourseVisual } from '@/components/courses/courseVisuals';
+import { CourseCover } from '@/components/courses/CourseCover';
 import type { CourseResume } from '@/utils/courseResume';
 
 export const EnrolledCourseCard: React.FC<{ course: any; resume: CourseResume }> = ({ course, resume }) => {
-  const { gradient, Icon } = getCourseVisual(course);
   const done = resume.progress >= 100;
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex items-start gap-4">
-        <span className={`w-12 h-12 shrink-0 rounded-xl bg-linear-to-br ${gradient} flex items-center justify-center`}>
-          <Icon className="w-6 h-6 text-white" />
-        </span>
+        <CourseCover course={course} className="h-16 w-24 shrink-0 rounded-xl" />
         <div className="min-w-0 space-y-1">
           <h3 className="font-heading font-bold text-base leading-snug text-slate-900 dark:text-white">{course.title}</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400 truncate">

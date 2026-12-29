@@ -1,24 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  Award,
-  BookOpen,
-  Briefcase,
-  ChevronDown,
-  Cpu,
-  Layers,
-  Terminal,
-} from 'lucide-react';
+import { ArrowRight, Award, Cpu, Layers } from 'lucide-react';
+import { MotionConfig } from 'framer-motion';
 import { toast } from 'sonner';
 import { courseService } from '@/services/courseService';
 import type { ICourse } from '../../../shared/types/course';
 import { SEOHead } from '@/components/seo/SEOHead';
 import { OrganizationSchema, CoFounderSchema } from '@/components/seo/StructuredData';
 import { useAuth } from '@/contexts/AuthContext';
-import { Card } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { CourseCard, CourseCardSkeleton } from '@/components/courses/CourseCard';
+import { HeroFacts } from '@/components/home/HeroFacts';
+import { HowItWorks } from '@/components/home/HowItWorks';
+import { Offerings } from '@/components/home/Offerings';
+import { About, Faq } from '@/components/home/FaqAndAbout';
+import { Reveal, SectionHeading } from '@/components/home/Reveal';
 import { sortByPopularity } from '@/components/courses/popularCourses';
 
 const CheckoutModal = React.lazy(() =>
@@ -26,87 +22,6 @@ const CheckoutModal = React.lazy(() =>
 );
 
 const HERO_TOPICS = ['Python & Java', 'Generative AI', 'Full-Stack Web', 'Cloud & DevOps'];
-
-const STEPS = [
-  {
-    title: 'Learn the concept',
-    text: 'Follow short, module-by-module lessons, and ask the AI tutor when you get stuck.',
-  },
-  {
-    title: 'Practice in your browser',
-    text: 'Write and run code, SQL and Linux commands without installing anything.',
-  },
-  {
-    title: 'Prove your skill',
-    text: 'Finish the course to get a certificate that recruiters can verify online.',
-  },
-];
-
-const OFFERINGS = [
-  {
-    icon: BookOpen,
-    title: 'Structured courses',
-    text: 'Clear learning paths across programming, AI, cloud, data, design and business.',
-    to: '/courses',
-    action: 'Browse courses',
-  },
-  {
-    icon: Terminal,
-    title: 'Practice IDE and labs',
-    text: 'Run Java, Python, SQL and Linux in the browser and see the result straight away.',
-    to: '/dashboard/practice-lab',
-    action: 'Open the IDE',
-    requiresAuth: true,
-  },
-  {
-    icon: Briefcase,
-    title: 'Mentored internships',
-    text: 'Work on 8–12 week projects with milestones, mentor feedback and a completion certificate.',
-    to: '/careers#internships-hero',
-    action: 'See openings',
-  },
-  {
-    icon: Award,
-    title: 'Verified certificates',
-    text: 'Every certificate has its own ID, so employers can check that it is genuine in seconds.',
-    to: '/verify-certificate',
-    action: 'Verify a certificate',
-  },
-];
-
-const FAQS = [
-  {
-    q: 'Do I need any experience to start?',
-    a: 'No. Many courses are marked Beginner and start from the basics. Each course card shows its level, so you can pick one that suits you.',
-  },
-  {
-    q: 'Do I have to install any software?',
-    a: 'Not for the built-in labs. The code editor, SQL and Linux practice run in your browser.',
-  },
-  {
-    q: 'When do I get my certificate?',
-    a: 'It unlocks when you complete 100% of the course. It carries a unique ID that anyone can check on our verification page.',
-  },
-  {
-    q: 'Can I get a refund?',
-    a: 'You can request a refund within 7 days of purchase. Some conditions apply, for example if you have already finished most of the course.',
-    link: { to: '/refunds', label: 'Read the refund policy' },
-  },
-];
-
-const SectionHeading: React.FC<{ title: string; text?: string; action?: React.ReactNode }> = ({
-  title,
-  text,
-  action,
-}) => (
-  <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-    <div className="space-y-1.5">
-      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">{title}</h2>
-      {text && <p className="text-base text-slate-600 dark:text-slate-400 max-w-2xl">{text}</p>}
-    </div>
-    {action}
-  </div>
-);
 
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
@@ -151,13 +66,6 @@ export const LandingPage: React.FC = () => {
   const popularCourses = sortByPopularity(courses).slice(0, 6);
   const paidPrices = courses.map((c) => c.price).filter((p) => typeof p === 'number' && p > 0);
 
-  const facts = [
-    courses.length > 0 && { value: `${courses.length}`, label: 'courses to choose from' },
-    paidPrices.length > 0 && { value: `₹${Math.min(...paidPrices)}`, label: 'starting price' },
-    { value: 'No setup', label: 'labs run in your browser' },
-    { value: 'QR verified', label: 'certificates for recruiters' },
-  ].filter((fact) => !!fact);
-
   const requireSignIn = (e: React.MouseEvent, to: string) => {
     if (user) return;
     e.preventDefault();
@@ -183,7 +91,8 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-16 sm:space-y-20 pb-10">
+    <MotionConfig reducedMotion="user">
+    <div className="space-y-16 sm:space-y-24 pb-10">
       <SEOHead
         title="KaizenQ — Engineering Courses, Internships & Verified Certificates"
         description="Learn core computer science, practice in browser labs, join mentored internships, and earn verifiable credentials with KaizenQ by Shaivika IT Technologies."
@@ -279,21 +188,18 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Facts, all taken from the live catalogue or the product itself */}
-      <dl className="flex flex-wrap justify-around gap-x-2 gap-y-6 py-6 border-y border-slate-200 dark:border-slate-800">
-        {facts.map((fact) => (
-          <div key={fact.label} className="flex flex-col-reverse justify-end items-center text-center w-[45%] sm:w-auto">
-            <dt className="text-sm text-slate-600 dark:text-slate-400">{fact.label}</dt>
-            <dd className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-white">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <HeroFacts
+        courseCount={courses.length}
+        lowestPrice={paidPrices.length > 0 ? Math.min(...paidPrices) : null}
+        onOpenLab={requireSignIn}
+      />
 
       {/* Popular courses */}
       {(loadingCourses || popularCourses.length > 0) && (
         <section className="space-y-6">
           <SectionHeading
-            title="Popular courses"
+            title="Popular"
+            accent="courses"
             text="A good place to start if you are new here."
             action={
               <Link to="/courses" className={buttonClasses('secondary', 'sm')}>
@@ -304,98 +210,23 @@ export const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {loadingCourses
               ? [1, 2, 3].map((n) => <CourseCardSkeleton key={n} />)
-              : popularCourses.map((course) => (
-                  <CourseCard
-                    key={course.id || course.slug}
-                    course={course}
-                    to={`/course/${course.slug || course.id}`}
-                    onEnroll={() => handleEnroll(course)}
-                  />
+              : popularCourses.map((course, i) => (
+                  <Reveal key={course.id || course.slug} delay={(i % 3) * 0.08} className="h-full">
+                    <CourseCard
+                      course={course}
+                      to={`/course/${course.slug || course.id}`}
+                      onEnroll={() => handleEnroll(course)}
+                    />
+                  </Reveal>
                 ))}
           </div>
         </section>
       )}
 
-      {/* How it works */}
-      <section className="space-y-6">
-        <SectionHeading title="How KaizenQ works" />
-        <ol className="grid md:grid-cols-3 gap-8">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="border-t-2 border-indigo-600 dark:border-indigo-400 pt-5 space-y-2">
-              <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">Step {i + 1}</span>
-              <h3 className="text-lg font-bold text-slate-950 dark:text-white">{step.title}</h3>
-              <p className="text-base leading-relaxed text-slate-600 dark:text-slate-400">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* What you get */}
-      <section className="space-y-6">
-        <SectionHeading title="Everything in one place" text="From your first lesson to your first internship." />
-        <div className="grid sm:grid-cols-2 gap-6">
-          {OFFERINGS.map(({ icon: Icon, title, text, to, action, requiresAuth }) => (
-            <Card key={title} interactive className="relative flex gap-4">
-              <Icon className="w-7 h-7 mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-              <div className="space-y-2">
-                <h3 className="text-lg font-bold text-slate-950 dark:text-white">{title}</h3>
-                <p className="text-base leading-relaxed text-slate-600 dark:text-slate-400">{text}</p>
-                <Link
-                  to={to}
-                  onClick={requiresAuth ? (e) => requireSignIn(e, to) : undefined}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400 after:absolute after:inset-0 after:rounded-2xl"
-                >
-                  {action} <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="grid lg:grid-cols-[1fr_2fr] items-start gap-6 lg:gap-12">
-        <SectionHeading title="Common questions" />
-        <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-          {FAQS.map(({ q, a, link }) => (
-            <details key={q} className="group">
-              <summary className="flex items-center justify-between gap-4 py-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-base font-semibold text-slate-900 dark:text-white">
-                {q}
-                <ChevronDown className="w-5 h-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="pb-5 pr-8 text-base leading-relaxed text-slate-600 dark:text-slate-400">
-                {a}{' '}
-                {link && (
-                  <Link to={link.to} className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
-                    {link.label}
-                  </Link>
-                )}
-              </p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      {/* About */}
-      <Card className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="space-y-1.5 max-w-2xl">
-          <h2 className="text-lg font-bold text-slate-950 dark:text-white">
-            About KaizenQ &amp; Shaivika IT Technologies
-          </h2>
-          <p className="text-base leading-relaxed text-slate-600 dark:text-slate-400">
-            Built to make technical education practical and verifiable, with structured courses, browser
-            labs and real project mentorship on one platform.
-          </p>
-        </div>
-        <a
-          href="https://www.shaivikaittechnologies.in"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClasses('outline', 'md', 'shrink-0 w-fit')}
-        >
-          Visit company site
-        </a>
-      </Card>
+      <HowItWorks />
+      <Offerings courses={popularCourses.length > 0 ? sortByPopularity(courses) : []} onOpenLab={requireSignIn} />
+      <Faq />
+      <About />
 
       {isCheckoutOpen && (
         <React.Suspense fallback={null}>
@@ -408,6 +239,7 @@ export const LandingPage: React.FC = () => {
         </React.Suspense>
       )}
     </div>
+    </MotionConfig>
   );
 };
 

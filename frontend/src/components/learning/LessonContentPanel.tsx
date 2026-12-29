@@ -15,51 +15,11 @@ import {
   ExternalLink,
   Video,
   Download,
-  Terminal,
-  Database,
-  GitBranch,
-  Code as CodeIcon,
-  Server,
-  Cloud,
-  Layers,
-  Cpu,
-  ShieldCheck,
-  BookOpen
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDuration, parseDurationMinutes } from '@/utils/courseTime';
 import { MarkdownContent } from './MarkdownContent';
 import { hasCanonicalSection, normalizeTitleForComparison, stripDuplicateLessonTitle } from '@/utils/lessonNormalizer';
-
-const getThemeColorClass = (color?: string | null) => {
-  switch (color) {
-    case 'indigo': return 'text-indigo-400 border-indigo-500/40 bg-indigo-500/10';
-    case 'sky': return 'text-sky-400 border-sky-500/40 bg-sky-500/10';
-    case 'emerald': return 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10';
-    case 'amber': return 'text-amber-400 border-amber-500/40 bg-amber-500/10';
-    case 'purple': return 'text-purple-400 border-purple-500/40 bg-purple-500/10';
-    case 'rose': return 'text-rose-400 border-rose-500/40 bg-rose-500/10';
-    case 'cyan': return 'text-cyan-400 border-cyan-500/40 bg-cyan-500/10';
-    case 'slate': return 'text-slate-400 border-slate-500/40 bg-slate-500/10';
-    default: return 'text-slate-400 border-slate-700 bg-slate-800/60';
-  }
-};
-
-const getThemeIconComp = (iconName?: string | null) => {
-  switch (iconName) {
-    case 'terminal': return Terminal;
-    case 'database': return Database;
-    case 'git-branch': return GitBranch;
-    case 'code': return CodeIcon;
-    case 'server': return Server;
-    case 'cloud': return Cloud;
-    case 'layers': return Layers;
-    case 'cpu': return Cpu;
-    case 'shield': return ShieldCheck;
-    case 'book-open': return BookOpen;
-    default: return null;
-  }
-};
 
 interface LessonContentPanelProps {
   lessonTitle: string;
@@ -78,13 +38,13 @@ interface LessonContentPanelProps {
   onMarkComplete: () => void;
   isNightMode?: boolean;
   topicImageUrl?: string | null;
-  themeColor?: string | null;
-  themeIcon?: string | null;
   learningObjectives?: any;
   codeExamples?: any;
   keyPoints?: any;
   practiceQuestions?: any;
   resourceLinks?: any;
+  /** The page has its own previous / complete / next bar. */
+  hideNavigation?: boolean;
 }
 
 /** Safely normalizes string arrays or formatted text/objects into clean string arrays */
@@ -297,6 +257,12 @@ function estimateReadingTime(content: any): string {
   return `${minutes} min read`;
 }
 
+/** The banner above the lesson is often the first picture of the lesson too: show it once. */
+const withoutBannerImage = (content: string, bannerUrl?: string | null): string =>
+  bannerUrl
+    ? content.replace(/^!\[[^\]]*\]\(([^)\s]+)\)[ \t]*\n?/m, (image, url) => (url === bannerUrl ? '' : image))
+    : content;
+
 /**
  * LessonContentPanel — the main reading area for lesson content.
  * Follows the clean production layout:
@@ -325,20 +291,19 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
   onMarkComplete,
   isNightMode = false,
   topicImageUrl,
-  themeColor,
-  themeIcon,
   learningObjectives,
   codeExamples,
   keyPoints,
   practiceQuestions,
   resourceLinks,
+  hideNavigation = false,
 }) => {
   // Title is shown exactly once in the content area (banner slide, or the
   // H1 below when there is no banner). Lesson markdown often repeats it as
   // a leading heading — strip that copy for every course/module.
   const cleanedLessonContent = useMemo(
-    () => stripDuplicateLessonTitle(lessonContent, lessonTitle),
-    [lessonContent, lessonTitle],
+    () => withoutBannerImage(stripDuplicateLessonTitle(lessonContent, lessonTitle), topicImageUrl),
+    [lessonContent, lessonTitle, topicImageUrl],
   );
   const visibleShortDescription = useMemo(() => {
     if (!shortDescription) return undefined;
@@ -399,43 +364,25 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
 
         {/* ── 1. Unit Title & Short Description ───────────────────────────────── */}
         <div className="space-y-3 pb-2 border-b border-[#E5E7EB] dark:border-[#25324A]">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className={`text-xs font-semibold uppercase tracking-wider
-              ${isNightMode ? 'text-slate-500' : 'text-slate-400'}`}>
-              Unit {lessonIndex + 1} of {totalLessons}
-            </span>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
             {moduleTitle && (
-              <>
-                <span className={`text-xs ${isNightMode ? 'text-slate-700' : 'text-slate-300'}`}>•</span>
-                <span className={`text-xs font-bold uppercase tracking-wider ${isNightMode ? 'text-sky-400' : 'text-sky-600'}`}>
-                  {moduleTitle.replace(/^(🟢|🟡|🔵|🔴)\s*/, '')}
-                </span>
-              </>
-            )}
-            {themeColor && (
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1.5 ${getThemeColorClass(themeColor)}`}>
-                {(() => {
-                  const IconComp = getThemeIconComp(themeIcon);
-                  return IconComp ? <IconComp className="w-3 h-3" /> : null;
-                })()}
-                <span className="capitalize">{themeColor}</span>
+              <span className="font-medium text-indigo-700 dark:text-indigo-300">
+                {moduleTitle.replace(/^(🟢|🟡|🔵|🔴)\s*/u, '')}
               </span>
             )}
-            <span className={`text-xs ${isNightMode ? 'text-slate-700' : 'text-slate-300'}`}>•</span>
-            <span className={`text-xs flex items-center gap-1 font-medium
-              ${isNightMode ? 'text-slate-400' : 'text-slate-500'}`}>
-              <Clock className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#3B82F6]" />
-              {parseDurationMinutes(duration) > 0 ? `Plan ${formatDuration(duration)} for this lesson` : readingTime}
+            <span>Lesson {lessonIndex + 1} of {totalLessons}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-4 w-4" />
+              {parseDurationMinutes(duration) > 0 ? formatDuration(duration) : readingTime}
             </span>
-          </div>
+          </p>
 
           {/* One visible title only: the banner slide already carries it,
               so keep the H1 for screen readers/SEO but not on screen.
               Without a banner (or if it fails to load) the H1 is visible. */}
           <h1 className={showBannerTitle
             ? 'sr-only'
-            : `text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight
-            ${isNightMode ? 'text-[#38BDF8]' : 'text-[#0284C7]'} dark:text-[#38BDF8]`}>
+            : 'text-balance font-heading text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white'}>
             {lessonTitle}
           </h1>
 
@@ -712,6 +659,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
         )}
 
         {/* ── 8. Bottom Navigation & Completion Action Bar ────────────────────── */}
+        {!hideNavigation && (
         <div className="pt-8 border-t border-[#E5E7EB] dark:border-[#25324A] flex items-center justify-between gap-2 sm:gap-3 pb-8">
           <button
             onClick={onPrevLesson}
@@ -769,6 +717,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
+        )}
 
       </div>
     </article>

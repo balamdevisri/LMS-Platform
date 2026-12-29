@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { GlobalTutor } from '@/components/tutor/GlobalTutor';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -251,6 +252,7 @@ export const QuantumLabLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+      <GlobalTutor />
     </div>
   );
 };

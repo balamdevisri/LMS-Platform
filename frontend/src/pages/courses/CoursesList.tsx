@@ -35,7 +35,9 @@ export const CoursesList: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedLevel, setSelectedLevel] = useState<CourseLevel | 'ALL'>('ALL');
   const [selectedPrice, setSelectedPrice] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'rating'>('featured');
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'rating'>(() =>
+    searchParams.get('sort') === 'price-asc' ? 'price-asc' : 'featured'
+  );
   const [visibleCount, setVisibleCount] = useState(24);
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);

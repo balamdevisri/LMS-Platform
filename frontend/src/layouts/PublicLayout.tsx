@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SiteFooter } from '@/components/common/SiteFooter';
+import { GlobalTutor } from '@/components/tutor/GlobalTutor';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 // Lazy: the modal pulls framer-motion; only load it when a signed-in user
@@ -286,6 +287,7 @@ export const PublicLayout: React.FC = () => {
       </main>
 
       <SiteFooter />
+      <GlobalTutor />
 
       {logoutModalMounted && (
         <Suspense fallback={null}>

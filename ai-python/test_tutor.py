@@ -45,3 +45,27 @@ def test_ai_tutor_rate_limit(monkeypatch) -> None:
     limited = client.post("/ai/tutor", json=payload)
     assert limited.status_code == 429
     ai_main._tutor_buckets.clear()
+
+
+def test_model_answers_first_when_key_is_set_and_course_data_is_the_fallback(monkeypatch) -> None:
+    class Reply:
+        text = "Model answer"
+
+    local = {"success": True, "answer": "Course data answer", "provider": "local", "mode": "tutor"}
+    monkeypatch.setattr(ai_main, "GEMINI_API_KEY", "test-value")
+    monkeypatch.setattr(ai_main, "gemini_client", lambda: None)
+    monkeypatch.setattr(ai_main, "rag_answer", lambda *a, **k: None)
+    monkeypatch.setattr(ai_main, "local_rag_answer", lambda req: dict(local))
+    req = ai_main.TutorRequest(question="What is a loop?")
+
+    monkeypatch.setattr(ai_main, "generate_with_fallback", lambda *a, **k: Reply())
+    assert ai_main._tutor_answer(req)["answer"] == "Model answer"
+
+    def overloaded(*a, **k):
+        raise RuntimeError("503 overloaded")
+
+    monkeypatch.setattr(ai_main, "generate_with_fallback", overloaded)
+    assert ai_main._tutor_answer(req)["answer"] == "Course data answer"
+
+    monkeypatch.setattr(ai_main, "GEMINI_API_KEY", "")
+    assert ai_main._tutor_answer(req)["answer"] == "Course data answer"
