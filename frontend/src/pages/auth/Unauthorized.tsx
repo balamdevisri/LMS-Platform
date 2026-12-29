@@ -64,7 +64,7 @@ export const Unauthorized: React.FC = () => {
             • <strong className="text-white">Students / Applicants:</strong> View public openings at <Link to="/careers" className="text-emerald-400 underline underline-offset-2">/careers</Link> or track submitted applications at <Link to="/dashboard?tab=internships" className="text-emerald-400 underline underline-offset-2">Student Dashboard</Link>.
           </div>
           <div className="text-slate-300">
-            • <strong className="text-white">Recruiters / Admins:</strong> Sign in with an admin email account (e.g., <code className="text-indigo-300 font-mono">admin@gmail.com</code>).
+            • <strong className="text-white">Recruiters / Admins:</strong> Sign in with your admin account.
           </div>
         </div>
 
