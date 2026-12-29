@@ -1,0 +1,42 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Card } from '@/components/ui/Card';
+import { buttonClasses } from '@/components/ui/buttonStyles';
+import { getCourseVisual } from '@/components/courses/courseVisuals';
+import type { CourseResume } from '@/utils/courseResume';
+
+export const EnrolledCourseCard: React.FC<{ course: any; resume: CourseResume }> = ({ course, resume }) => {
+  const { gradient, Icon } = getCourseVisual(course);
+  const done = resume.progress >= 100;
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex items-start gap-4">
+        <span className={`w-12 h-12 shrink-0 rounded-xl bg-linear-to-br ${gradient} flex items-center justify-center`}>
+          <Icon className="w-6 h-6 text-white" />
+        </span>
+        <div className="min-w-0 space-y-1">
+          <h3 className="font-heading font-bold text-base leading-snug text-slate-900 dark:text-white">{course.title}</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400 truncate">
+            {done ? 'Completed' : `Module ${resume.moduleNumber}: ${resume.lastTopic}`}
+          </p>
+        </div>
+      </div>
+      <div className="mt-auto flex items-center gap-3">
+        <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div
+            className={`h-full rounded-full ${done ? 'bg-emerald-500' : 'bg-indigo-600 dark:bg-indigo-500'}`}
+            style={{ width: `${resume.progress}%` }}
+          />
+        </div>
+        <span className="text-sm font-semibold text-slate-900 dark:text-white">{resume.progress}%</span>
+        <Link
+          to={`/course/${course.slug || course.id}`}
+          aria-label={`${done ? 'Review' : 'Continue'} ${course.title}`}
+          className={buttonClasses('secondary', 'sm')}
+        >
+          {done ? 'Review' : 'Continue'}
+        </Link>
+      </div>
+    </Card>
+  );
+};

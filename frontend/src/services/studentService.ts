@@ -24,6 +24,8 @@ export interface StudentUser extends UserProfile {
   name: string;
   joined: string;
   courses: number;
+  /** False when learningScore is only the default, not a real result. */
+  hasLearningScore?: boolean;
   studentPerformanceSummary?: StudentPerformanceSummary;
 }
 
@@ -177,6 +179,8 @@ class StudentService {
       completedCourses: data.completedCourses || data.completedCoursesCount || 0,
       currentCourse: data.currentCourse || 'Linux Systems & Administration Mastery',
       learningScore: data.learningScore || data.learningProgressPercent || 85,
+      // Cached rows were normalised before, so trust the flag they carry.
+      hasLearningScore: data.hasLearningScore ?? Boolean(data.learningScore || data.learningProgressPercent),
       xp: calculatedXp,
       provider: isGithub ? 'github.com' : (data.provider || 'password'),
       githubUsername: calculatedUsername,

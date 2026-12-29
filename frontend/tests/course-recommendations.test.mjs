@@ -124,9 +124,12 @@ test('visibility: both dashboards render Recommended for you high, with placehol
   const here = path.dirname(fileURLToPath(import.meta.url));
   const student = fs.readFileSync(path.join(here, '../src/pages/dashboard/Dashboard.tsx'), 'utf8');
   const admin = fs.readFileSync(path.join(here, '../src/pages/admin/AdminDashboard.tsx'), 'utf8');
-  // Student: section heading before Continue Learning list, always rendered.
-  assert.ok(student.indexOf('Recommended for you') < student.indexOf('>Continue Learning<')
-    || student.indexOf('Recommended for you') < student.lastIndexOf('Continue Learning'));
+  // Student: resume hero first, then Recommended before the summary cards.
+  // The enrolled list above it stays capped so phones reach it quickly.
+  const recommendedAt = student.indexOf('/>Recommended for you');
+  assert.ok(recommendedAt > student.indexOf('<DashboardHero'));
+  assert.ok(recommendedAt < student.indexOf('{/* Summary Cards */}'));
+  assert.match(student, /otherCourses\.slice\(0, 2\)/);
   assert.match(student, /Loading recommendations for you/);
   assert.doesNotMatch(student, /\{recommendedCourses\.length > 0 && \(\s*<div className="space-y-4">\s*<div className="flex items-center justify-between">\s*<h2[^>]*><Sparkles[^>]*\/>Recommended for you/);
   // Admin (where admin-role users land): guest fallback + reason + course links.

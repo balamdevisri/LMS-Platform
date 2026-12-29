@@ -1,11 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen,
-  Clock,
   GraduationCap,
   Search,
-  Star,
   RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,38 +12,15 @@ import { courseService } from '../../services/courseService';
 import { useCourses } from '../../contexts/CourseContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { SEOHead } from '../../components/seo/SEOHead';
-import { getOptimizedImageUrl } from '@/utils/imageOptimizer';
+import { Button } from '@/components/ui/Button';
+import { CourseCard, CourseCardSkeleton } from '@/components/courses/CourseCard';
+import { sortByPopularity } from '@/components/courses/popularCourses';
 
 const CheckoutModal = React.lazy(() =>
   import('../../components/courses/CheckoutModal').then((m) => ({ default: m.CheckoutModal }))
 );
 
 type CourseTab = 'all' | 'systems' | 'fullstack' | 'free';
-
-const getCourseImage = (course: any): string => {
-  const rawThumb =
-    course.thumbnail ||
-    course.thumbnailUrl ||
-    course.imageUrl ||
-    course.image ||
-    course.coverImage ||
-    course.banner;
-  if (rawThumb && typeof rawThumb === 'string' && rawThumb.trim() !== '' && !rawThumb.includes('placeholder')) {
-    return rawThumb;
-  }
-  const t = (course.title || '').toLowerCase();
-  const cat = (course.category || '').toLowerCase();
-  if (t.includes('linux') || cat.includes('linux')) return '/assets/images/linux_course_thumbnail.webp';
-  if (t.includes('git') || t.includes('github')) return '/assets/images/github_course_banner.webp';
-  if (t.includes('c programming') || t.includes('c language')) return '/assets/images/c_course_thumbnail.webp';
-  if (t.includes('python')) return '/assets/images/python_course_thumbnail.webp';
-  if (t.includes('java')) return '/assets/images/java_course_thumbnail.webp';
-  if (t.includes('react') || t.includes('web') || t.includes('javascript'))
-    return 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?auto=format&fit=crop&w=500&fm=webp&q=80';
-  if (t.includes('devops') || t.includes('cloud') || t.includes('kubernetes'))
-    return 'https://images.unsplash.com/photo-1667372393119-3d4c48d07fc9?auto=format&fit=crop&w=500&fm=webp&q=80';
-  return 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=500&fm=webp&q=80';
-};
 
 export const CoursesList: React.FC = () => {
   const { courses: contextCourses, refreshCourses } = useCourses();
@@ -191,6 +165,8 @@ export const CoursesList: React.FC = () => {
       list.sort((a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY));
     } else if (sortBy === 'rating') {
       list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    } else {
+      list = sortByPopularity(list);
     }
 
     return list;
@@ -205,6 +181,24 @@ export const CoursesList: React.FC = () => {
     setSelectedLevel('ALL');
     setSelectedPrice('ALL');
     setSortBy('featured');
+  };
+
+  const handleEnroll = (course: ICourse) => {
+    const courseId = course.id || course.slug;
+    const slug = course.slug || courseId;
+    if (!user) {
+      toast.info('Please sign in to enroll in this course.');
+      navigate(`/auth/login?redirect=${encodeURIComponent(`/courses/${slug}`)}`);
+      return;
+    }
+    // Never open checkout at ₹0 just because the price is missing.
+    if (typeof course.price !== 'number') {
+      navigate(`/dashboard/course/${slug}`);
+      return;
+    }
+    setCheckoutCourses([{ id: courseId, title: course.title }]);
+    setCheckoutPrice(course.price);
+    setIsCheckoutOpen(true);
   };
 
   const hasActiveFilter =
@@ -235,10 +229,10 @@ export const CoursesList: React.FC = () => {
         )}
         <div className="space-y-1 min-w-0">
           <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">
-            Engineering <span className="kq-gradient-text">Courses</span>
+            Explore Courses
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            Explore structured engineering tracks, interactive coding labs, and full module syllabi
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300">
+            Programming, AI, cloud, design, business and more, with full module syllabi
           </p>
         </div>
       </div>
@@ -386,14 +380,7 @@ export const CoursesList: React.FC = () => {
       {contextLoading && publishedCourses.length === 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div
-              key={n}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3"
-            >
-              <div className="h-40 rounded-lg bg-slate-100 dark:bg-slate-800" />
-              <div className="h-4 w-1/3 rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-5 w-4/5 rounded bg-slate-100 dark:bg-slate-800" />
-            </div>
+            <CourseCardSkeleton key={n} />
           ))}
         </div>
       ) : filteredCourses.length === 0 ? (
@@ -415,131 +402,32 @@ export const CoursesList: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredCourses.slice(0, visibleCount).map((course, idx) => {
-            const price = course.price; // no fabricated default (audit M4)
+          {filteredCourses.slice(0, visibleCount).map((course) => {
             const courseId = course.id || course.slug;
             const courseUrl = user
               ? `/dashboard/course/${course.slug || courseId}`
               : `/courses/${course.slug || courseId}`;
             const isEnrolled = user ? courseService.isCourseEnrolled(String(course.id), activeUserId) : false;
-            const themes = ['green', 'orange', 'red', 'blue'] as const;
-            const cardTheme = themes[idx % themes.length];
-            const ratingPct = course.rating ? Math.min(100, Math.round((course.rating / 5) * 100)) : 0;
 
             return (
-              <div key={courseId} className={`kq-dash-card ${cardTheme}`}>
-                <Link
-                  to={courseUrl}
-                  aria-label={`View ${course.title} syllabus`}
-                  className="relative z-[1] block px-4 pt-4"
-                >
-                  <img
-                    src={getOptimizedImageUrl(getCourseImage(course), { width: 900 })}
-                    alt={`${course.title} course thumbnail`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-40 w-full rounded-2xl object-cover"
-                  />
-                </Link>
-                <div className="kq-dash-card-header">
-                  <div className="kq-dash-card-date">
-                    {course.category || 'Engineering'}{course.duration ? <> &bull; {course.duration}</> : null}
-                  </div>
-                  <Link
-                    to={courseUrl}
-                    aria-label={`View ${course.title} syllabus`}
-                    className="kq-dash-card-menu"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
-                      <path
-                        fillRule="evenodd"
-                        d="M10.5 6a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Zm0 6a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Zm0 6a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0Z"
-                        clipRule="evenodd"
-                      />
-                    </svg>
-                  </Link>
-                </div>
-
-                <div className="kq-dash-card-body">
-                  <Link to={courseUrl} className="block hover:opacity-90 transition-opacity">
-                    <h3 className="line-clamp-2">{course.title}</h3>
-                  </Link>
-                  <p className="line-clamp-2">{course.shortDescription || course.description}</p>
-
-                  <div className="kq-dash-progress">
-                    <div className="kq-dash-progress-top">
-                      <span>{isEnrolled ? 'Enrolled · Lifetime Access' : 'Learner Rating'}</span>
-                      <span>{course.rating ? `${course.rating.toFixed(1)} ★ (${ratingPct}%)` : 'New course'}</span>
-                    </div>
-                    <div className="kq-dash-progress-track">
-                      <div className="kq-dash-progress-fill" style={{ width: `${ratingPct}%` }} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="kq-dash-card-footer">
-                  <div className="flex items-center gap-2.5">
-                    <Link
-                      to={courseUrl}
-                      title="View Syllabus"
-                      aria-label="View Syllabus"
-                      className="kq-dash-add-btn"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                    </Link>
-                    <div className="flex items-center gap-2 text-xs">
-                      {typeof price === 'number' && (
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {price === 0 ? 'Free' : `₹${price}`}
-                        </span>
-                      )}
-                      {course.rating ? (
-                        <span className="inline-flex items-center gap-0.5 text-amber-500 font-semibold">
-                          <Star className="w-3 h-3 fill-current" />
-                          {course.rating.toFixed(1)}
-                        </span>
-                      ) : (
-                        <span className="font-semibold">New</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {isEnrolled ? (
-                    <Link
-                      to={`/dashboard/course/${course.slug || courseId}?mode=learn`}
-                      className="kq-dash-cta"
-                    >
-                      Continue
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!user) {
-                          toast.info('Please sign in to enroll in this course.');
-                          navigate(`/auth/login?redirect=${encodeURIComponent(`/courses/${course.slug || courseId}`)}`);
-                          return;
-                        }
-                        setCheckoutCourses([{ id: courseId, title: course.title }]);
-                        setCheckoutPrice(price ?? 0);
-                        setIsCheckoutOpen(true);
-                      }}
-                      className="kq-dash-cta"
-                    >
-                      Enroll
-                    </button>
-                  )}
-                </div>
-              </div>
+              <CourseCard
+                key={courseId}
+                course={course}
+                to={courseUrl}
+                continueTo={
+                  isEnrolled ? `/dashboard/course/${course.slug || courseId}?mode=learn` : undefined
+                }
+                onEnroll={() => handleEnroll(course)}
+              />
             );
           })}
         </div>
       )}
       {filteredCourses.length > visibleCount && (
         <div className="mt-8 text-center">
-          <button type="button" onClick={() => setVisibleCount((v) => v + 24)} className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
+          <Button size="lg" onClick={() => setVisibleCount((v) => v + 24)}>
             Show more courses ({filteredCourses.length - visibleCount} remaining)
-          </button>
+          </Button>
         </div>
       )}
 
