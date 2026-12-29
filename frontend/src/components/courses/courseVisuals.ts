@@ -6,8 +6,10 @@ import {
   Sparkles, Table2, Terminal, TrendingUp, Truck, Users, Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import { getOptimizedImageUrl } from '../../utils/imageOptimizer.ts';
 
-interface CourseLike {
+export interface CourseLike {
+  slug?: string;
   title?: string;
   category?: string;
   thumbnail?: string;
@@ -90,21 +92,60 @@ export function getCourseVisual(course: CourseLike): { gradient: string; Icon: L
   };
 }
 
-/**
- * A cover someone uploaded for this course, if there is one. The bundled
- * catalogue only has generic stock photos, which the drawn cover replaces.
- */
-export function getUploadedCover(course: CourseLike): string | null {
-  const candidates = [
+/** Pictures chosen by hand where the catalogue photo is wrong or shared by several courses. */
+const LOCAL_COVERS: Record<string, string> = {
+  'python-through-oops': '/assets/images/python_course_thumbnail.webp',
+  'java-through-oops': '/assets/images/java_course_thumbnail.webp',
+  'linux-systems-administration-mastery': '/assets/images/linux_course_thumbnail.webp',
+  'database-management-system': '/assets/images/dbms_course_thumbnail.webp',
+  'c-programming': '/assets/images/c_course_thumbnail.webp',
+};
+const PHOTO_COVERS: Record<string, string> = {
+  'kubernetes-complete-course-beginner-to-advanced': '1494412574643-ff11b0a5c1c3',
+  'data-structures-and-algorithms': '1516259762381-22954d7d3ad2',
+  'python-full-stack-development': '1498050108023-c5249f4df085',
+  'java-full-stack-development': '1587620962725-abab7fe55159',
+  'selenium-testing-java': '1629904853893-c2c8981a1dc5',
+  'ai-ml-engineering': '1535378917042-10a22c95931a',
+  'ai-domain-fundamentals': '1620641788421-7a1c342ea42e',
+  'internet-of-things-iot': '1558002038-1055907df827',
+  'embedded-systems': '1558346490-a72e53ae2d4f',
+  autocad: '1581092580497-e0d23cbdf1dc',
+  catia: '1581092160562-40aa08e78837',
+  'construction-planning-structural-analysis-revit': '1541888946425-d81bb19240f5',
+  'industrial-robotics-automation': '1581091226825-a6a2a5aee158',
+  'ic-engine': '1537462715879-360eeb61a0ad',
+  'petroleum-engineering': '1513828583688-c52646db42da',
+  'aspen-plus-process-simulation': '1513828583688-c52646db42da',
+  'genetic-engineering': '1628595351029-c2bf17511435',
+  microbiology: '1532187863486-abf9dbad1b69',
+  'nano-technology': '1576319155264-99536e0be1ee',
+  'psychology-fundamentals': '1559757148-5c350d0d3c56',
+  'acca-f4-corporate-business-law': '1589829545856-d10d557cf95f',
+  'business-analytics': '1518186285589-2f7649de83e0',
+  'microsoft-excel-advanced': '1504868584819-f8e8b4b6d7e3',
+  'salesforce-administration-crm': '1556742049-0cfed4f6a45d',
+  'sap-fico-finance-controlling': '1526304640581-d334cdbbf45e',
+  'advanced-product-management-masterclass': '1553877522-43269d4ea984',
+};
+
+const stockPhoto = (id: string) =>
+  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=640&h=360&fm=webp&q=75`;
+
+/** An uploaded cover comes first, then the picture chosen for the course, then its catalogue photo. */
+export function getCourseCover(course: CourseLike): string | null {
+  const urls = [
     course.thumbnail, course.thumbnailUrl, course.coverImage, course.coverImageUrl, course.banner,
-  ];
-  return (
-    candidates.find(
-      (url) =>
-        typeof url === 'string' &&
-        /^https?:\/\//.test(url) &&
-        !url.includes('images.unsplash.com') &&
-        !url.includes('placeholder')
-    ) ?? null
-  );
+  ].filter((url): url is string => typeof url === 'string' && url !== '' && !url.includes('placeholder'));
+  const isStock = (url: string) => url.includes('images.unsplash.com');
+
+  const uploaded = urls.find((url) => /^https?:\/\//.test(url) && !isStock(url));
+  if (uploaded) return getOptimizedImageUrl(uploaded, { width: 800 });
+
+  const slug = String(course.slug || '').toLowerCase();
+  if (LOCAL_COVERS[slug]) return LOCAL_COVERS[slug];
+  if (PHOTO_COVERS[slug]) return stockPhoto(PHOTO_COVERS[slug]);
+
+  const catalogue = urls.find(isStock)?.match(/photo-([\w-]+)/)?.[1];
+  return catalogue ? stockPhoto(catalogue) : urls[0] ?? null;
 }

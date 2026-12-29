@@ -2,12 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Award, Clock, Layers, Star } from 'lucide-react';
 import type { ICourse } from '../../../../shared/types/course';
-import { getOptimizedImageUrl } from '@/utils/imageOptimizer';
 import { Button } from '@/components/ui/Button';
 import { formatDuration } from '@/utils/courseTime';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
-import { getCourseVisual, getUploadedCover } from './courseVisuals';
+import { CourseCover } from './CourseCover';
 
 const LEVEL_LABELS: Record<string, string> = {
   beginner: 'Beginner',
@@ -25,36 +24,12 @@ interface CourseCardProps {
   onEnroll: () => void;
 }
 
-const CourseCover: React.FC<{ course: ICourse }> = ({ course }) => {
-  const uploaded = getUploadedCover(course);
-  if (uploaded) {
-    return (
-      <img
-        src={getOptimizedImageUrl(uploaded, { width: 800 })}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="h-40 w-full object-cover"
-      />
-    );
-  }
-  const { gradient, Icon } = getCourseVisual(course);
-  return (
-    <div className={`relative h-40 overflow-hidden bg-linear-to-br ${gradient}`}>
-      <Icon className="absolute -right-5 -bottom-7 w-40 h-40 text-white/10" strokeWidth={1.25} />
-      <span className="absolute left-5 top-1/2 -translate-y-1/2 w-16 h-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center">
-        <Icon className="w-8 h-8 text-white" strokeWidth={1.75} />
-      </span>
-    </div>
-  );
-};
-
 export const CourseCard: React.FC<CourseCardProps> = ({ course, to, continueTo, onEnroll }) => {
   const modules = course.syllabus?.length ?? 0;
   const hasPrice = typeof course.price === 'number';
 
   return (
-    <Card padded={false} interactive className="relative flex flex-col h-full">
+    <Card padded={false} interactive className="group relative flex flex-col h-full">
       <div aria-hidden="true">
         <CourseCover course={course} />
       </div>
@@ -131,7 +106,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, to, continueTo, 
 
 export const CourseCardSkeleton: React.FC = () => (
   <Card padded={false} aria-hidden="true" className="motion-safe:animate-pulse">
-    <div className="h-40 bg-slate-200 dark:bg-slate-800" />
+    <div className="h-44 bg-slate-200 dark:bg-slate-800" />
     <div className="p-5 space-y-3">
       <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
       <div className="h-5 w-4/5 rounded bg-slate-200 dark:bg-slate-800" />

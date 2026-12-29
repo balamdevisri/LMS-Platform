@@ -3026,3 +3026,9 @@ html:not(.dark) :where(input,select,textarea):not([class*="dark:bg-"]) {
 }
 html:not(.dark) :where(input,select,textarea)::placeholder { color: #64748B; opacity: 1; }
 html:not(.dark) ::selection { background: #C7D2FE; color: #1E1B4B; }
+
+/* Slow row of course pictures on the home page */
+.kq-marquee { animation: kq-marquee 40s linear infinite; }
+.group:hover .kq-marquee { animation-play-state: paused; }
+@keyframes kq-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .kq-marquee { animation: none; } }
