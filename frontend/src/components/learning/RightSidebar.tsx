@@ -9,7 +9,6 @@ import {
   Save,
   Award,
   Layers,
-  Zap,
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -98,14 +97,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     }, 400);
   };
 
-  const handleClaimXP = () => {
+  const handleComplete = () => {
     if (isCompleted) {
-      toast.info('XP already claimed for this lesson!');
+      toast.info('This lesson is already complete.');
       return;
     }
     if (timeLeft > 0) return;
     onToggleComplete();
-    toast.success('🎉 +50 XP Claimed!');
   };
 
   const progressPercent = totalLessons > 0 ? Math.min(100, Math.round((completedCount / totalLessons) * 100)) : 0;
@@ -156,30 +154,30 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         </div>
 
         <button
-          onClick={handleClaimXP}
+          onClick={handleComplete}
           disabled={isCompleted || timeLeft > 0}
           className={`w-full py-3.5 px-4 rounded-2xl font-black text-xs flex items-center justify-center gap-2 transition-all duration-200 cursor-pointer shadow-lg ${
             isCompleted
               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 cursor-default'
               : timeLeft > 0
               ? 'bg-slate-800 border border-slate-700 text-slate-400 cursor-not-allowed opacity-80'
-              : 'bg-linear-to-r from-amber-500 via-amber-400 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 shadow-amber-500/30 animate-pulse border border-amber-300/60 active:scale-95'
+              : 'bg-indigo-600 hover:bg-indigo-700 text-white'
           }`}
         >
           {isCompleted ? (
             <>
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>✓ XP Claimed (+50 XP)</span>
+              <span>Completed</span>
             </>
           ) : timeLeft > 0 ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-              <span>Claim XP in {timeLeft}s</span>
+              <span>Ready in {timeLeft}s</span>
             </>
           ) : (
             <>
-              <Zap className="w-4 h-4 fill-slate-950" />
-              <span>⚡ Claim +50 XP</span>
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Mark as complete</span>
             </>
           )}
         </button>
@@ -191,7 +189,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               return;
             }
             if (!isCompleted) {
-              toast.warning('🔒 XP Reward Pending! Please click "⚡ Claim +50 XP" to claim your XP before continuing to the next lesson!');
+              toast.warning('Mark this lesson as complete before going to the next one.');
               return;
             }
             onNextLesson();

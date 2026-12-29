@@ -50,25 +50,21 @@ export const MISSIONS: MissionDef[] = [
   {
     id: 'super',
     title: 'Create Superposition',
-    pts: 10,
     hint: 'Convert to qubits and apply H gate to q0.',
   },
   {
     id: 'phase',
     title: 'Phase Interference',
-    pts: 15,
     hint: 'Apply X then H, or H then Z to create negative amplitude.',
   },
   {
     id: 'bell',
     title: 'Bell Entanglement (2 Qubits)',
-    pts: 25,
     hint: 'Use 2 qubits: H on q0, then CNOT q0→q1.',
   },
   {
     id: 'ghz',
     title: 'GHZ State (3 Qubits)',
-    pts: 40,
     hint: 'Use 3 qubits: H on q0, CNOT q0→q1, then CNOT q0→q2.',
   },
 ];

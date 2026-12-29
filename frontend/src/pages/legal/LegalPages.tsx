@@ -101,7 +101,7 @@ export const PrivacyPage: React.FC = () => (
     <h2>Information we collect</h2>
     <ul>
       <li><strong>Account information:</strong> name, email address, and profile details you provide when you sign up (including via GitHub sign-in), stored using Firebase Authentication and Cloud Firestore.</li>
-      <li><strong>Learning activity:</strong> enrollments, lesson progress, quiz/practice submissions, XP, and certificates issued to you.</li>
+      <li><strong>Learning activity:</strong> enrollments, lesson progress, quiz/practice submissions, time spent, and certificates issued to you.</li>
       <li><strong>Internship applications:</strong> details you submit such as college, degree, skills, phone number, and resume/portfolio links.</li>
       <li><strong>Payment information:</strong> payments are processed by Razorpay. We receive payment status, order/payment IDs, amount, and course purchased. We do not store your card, UPI, or net-banking credentials.</li>
       <li><strong>AI Tutor interactions:</strong> questions you ask the AI Tutor, lesson context, and code you submit for debugging are sent to our AI service (Google Gemini) to generate answers.</li>

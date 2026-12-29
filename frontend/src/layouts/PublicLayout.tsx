@@ -12,6 +12,7 @@ import {
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SiteFooter } from '@/components/common/SiteFooter';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { buttonClasses } from '@/components/ui/buttonStyles';
 // Lazy: the modal pulls framer-motion; only load it when a signed-in user
 // actually opens the sign-out dialog.
 const LogoutConfirmModal = lazy(() =>
@@ -193,7 +194,7 @@ export const PublicLayout: React.FC = () => {
               <div className="hidden sm:flex items-center gap-2">
                 <Link
                   to="/auth/register"
-                  className="kq-rgb-button px-5 py-2 rounded-full text-white text-xs font-bold shadow-lg transform transition-transform duration-300 hover:scale-110"
+                  className={buttonClasses('primary', 'sm')}
                 >
                   Join now
                 </Link>
@@ -263,7 +264,7 @@ export const PublicLayout: React.FC = () => {
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <Link
                   to="/auth/register"
-                  className="kq-rgb-button flex-1 text-center py-2.5 rounded-full text-white text-xs font-bold shadow-lg transform transition-transform duration-300 hover:scale-105"
+                  className={buttonClasses('primary', 'md', 'flex-1')}
                 >
                   Join now
                 </Link>

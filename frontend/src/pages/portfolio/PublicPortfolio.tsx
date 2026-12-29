@@ -187,8 +187,6 @@ export const PublicPortfolio: React.FC = () => {
             experiences: experienceRaw ? JSON.parse(experienceRaw) : [],
             educations: educationRaw ? JSON.parse(educationRaw) : [],
             certificatesCount: 2,
-            xp: 1850,
-            level: 3,
             accentColor: 'cyan',
             template: savedTemplate,
             isPublished: true,

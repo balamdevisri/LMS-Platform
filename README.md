@@ -70,7 +70,7 @@ Instead of forcing students to juggle separate websites for tutorials, local IDE
 
 1. **Learn Structured Concepts** — Follow curated, module-by-module engineering curricula with rich Markdown lessons, video integration, and concept checks.
 2. **Practice Immediately in Your Browser** — Write and inspect code in an embedded **Monaco Code Editor** (powered by Python Jedi code-assist) and execute real queries in a browser-native **SQLite (`sql.js`) sandbox** with zero local installation.
-3. **Stay Consistent with Gamification** — Earn **XP (Experience Points)**, maintain **daily login streaks**, unlock milestone achievements, and receive real-time **VAPID Web Push &amp; in-app notifications**.
+3. **Stay Consistent with Gamification** — See the **time spent in every course**, maintain **daily login streaks**, unlock milestone achievements, and receive real-time **VAPID Web Push &amp; in-app notifications**.
 4. **Prove Your Skills &amp; Launch Your Career** — Apply to domain-specific **mentored internship tracks** (`/careers`, `/internships`) and earn digital certificates backed by a **public verification registry** (`/verify-certificate`).
 
 <table>
@@ -126,7 +126,7 @@ KaizenQ addresses both **individual learning friction** and **broader educationa
 By embedding a **Monaco Code Editor** and **client-side SQLite (`sql.js`) lab** directly in the browser, KaizenQ removes hardware and environment-setup barriers. Any learner with a browser can practice real coding and database queries immediately.
 
 ### 2. Turning Passive Study into Measurable Societal Skill-Building
-Through **XP points, daily streaks, interactive quizzes, and real-time progress tracking**, KaizenQ builds disciplined daily study habits that translate into long-term technical confidence.
+Through **course time tracking, daily streaks, interactive quizzes, and real-time progress tracking**, KaizenQ builds disciplined daily study habits that translate into long-term technical confidence.
 
 ### 3. Replacing Unverified Claims with Trustworthy Credentials
 With a public **Certificate Verification Registry (`/verify-certificate`)**, employers, colleges, and mentors can independently verify a learner's earned credentials in seconds.
@@ -141,7 +141,7 @@ Instead of stopping at course completion, KaizenQ integrates **domain internship
 |---|---|---|---|
 | **Unstructured, scattered learning** | Curated, module-based engineering courses with saved progress &amp; quizzes | ✅ **Available** | Clear step-by-step mastery from basics to production tech |
 | **No hands-on lab access** | Browser-native **Monaco IDE**, **SQL.js** sandbox &amp; Python Jedi code assist | ✅ **Available** | Equal access to practical coding on standard devices |
-| **High dropout &amp; low consistency** | **XP system**, **daily streaks**, achievements &amp; VAPID Web Push alerts | ✅ **Available** | Sustained daily learning momentum |
+| **High dropout &amp; low consistency** | **Course time tracking**, **daily streaks**, achievements &amp; VAPID Web Push alerts | ✅ **Available** | Sustained daily learning momentum |
 | **Slow doubt resolution** | AI guidance &amp; curriculum support via **FastAPI + Google Gemini** | ✅ **Available** | Immediate conceptual clarity for self-paced learners |
 | **Lack of industry exposure** | **Mentored Internship Portal** across Frontend, Backend, AI/ML, DevOps, Data &amp; Git | ✅ **Available** | Guided transition from classroom to real engineering tracks |
 | **Unverifiable skill claims** | Public **Certificate Verification Registry** (`/verify-certificate`) | ✅ **Available** | Instant, tamper-evident credential validation |
@@ -166,7 +166,7 @@ Instead of stopping at course completion, KaizenQ integrates **domain internship
         </li>
         <li><strong>Browser Practice Sandboxes:</strong> Embedded Monaco Editor + <code>sql.js</code> SQLite Lab + Python Jedi Code Assist.</li>
         <li><strong>6 Mentored Internship Tracks (<code>data/internships.json</code>):</strong> Frontend &amp; React, Java Backend, Python AI/ML, Linux &amp; DevOps Cloud, Database &amp; Data, and Git &amp; Open Source Workflow.</li>
-        <li><strong>Gamification &amp; Alerts:</strong> XP logs, daily streaks, achievement badges, in-app notifications, and VAPID Web Push.</li>
+        <li><strong>Gamification &amp; Alerts:</strong> Course time, daily streaks, in-app notifications, and VAPID Web Push.</li>
         <li><strong>Verifiable Certificates:</strong> Unique verification IDs checkable at <code>/verify-certificate</code>.</li>
       </ul>
     </td>
@@ -174,7 +174,7 @@ Instead of stopping at course completion, KaizenQ integrates **domain internship
       <h3>🚧 Upcoming &amp; In-Development Initiatives</h3>
       <ul>
         <li><strong>Public Developer Portfolio Builder:</strong> Dedicated <code>/portfolio/:handleOrId</code> route scaffolded; 2-step signup already collects headline, bio, college, branch, semester, skills, GitHub, LinkedIn, and portfolio URLs.</li>
-        <li><strong>Integrated Resume Builder:</strong> Structured resume generation connected to verified KaizenQ course completions, XP milestones, and internship records.</li>
+        <li><strong>Integrated Resume Builder:</strong> Structured resume generation connected to verified KaizenQ course completions and internship records.</li>
         <li><strong>Expanded AI &amp; Data Science Curricula:</strong> Deeper Generative AI workflows, Applied Data Science tracks, and Cloud Architecture modules.</li>
         <li><strong>Automated Sandbox Grading:</strong> Enhanced automated evaluation of coding and terminal assignments via AI-assisted assertions.</li>
       </ul>
@@ -195,7 +195,7 @@ Instead of stopping at course completion, KaizenQ integrates **domain internship
 | **🤖 Aspiring AI Engineers** | Build Python OOP &amp; backend foundations and explore the Python AI/ML internship track | Solid software engineering base for AI/ML systems |
 | **⚡ Tech Enthusiasts** | Experiment with open-source Git workflows, Linux administration, and containers | Self-paced continuous improvement (*Kaizen*) |
 | **🏫 Academic Institutions** | Use structured curricula, progress tracking, and verifiable certificates for student cohorts | Measurable upskilling and standardized assessment |
-| **🤝 Learning Communities** | Run study sprints around daily streaks, XP goals, and shared verifiable credentials | Higher peer accountability and completion rates |
+| **🤝 Learning Communities** | Run study sprints around daily streaks and shared verifiable credentials | Higher peer accountability and completion rates |
 
 <details>
 <summary><b>🔍 Click to Expand: Example End-to-End Learner Workflow on KaizenQ</b></summary>
@@ -204,7 +204,7 @@ Instead of stopping at course completion, KaizenQ integrates **domain internship
 1. **Onboard in 2 Steps:** Sign up via **GitHub OAuth** or **Email/Password**, then complete your academic &amp; developer profile (college, branch, skills, GitHub, LinkedIn) for future Resume &amp; Portfolio generation.
 2. **Pick a Track:** Enroll in *Python through OOPs* or *Database Management Systems* from `/courses`.
 3. **Practice Live:** Read interactive Markdown lessons, test queries in the in-browser `sql.js` lab or write code in Monaco IDE, and complete module quizzes.
-4. **Earn XP &amp; Streaks:** Watch your daily streak and XP grow on your `/dashboard` while receiving real-time notifications.
+4. **Build Your Streak:** Watch your daily streak and course time grow on your `/dashboard` while receiving real-time notifications.
 5. **Apply &amp; Verify:** Apply for a domain internship in `/careers` and share your verified certificate URL from `/verify-certificate`.
 
 </details>
@@ -336,7 +336,7 @@ flowchart LR
     D --> F["📖 Structured Lessons<br/>Markdown &amp; Video Sync"]
     F --> G["🧪 Browser Sandboxes<br/>Monaco IDE &amp; SQL.js"]
     F --> H["🤖 AI Assistance<br/>FastAPI + Gemini API"]
-    F --> I["🎮 Gamification<br/>Quizzes, XP &amp; Streaks"]
+    F --> I["🎮 Gamification<br/>Quizzes, Time &amp; Streaks"]
 
     I --> J["🏆 Verified Certificate<br/>/verify-certificate"]
     E --> K["📄 Cohort Application<br/>&amp; Enrollment"]
@@ -395,7 +395,7 @@ KaizenQ/
 
 | Stage | Initiatives |
 |---|---|
-| **✅ Currently Available** | • Firebase Authentication (Email/Password + GitHub OAuth) &amp; 2-step learner onboarding<br>• Cloud Firestore persistence, XP logs &amp; daily streak gamification<br>• 12+ structured engineering courses (`data/courses/`) &amp; interactive quizzes<br>• Browser-native Monaco Code Editor &amp; `sql.js` SQLite practice sandbox<br>• Internships portal (`/careers`, `/internships`) &amp; Certificate Verification (`/verify-certificate`)<br>• VAPID Web Push &amp; in-app notification system<br>• Java Spring Boot backend + Python FastAPI AI &amp; Jedi Code Assist microservices |
+| **✅ Currently Available** | • Firebase Authentication (Email/Password + GitHub OAuth) &amp; 2-step learner onboarding<br>• Cloud Firestore persistence, course time &amp; daily streaks<br>• 12+ structured engineering courses (`data/courses/`) &amp; interactive quizzes<br>• Browser-native Monaco Code Editor &amp; `sql.js` SQLite practice sandbox<br>• Internships portal (`/careers`, `/internships`) &amp; Certificate Verification (`/verify-certificate`)<br>• VAPID Web Push &amp; in-app notification system<br>• Java Spring Boot backend + Python FastAPI AI &amp; Jedi Code Assist microservices |
 | **🚧 In Development** | • Public Developer Portfolio Builder (`/portfolio/:handleOrId`) powered by learner profile &amp; verified completions<br>• Integrated Resume Builder using captured academic, project, and skill metadata<br>• Enhanced automated sandbox assessment &amp; AI-guided feedback loops |
 | **📅 Planned** | • Expanded Generative AI, Applied Data Science, and Cloud Architecture course tracks<br>• Advanced instructor &amp; institutional cohort analytics dashboards<br>• Redis caching &amp; scalable container orchestration for backend microservices |
 | **💭 Under Consideration** | • Institutional campus partner portals &amp; placement readiness cohorts<br>• Peer code-review challenges and live mentored hackathon tracks |

@@ -18,7 +18,7 @@ class SoundService {
     }
   }
 
-  public play(type: 'select' | 'success' | 'xp' | 'badge' | 'error' | 'unlock' | 'mission' | 'course'): void {
+  public play(type: 'select' | 'success' | 'badge' | 'error' | 'unlock' | 'mission' | 'course'): void {
     if (this.isMuted()) return;
 
     try {
@@ -59,21 +59,6 @@ class SoundService {
           playTone(523.25, 0, 0.12); // C5
           playTone(659.25, 0.04, 0.12); // E5
           playTone(783.99, 0.08, 0.2); // G5
-          break;
-        }
-        case 'xp': {
-          // Quick rising reward sound
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(350, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(1400, ctx.currentTime + 0.18);
-          gain.gain.setValueAtTime(0.05, ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.2);
           break;
         }
         case 'error': {

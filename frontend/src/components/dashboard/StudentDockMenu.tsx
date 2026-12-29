@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
+  Atom,
+  Ellipsis,
   LayoutDashboard,
   Briefcase,
   BookOpen,
+  ClipboardList,
   Terminal,
   HelpCircle,
   FileText,
@@ -22,7 +25,8 @@ interface DockItem {
   tileStyle: React.CSSProperties;
 }
 
-const STUDENT_DOCK_ITEMS: DockItem[] = [
+/** Everyday destinations, always visible. */
+const MAIN_ITEMS: DockItem[] = [
   {
     name: 'Dashboard',
     shortName: 'Home',
@@ -31,16 +35,6 @@ const STUDENT_DOCK_ITEMS: DockItem[] = [
     tileStyle: {
       background: 'linear-gradient(160deg, #60a5fa 0%, #2563eb 55%, #1e40af 100%)',
       boxShadow: '0 8px 16px -4px rgba(37, 99, 235, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
-    },
-  },
-  {
-    name: 'Internships',
-    shortName: 'Interns',
-    href: '/dashboard?tab=internships',
-    icon: Briefcase,
-    tileStyle: {
-      background: 'linear-gradient(160deg, #34d399 0%, #059669 55%, #065f46 100%)',
-      boxShadow: '0 8px 16px -4px rgba(5, 150, 105, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
     },
   },
   {
@@ -64,6 +58,44 @@ const STUDENT_DOCK_ITEMS: DockItem[] = [
     },
   },
   {
+    name: 'AI Interviewer',
+    shortName: 'Interview',
+    href: '/dashboard/ai-interviewer',
+    icon: AiInterviewerIcon,
+    tileStyle: {
+      background: 'linear-gradient(160deg, #818cf8 0%, #6366f1 55%, #3730a3 100%)',
+      boxShadow: '0 8px 16px -4px rgba(99, 102, 241, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
+    },
+  },
+  {
+    name: 'Internships',
+    shortName: 'Interns',
+    href: '/dashboard?tab=internships',
+    icon: Briefcase,
+    tileStyle: {
+      background: 'linear-gradient(160deg, #34d399 0%, #059669 55%, #065f46 100%)',
+      boxShadow: '0 8px 16px -4px rgba(5, 150, 105, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
+    },
+  },
+];
+
+/** Everything else, one tap away under More. */
+const MORE_ITEMS: DockItem[] = [
+  {
+    name: 'Assignments',
+    shortName: 'Assignments',
+    href: '/dashboard?tab=assignments',
+    icon: ClipboardList,
+    tileStyle: { background: 'linear-gradient(160deg, #818cf8 0%, #4f46e5 58%, #3730a3 100%)' },
+  },
+  {
+    name: 'Quantum Lab',
+    shortName: 'Quantum',
+    href: '/dashboard?tab=quantum-lab',
+    icon: Atom,
+    tileStyle: { background: 'linear-gradient(160deg, #22d3ee 0%, #0891b2 58%, #155e75 100%)' },
+  },
+  {
     name: 'Interview Prep',
     shortName: 'Prep',
     href: '/dashboard?tab=interview-prep',
@@ -71,16 +103,6 @@ const STUDENT_DOCK_ITEMS: DockItem[] = [
     tileStyle: {
       background: 'linear-gradient(160deg, #fbbf24 0%, #ea580c 60%, #9a3412 100%)',
       boxShadow: '0 8px 16px -4px rgba(234, 88, 12, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
-    },
-  },
-  {
-    name: 'AI Interviewer',
-    shortName: 'AI Interview',
-    href: '/dashboard/ai-interviewer',
-    icon: AiInterviewerIcon,
-    tileStyle: {
-      background: 'linear-gradient(160deg, #818cf8 0%, #6366f1 55%, #3730a3 100%)',
-      boxShadow: '0 8px 16px -4px rgba(99, 102, 241, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',
     },
   },
   {
@@ -135,10 +157,17 @@ const STUDENT_DOCK_ITEMS: DockItem[] = [
   },
 ];
 
+const MORE_TILE: React.CSSProperties = {
+  background: 'linear-gradient(160deg, #94a3b8 0%, #475569 58%, #1e293b 100%)',
+  boxShadow: '0 8px 16px -4px rgba(71, 85, 105, 0.55), inset 0 1px 1px rgba(255,255,255,0.6)',
+};
+
 export const StudentDockMenu: React.FC = () => {
   const location = useLocation();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const wrapRef = useRef<HTMLElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<(HTMLElement | null)[]>([]);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [touchWaveIdx, setTouchWaveIdx] = useState<number | null>(null);
 
   const isActive = (href: string) => {
@@ -151,17 +180,30 @@ export const StudentDockMenu: React.FC = () => {
     return location.pathname === href || location.pathname.startsWith(href + '/');
   };
 
-  // Auto-center active route item on mobile horizontal dock
+  const moreActive = MORE_ITEMS.some((item) => isActive(item.href));
+  const moreIdx = MAIN_ITEMS.length;
+
   useEffect(() => {
-    const activeIdx = STUDENT_DOCK_ITEMS.findIndex((item) => isActive(item.href));
-    if (activeIdx >= 0 && itemRefs.current[activeIdx]) {
-      itemRefs.current[activeIdx]?.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
+    setMoreOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMoreOpen(false);
+      moreButtonRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreOpen]);
 
   const updateTouchWaveFromX = (clientX: number) => {
     let closestIdx: number | null = null;
@@ -191,9 +233,37 @@ export const StudentDockMenu: React.FC = () => {
   };
 
   return (
-    <nav className="kq-dock-wrap" aria-label="Student Dashboard Quick Dock">
+    <nav ref={wrapRef} className="kq-dock-wrap" aria-label="Student Dashboard Quick Dock">
+      {moreOpen && (
+        <div id="kq-dock-more" className="kq-dock-more">
+          {MORE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                onClick={() => setMoreOpen(false)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  active
+                    ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-200'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span
+                  className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center"
+                  style={{ background: item.tileStyle.background }}
+                >
+                  <Icon className="w-4 h-4 text-white" />
+                </span>
+                {item.name}
+              </Link>
+            );
+          })}
+        </div>
+      )}
       <div
-        ref={containerRef}
         className="kq-dock-container"
         onTouchStart={(e) => {
           if (e.touches[0]) updateTouchWaveFromX(e.touches[0].clientX);
@@ -204,7 +274,7 @@ export const StudentDockMenu: React.FC = () => {
         onTouchEnd={() => setTouchWaveIdx(null)}
         onTouchCancel={() => setTouchWaveIdx(null)}
       >
-        {STUDENT_DOCK_ITEMS.map((item, idx) => {
+        {MAIN_ITEMS.map((item, idx) => {
           const Icon = item.icon;
           const active = isActive(item.href);
           const isTouchFocused = touchWaveIdx === idx;
@@ -228,6 +298,28 @@ export const StudentDockMenu: React.FC = () => {
             </Link>
           );
         })}
+        <button
+          type="button"
+          ref={(el) => {
+            moreButtonRef.current = el;
+            itemRefs.current[moreIdx] = el;
+          }}
+          onClick={() => setMoreOpen((open) => !open)}
+          aria-expanded={moreOpen}
+          aria-controls="kq-dock-more"
+          aria-label="More"
+          style={getTouchWaveStyle(moreIdx, moreActive)}
+          className={`kq-dock-item cursor-pointer ${moreActive ? 'is-active' : ''} ${
+            touchWaveIdx === moreIdx ? 'is-touch-active' : ''
+          }`}
+        >
+          <span className="kq-dock-label">More</span>
+          <span className="kq-dock-img" style={MORE_TILE}>
+            <Ellipsis className="w-[18px] h-[18px] text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)]" />
+          </span>
+          <span className="kq-dock-mobile-text">More</span>
+          {moreActive && <span className="kq-dock-dot" aria-hidden="true" />}
+        </button>
       </div>
     </nav>
   );

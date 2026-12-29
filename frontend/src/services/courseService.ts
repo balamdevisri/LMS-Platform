@@ -842,18 +842,6 @@ export interface EnrollmentRecord {
   enrolledAt: string;
 }
 
-export interface XPClaimRecord {
-  id: string;
-  title: string;
-  xp: number;
-  category: 'Subtopic Completion' | 'Lesson Completion' | 'Module Certificate' | 'AI Terminal Lab' | 'Quiz Evaluation' | 'Daily Login' | 'Module Completion Bonus' | 'Practice Challenge Completion' | string;
-  timestamp: string;
-  courseId?: string;
-  courseTitle?: string;
-  courseSlug?: string;
-  moduleTitle?: string;
-}
-
 export interface CourseProgressCheckpoint {
   courseId: string;
   progressPercent: number;
@@ -1186,8 +1174,6 @@ export const getAuthHeaders = (): Record<string, string> => {
 class CourseService {
   private localCacheKey = 'shaivika_courses_cache_v2';
   private enrollmentsKey = 'shaivika_user_enrollments';
-  private pointsKey = 'shaivika_user_xp_points';
-  private xpClaimsKey = 'shaivika_user_xp_claims';
   private checkpointKey = 'shaivika_user_checkpoint';
   private getCoursesCache: Map<string, { data: CoursePaginationResult; expiry: number }> = new Map();
   private courseDetailsCache: Map<string, { data: ICourse; expiry: number; version?: number }> = new Map();
@@ -1378,91 +1364,6 @@ class CourseService {
 
   private saveStoredEnrollments(records: Record<string, EnrollmentRecord[]>): void {
     localStorage.setItem(this.enrollmentsKey, JSON.stringify(records));
-  }
-
-  getUserXPPoints(userId = 'default_student'): number {
-    const claims = this.getXPClaimLogs(userId);
-    return claims.reduce((sum, c) => sum + (c.xp || 0), 0);
-  }
-
-  addXPPoints(points: number, userId = 'default_student'): number {
-    const current = this.getUserXPPoints(userId);
-    const updated = current + points;
-    localStorage.setItem(`${this.pointsKey}_${userId}`, String(updated));
-    localStorage.setItem('shaivika_user_xp_' + userId, String(updated));
-    
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('shaivika_xp_updated', { detail: { xp: updated, userId, points } }));
-    }
-
-    // Sync to Firestore Leaderboard if configured
-    if (db && userId && userId !== 'default_student') {
-      void (async () => {
-        try {
-          await setDoc(
-            doc(db, 'leaderboard', userId),
-            { id: userId, user_id: userId, xp: updated, updated_at: new Date().toISOString() },
-            { merge: true }
-          );
-        } catch {}
-      })();
-    }
-
-    return updated;
-  }
-
-  getXPClaimLogs(userId = 'default_student'): XPClaimRecord[] {
-    const data = localStorage.getItem(`${this.xpClaimsKey}_${userId}`);
-    if (data) {
-      try {
-        const parsed: XPClaimRecord[] = JSON.parse(data);
-        const filtered = parsed.filter(
-          (c) => c.id !== 'claim_1' && c.id !== 'claim_2' && c.id !== 'claim_3' && c.id !== 'claim_4'
-        );
-        if (filtered.length !== parsed.length) {
-          localStorage.setItem(`${this.xpClaimsKey}_${userId}`, JSON.stringify(filtered));
-        }
-        return filtered;
-      } catch (e) {}
-    }
-    const initialClaims: XPClaimRecord[] = [];
-    localStorage.setItem(`${this.xpClaimsKey}_${userId}`, JSON.stringify(initialClaims));
-    return initialClaims;
-  }
-
-  addXPClaim(claim: XPClaimRecord, userId = 'default_student'): XPClaimRecord[] {
-    const current = this.getXPClaimLogs(userId);
-    const updated = [claim, ...current];
-    localStorage.setItem(`${this.xpClaimsKey}_${userId}`, JSON.stringify(updated));
-
-    if (typeof claim.xp === 'number' && claim.xp > 0) {
-      this.addXPPoints(claim.xp, userId);
-    }
-    // Mirror to Firestore so admin can see student XP. Guests stay local-only.
-    // Doc id = claim id, so retries/re-claims of same record don't duplicate.
-    try {
-      const authUser: any = (firebaseAuth as any)?.currentUser;
-      if (db && authUser?.uid) {
-        const docId = String(claim.id || `claim_${Date.now()}`).replace(/[^A-Za-z0-9_-]/g, '_');
-        setDoc(doc(db, 'xpClaims', `${authUser.uid}_${docId}`), {
-          user_id: authUser.uid,
-          uid: authUser.uid,
-          email: authUser.email || '',
-          name: authUser.displayName || (authUser.email ? authUser.email.split('@')[0] : 'Student'),
-          courseId: claim.courseId || '',
-          courseSlug: claim.courseSlug || claim.courseId || '',
-          courseTitle: claim.courseTitle || '',
-          moduleTitle: claim.moduleTitle || claim.title || '',
-          title: claim.title || '',
-          category: claim.category || '',
-          points: claim.xp || 0,
-          xp: claim.xp || 0,
-          timestamp: claim.timestamp || new Date().toISOString(),
-          created_at: serverTimestamp(),
-        }, { merge: true }).catch((e) => console.warn('[XP] Firestore claim save failed', e));
-      }
-    } catch (e) { console.warn('[XP] Firestore claim notice', e); }
-    return updated;
   }
 
   getCourseCheckpoint(courseId: string, userId = 'default_student'): CourseProgressCheckpoint | null {

@@ -24,10 +24,10 @@ import {
   Layers,
   Cpu,
   ShieldCheck,
-  BookOpen,
-  Zap
+  BookOpen
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatDuration, parseDurationMinutes } from '@/utils/courseTime';
 import { MarkdownContent } from './MarkdownContent';
 import { hasCanonicalSection, normalizeTitleForComparison, stripDuplicateLessonTitle } from '@/utils/lessonNormalizer';
 
@@ -65,6 +65,8 @@ interface LessonContentPanelProps {
   lessonTitle: string;
   moduleTitle?: string;
   lessonContent: string;
+  /** Planned time for the lesson; falls back to the reading estimate. */
+  duration?: string;
   shortDescription?: string;
   lessonIndex: number;
   totalLessons: number;
@@ -311,6 +313,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
   lessonTitle,
   moduleTitle,
   lessonContent,
+  duration,
   shortDescription,
   lessonIndex,
   totalLessons,
@@ -422,7 +425,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
             <span className={`text-xs flex items-center gap-1 font-medium
               ${isNightMode ? 'text-slate-400' : 'text-slate-500'}`}>
               <Clock className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#3B82F6]" />
-              {readingTime}
+              {parseDurationMinutes(duration) > 0 ? `Plan ${formatDuration(duration)} for this lesson` : readingTime}
             </span>
           </div>
 
@@ -709,11 +712,11 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
         )}
 
         {/* ── 8. Bottom Navigation & Completion Action Bar ────────────────────── */}
-        <div className="pt-8 border-t border-[#E5E7EB] dark:border-[#25324A] flex items-center justify-between gap-3 pb-8">
+        <div className="pt-8 border-t border-[#E5E7EB] dark:border-[#25324A] flex items-center justify-between gap-2 sm:gap-3 pb-8">
           <button
             onClick={onPrevLesson}
             disabled={!hasPrevLesson}
-            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold
+            className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold
               transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed
               ${isNightMode
                 ? 'bg-[#172033] hover:bg-[#1E293B] text-slate-300 border border-[#25324A]'
@@ -721,7 +724,7 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
               }`}
           >
             <ChevronLeft className="w-4 h-4" />
-            <span>Previous Unit</span>
+            <span>Previous<span className="hidden sm:inline"> unit</span></span>
           </button>
 
           <div>
@@ -732,19 +735,16 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
                   : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                 }`}>
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                <span>✓ Claimed (+50 XP) • Unit Completed</span>
+                <span>Completed</span>
               </div>
             ) : (
               <button
                 onClick={onMarkComplete}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black
-                  transition-all duration-200 cursor-pointer active:scale-[0.98] shadow-md
-                  bg-linear-to-r from-amber-500 via-amber-400 to-yellow-400 hover:from-amber-400 hover:to-yellow-300
-                  text-slate-950 border border-amber-300/80 shadow-amber-500/25 animate-pulse hover:animate-none"
-                title="Claim +50 XP & mark unit completed"
+                className="flex items-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold
+                  transition-colors cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white"
               >
-                <Zap className="w-4 h-4 fill-slate-950 text-slate-950" />
-                <span>⚡ Claim +50 XP</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Mark as complete</span>
               </button>
             )}
           </div>
@@ -752,20 +752,20 @@ export const LessonContentPanel: React.FC<LessonContentPanelProps> = ({
           <button
             onClick={() => {
               if (!isCompleted) {
-                toast.warning('🔒 XP Reward Pending! Please click "⚡ Claim +50 XP" to claim your XP before continuing to the next unit!');
+                toast.info('Mark this lesson as complete to open the next one.');
                 return;
               }
               onNextLesson();
             }}
             disabled={!hasNextLesson}
-            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold
+            className={`flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold
               transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed
               ${isNightMode
                 ? 'bg-[#3B82F6] hover:bg-[#2563EB] text-white'
                 : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
               }`}
           >
-            <span>Next Unit</span>
+            <span>Next<span className="hidden sm:inline"> unit</span></span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>

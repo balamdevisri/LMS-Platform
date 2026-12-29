@@ -68,7 +68,10 @@ test('dashboard login and quiz activity update the streak, not only unit claim',
   const here = path.dirname(fileURLToPath(import.meta.url));
   const dash = fs.readFileSync(path.join(here, '../src/pages/dashboard/Dashboard.tsx'), 'utf8');
   assert.match(dash, /checkAndUpdateStreak\(activeUserId\)/);
-  assert.match(dash, /\{streakDays\}<\/b> day streak/);
+  // The number is shown by the dashboard hero.
+  assert.match(dash, /streakDays=\{streakDays\}/);
+  const hero = fs.readFileSync(path.join(here, '../src/components/dashboard/DashboardHero.tsx'), 'utf8');
+  assert.match(hero, /value: streakDays, label: 'day streak'/);
   const svc = fs.readFileSync(path.join(here, '../src/services/achievementService.ts'), 'utf8');
   // incrementStat (quiz/assignment/practice) records streak activity.
   assert.match(svc, /incrementStat[\s\S]{0,300}checkAndUpdateStreak\(userId\)/);

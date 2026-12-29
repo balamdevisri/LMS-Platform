@@ -75,7 +75,7 @@ export function effectiveStreak(
 
 /**
  * Record activity on `todayKey`. Returns the new state and whether this
- * is the first activity of the day (so callers award daily XP once).
+ * is the first activity of the day (so callers greet the student once).
  */
 export function recordStreakActivity(
   stored: Partial<StreakState> | null | undefined,

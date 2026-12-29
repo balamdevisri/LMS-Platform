@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from 'react';
 import { courseTimeService } from '@/services/courseTimeService';
+import { addStudySeconds, flushStudyTime } from '@/services/studentActivityService';
 import { useAuth } from '@/contexts/AuthContext';
 
 export const useCourseTimeTracker = (courseId?: string) => {
@@ -17,6 +18,7 @@ export const useCourseTimeTracker = (courseId?: string) => {
     intervalRef.current = setInterval(() => {
       if (document.visibilityState === 'visible') {
         courseTimeService.trackActiveTime(userId, courseId, 1);
+        addStudySeconds(1, courseId);
       }
     }, 1000);
 
@@ -24,6 +26,7 @@ export const useCourseTimeTracker = (courseId?: string) => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
+      flushStudyTime();
     };
   }, [userId, courseId]);
 };

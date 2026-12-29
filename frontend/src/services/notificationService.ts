@@ -42,17 +42,6 @@ const DEFAULT_ENTERPRISE_NOTIFICATIONS: NotificationItem[] = [
     link: '/dashboard?tab=practice-hub',
     recipientRole: 'all',
   },
-  {
-    id: 'notif_leaderboard_update',
-    title: 'Cohort Leaderboard Live Sync',
-    desc: 'Rankings have been updated with latest XP and module completion metrics.',
-    time: '2h ago',
-    read: true,
-    type: 'achievement',
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-    link: '/dashboard?tab=leaderboard',
-    recipientRole: 'all',
-  },
 ];
 
 class NotificationService {

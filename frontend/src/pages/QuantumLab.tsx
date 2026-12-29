@@ -145,7 +145,6 @@ export function QuantumLab() {
   const [matrix, setMatrix] = useState<string[]>([]);
   const [measured, setMeasured] = useState<string | null>(null);
   const [shots, setShots] = useState<Record<string, number>>({});
-  const [xp, setXp] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [replaying, setReplaying] = useState(false);
 
@@ -207,7 +206,6 @@ export function QuantumLab() {
           const m = MISSIONS.find((item) => item.id === id);
           if (m) {
             setDone((d) => ({ ...d, [id]: true }));
-            setXp((x) => x + m.pts);
           }
         }
       }
@@ -218,7 +216,6 @@ export function QuantumLab() {
         const targetSt = replaySteps(ch.bits, ch.targetSteps);
         if (stateFidelity(st, targetSt) > 0.99) {
           setSolvedChallenges((prev) => ({ ...prev, [ch.id]: true }));
-          setXp((x) => x + ch.pts);
         }
       }
     },
@@ -721,7 +718,7 @@ export function QuantumLab() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-400">
               <Award className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-              {xp} XP ({completedCount}/4)
+              {completedCount} of 4 missions done
             </span>
 
             <button
@@ -1622,9 +1619,6 @@ export function QuantumLab() {
                   <div className="space-y-1">
                     <div className="text-xs font-extrabold flex items-center gap-2">
                       <span>{ch.title}</span>
-                      <span className="text-amber-600 dark:text-amber-400 font-mono">
-                        +{ch.pts} XP
-                      </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                       <Info className="w-3 h-3 shrink-0" />
@@ -1756,10 +1750,7 @@ export function QuantumLab() {
                       )}
                       <div className="text-xs">
                         <div className="font-bold">
-                          {ch.title}{' '}
-                          <span className="text-amber-600 dark:text-amber-400 font-mono">
-                            +{ch.pts} XP
-                          </span>
+                          {ch.title}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">{ch.hint}</div>
                       </div>

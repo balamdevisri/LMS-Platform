@@ -52,11 +52,8 @@ const StudentRosterRowComponent: React.FC<StudentRosterRowProps> = ({
   const id = student.id || student.uid;
   const isGithub = student.provider === 'github.com' || Boolean(student.photoURL?.includes('github')) || student.githubUsername;
   const status = (student.status || (student.approved ? 'approved' : 'pending')).toLowerCase();
-  const perf = student.studentPerformanceSummary;
-
-  const score = perf?.overallScore ?? student.learningScore ?? 85;
-  const attendance = perf?.attendance ?? 92;
-  const isAtRisk = perf?.riskLevel === 'high' || score < 65;
+  const score = student.hasLearningScore ? student.learningScore : undefined;
+  const isAtRisk = score !== undefined && score < 65;
 
   return (
     <tr
@@ -122,9 +119,7 @@ const StudentRosterRowComponent: React.FC<StudentRosterRowProps> = ({
           )}
         </div>
         <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
-          <span className="font-semibold text-sky-700 dark:text-cyan-300">{score}% Score</span>
-          <span>•</span>
-          <span>{attendance}% Attn</span>
+          <span className="font-semibold text-sky-700 dark:text-cyan-300">{score === undefined ? 'No score yet' : `${score}% score`}</span>
         </div>
       </td>
 

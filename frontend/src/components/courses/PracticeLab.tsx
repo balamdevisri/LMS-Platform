@@ -31,14 +31,13 @@ import {
   TestRunner,
   AIReviewProvider
 } from '../../services/practice/practiceEngine';
-import { detectLanguage } from '../../services/compiler/compilerService';
+import { detectLanguage, runsInBrowser } from '../../services/compiler/compilerService';
 import type {
   Challenge,
   Attempt,
   ChallengeProgress,
   AIReviewAspect
 } from '../../services/practice/practiceEngine';
-import { courseService } from '../../services/courseService';
 
 interface PracticeLabProps {
   challengeId?: string;
@@ -182,14 +181,14 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
 
   // Debounced Live Auto-Run on Code Input
   useEffect(() => {
-    if (!isLiveAutoRun || !code.trim() || !activeChallenge || activeTabMobile === 'description') return;
+    if (!isLiveAutoRun || !runsInBrowser(activeLanguage) || !code.trim() || !activeChallenge || activeTabMobile === 'description') return;
 
     const timer = setTimeout(() => {
       codeExecutor.runCode(activeChallenge.id, activeLanguage, code, useCustomInput ? customInput : '').then((res) => {
         setConsoleLogs(res.stdout);
         setExecError(res.stderr);
         setRunTimeMs(res.executionTimeMs);
-        setMemoryUsageMb(res.memoryUsageMb);
+        setMemoryUsageMb(res.memoryUsageMb ?? null);
       });
     }, 300);
 
@@ -622,11 +621,11 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
       } else {
         setConsoleLogs(res.stdout);
         setRunTimeMs(res.executionTimeMs);
-        setMemoryUsageMb(res.memoryUsageMb);
+        setMemoryUsageMb(res.memoryUsageMb ?? null);
       }
     } catch (err: any) {
       setIsRunning(false);
-      setExecError('Mock execution failure. Check syntax.');
+      setExecError(err?.message || 'The code could not be run. Please try again.');
     }
   };
 
@@ -644,6 +643,9 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
     try {
       const summary = await testRunner.runTests(activeChallenge.id, activeLanguage, code);
       setIsSubmitting(false);
+      if (summary.error) setExecError(summary.error);
+      // The tests never ran, so this must not count as an attempt.
+      if (!summary.judged) return;
 
       setTestSummary({
         submitted: true,
@@ -665,8 +667,7 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
         passedCount: summary.passedCount,
         failedCount: summary.failedCount,
         totalCount: summary.totalCount,
-        runTimeMs: 12 + Math.floor(Math.random() * 20),
-        memoryMb: 14.2 + Math.random() * 4
+        runTimeMs: summary.runTimeMs
       };
 
       challengeProvider.addAttempt(activeChallenge.id, newAttempt);
@@ -686,18 +687,7 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
       setLabProgress((prev) => prev ? { ...prev, ...updatedProg } : null);
 
       if (summary.passed) {
-        toast.success(`🎉 All ${summary.passedCount} test cases PASSED! +50 XP Awarded!`);
-        // Award XP using course service
-        courseService.addXPPoints(50);
-        courseService.addXPClaim({
-          id: `lab_claim_${Date.now()}`,
-          title: `Completed Lab: ${activeChallenge.title}`,
-          xp: 50,
-          category: 'AI Terminal Lab',
-          timestamp: new Date().toISOString(),
-          courseId: courseId || 'practice_hub',
-          courseTitle: courseTitle || 'Practice Hub',
-        });
+        toast.success(`🎉 All ${summary.passedCount} test cases passed!`);
         // Log activity
         try {
           const cached = localStorage.getItem('shaivika_user_activities');
@@ -1304,10 +1294,6 @@ export const PracticeLab: React.FC<PracticeLabProps> = ({
           {/* Section Header */}
           <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex items-center justify-between sticky top-0 z-10 select-none">
             <span className="text-[10px] font-extrabold text-sky-400 tracking-widest uppercase">Lab Workspace Status</span>
-            <div className="flex items-center gap-1 bg-amber-950/40 border border-amber-900/60 px-2 py-0.5 rounded text-[10px] font-bold text-amber-400">
-              <Zap className="w-3.5 h-3.5 fill-current text-amber-500" />
-              <span>+50 XP</span>
-            </div>
           </div>
 
           <div className="p-5 space-y-6">

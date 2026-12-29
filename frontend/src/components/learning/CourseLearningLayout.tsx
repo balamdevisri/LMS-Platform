@@ -22,8 +22,14 @@ import { CertificateService } from '@/services/achievementService';
 import { CourseActionConfirmModal } from '../courses/CourseActionConfirmModal';
 import { ExitCourseConfirmationDialog } from './ExitCourseConfirmationDialog';
 import { useCourseExitGuard } from '@/hooks/useCourseExitGuard';
+import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
+import { recordActivity } from '@/services/studentActivityService';
 import { AssessmentQuiz } from './AssessmentQuiz';
 import { buildModuleAssessment } from '@/services/assessmentQuestions';
+
+const AssignmentPortal = lazy(() =>
+  import('../courses/AssignmentPortal').then((m) => ({ default: m.AssignmentPortal }))
+);
 
 const AITutorDrawer = lazy(async () => {
   try {
@@ -58,6 +64,7 @@ function calculateEstimatedDuration(content: string): string {
 interface CourseLearningLayoutProps {
   courseId: string | number;
   courseSlug?: string;
+  courseDuration?: string;
   courseTitle: string;
   modules: ModuleData[];
   onBackToCourse?: () => void;
@@ -78,6 +85,7 @@ interface CourseLearningLayoutProps {
 export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   courseId,
   courseSlug,
+  courseDuration,
   courseTitle,
   modules,
   onBackToCourse,
@@ -404,6 +412,21 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
     setActiveViewMode((prev) => (prev === targetMode ? prev : targetMode));
   }, [selectedLessonId, allLessons]);
 
+  const currentUnit = allLessons.find((l) => String(l.id) === String(selectedLessonId)) as any;
+
+  // Tell the admin's activity view which lessons the student opens.
+  useEffect(() => {
+    if (!isProgressLoaded || !selectedLessonId || isAdmin) return;
+    const lesson = allLessons.find((l) => String(l.id) === String(selectedLessonId));
+    if (!lesson) return;
+    recordActivity({
+      type: 'lesson_opened', ref: `${progressCourseKey}_${selectedLessonId}`,
+      title: lesson.title, course: courseTitle,
+    });
+    // Once per lesson change; the lesson list itself may refresh in between.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isProgressLoaded, selectedLessonId]);
+
   // ── AI Tutor state ─────────────────────────────────────────────────────
   const [isAITutorOpen, setIsAITutorOpen] = useState(false);
 
@@ -451,6 +474,8 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   const progressPercent = allLessons.length > 0
     ? Math.min(100, Math.round((validCompletedCount / allLessons.length) * 100))
     : 0;
+
+  useCourseTimeTracker(progressCourseKey);
 
   const isCourseFullyCompleted = allLessons.length > 0 && allLessons.every((l) =>
     completedLessonIds.some((cId) => String(cId) === String(l.id))
@@ -746,9 +771,9 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   const handleNextLesson = useCallback(() => {
     if (!hasNextLesson) return;
 
-    // Must complete and claim current lesson first
+    // Must complete the current lesson first
     if (!isCompleted) {
-      toast.warning('🔒 XP Reward Pending! Please click "⚡ Claim +50 XP" to claim your XP before continuing to the next lesson!');
+      toast.info('Mark this lesson as complete to open the next one.');
       return;
     }
 
@@ -785,24 +810,13 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       const updated = [...completedLessonIds, selectedLessonId];
       setCompletedLessonIds(updated);
 
-      // Award XP points and log claim
-      try {
-        courseService.addXPPoints(50);
-        courseService.addXPClaim({
-          id: `claim_${Date.now()}`,
-          title: `Unit ${selectedLessonId}: ${activeLessonFull.title}`,
-          xp: 50,
-          category: 'Lesson Completion',
-          timestamp: new Date().toISOString(),
-          courseId: String(courseId),
-          courseTitle: courseTitle,
-        });
-      } catch (err) {
-        console.warn('[CourseLearningLayout] Local XP award notice:', err);
-      }
-
       try { new AchievementService().checkAndUpdateStreak(studentUid); } catch {}
-      toast.success('🎉 +50 XP Claimed! Unit marked as complete!');
+      recordActivity({
+        type: 'lesson_completed', ref: `${progressCourseKey}_${selectedLessonId}`,
+        title: allLessons.find((l) => String(l.id) === String(selectedLessonId))?.title || 'Lesson',
+        course: courseTitle,
+      });
+      toast.success('Lesson complete. Well done!');
 
       try {
         localStorage.setItem(completedKey, JSON.stringify(updated));
@@ -916,6 +930,9 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         completedCount={validCompletedCount}
         totalCount={allLessons.length}
         isNightMode={isNightMode}
+        userId={studentUid}
+        courseId={progressCourseKey}
+        courseDuration={courseDuration}
       />
 
       {/* Main body */}
@@ -1031,6 +1048,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 readingContent: activeLessonFull.content,
                 conceptTheory: activeLessonFull.content,
                 shortDescription: activeLessonFull.shortDescription,
+                duration: activeLessonFull.duration,
                 topicImageUrl: activeLessonFull.topicImageUrl,
                 themeColor: activeLessonFull.themeColor,
                 themeIcon: activeLessonFull.themeIcon,
@@ -1051,6 +1069,27 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
               isNightMode={isNightMode}
               mode="student"
             />
+            {String(currentUnit?.type || '').toLowerCase() === 'assignment' && (
+              <section className="px-4 sm:px-8 pb-10 max-w-5xl mx-auto" aria-label="Submit your assignment">
+                <Suspense fallback={<p className="text-sm text-slate-500">Loading the assignment...</p>}>
+                  <AssignmentPortal
+                    key={String(selectedLessonId)}
+                    assignmentId={String(selectedLessonId)}
+                    assignmentTitle={currentUnit.title}
+                    courseId={progressCourseKey}
+                    courseTitle={courseTitle}
+                    dueDate={currentUnit.assignmentDeadline || undefined}
+                    maxMarks={currentUnit.assignmentMaxMarks || 100}
+                    passingMarks={Math.round((currentUnit.assignmentMaxMarks || 100) * 0.7)}
+                    instructions={currentUnit.assignmentInstructions || undefined}
+                    allowedTypes={currentUnit.assignmentAllowedTypes
+                      ? String(currentUnit.assignmentAllowedTypes).split(',').map((s: string) => s.trim().toLowerCase()).filter(Boolean)
+                      : undefined}
+                    onSubmitted={isCompleted ? undefined : handleMarkComplete}
+                  />
+                </Suspense>
+              </section>
+            )}
             </>
           )}
 

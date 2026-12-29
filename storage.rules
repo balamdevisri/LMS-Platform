@@ -26,6 +26,17 @@ service firebase.storage {
         && request.resource.contentType.matches('application/json.*');
     }
 
+    // Files handed in with assignments: the student writes and reads their own,
+    // admins read all of them.
+    match /assignment-submissions/{userId}/{folder}/{fileName} {
+      allow read: if request.auth != null
+        && (request.auth.uid == userId || isAdminOrInstructor());
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentDisposition == 'attachment';
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

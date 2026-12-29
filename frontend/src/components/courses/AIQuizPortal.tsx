@@ -283,7 +283,7 @@ export const AIQuizPortal: React.FC<AIQuizPortalProps> = ({
     const isCorrect = compareAnswers(studentAns, q.answer);
 
     if (isCorrect) {
-      toast.success('Correct answer! +10 XP');
+      toast.success('Correct answer!');
     } else {
       toast.error('Incorrect answer. Review explanation.');
     }

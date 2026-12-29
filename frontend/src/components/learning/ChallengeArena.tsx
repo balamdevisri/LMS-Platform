@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Copy, ArrowLeft, Lightbulb, CheckCircle2, AlertCircle, Zap, Code2, Sparkles } from 'lucide-react';
+import { Copy, ArrowLeft, Lightbulb, CheckCircle2, AlertCircle, Code2, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { soundService } from '@/services/soundService';
 import type { Challenge } from '@/services/challengeEngine';
@@ -42,8 +42,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
   const [showFeedback, setShowFeedback] = useState<'idle' | 'correct' | 'incorrect'>('idle');
   const [showHint, setShowHint] = useState(false);
 
-  const [showXPClaimedFeedback, setShowXPClaimedFeedback] = useState(false);
-  const isInitialCompletedRef = React.useRef(isCompleted);
 
   // Gamified progression state
   const [revealedStageCount, setRevealedStageCount] = useState(1);
@@ -87,8 +85,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
     }
 
     setShowHint(false);
-    isInitialCompletedRef.current = isCompleted;
-    setShowXPClaimedFeedback(false);
 
     // Reset progression states
     setShowExampleExplanation(false);
@@ -99,17 +95,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
       setShuffledOptions([...challenge.options].sort(() => Math.random() - 0.5));
     }
   }, [challenge, totalContentStages, challengeStorageKey, isCompleted]);
-
-  useEffect(() => {
-    if (isCompleted && !isInitialCompletedRef.current) {
-      setShowXPClaimedFeedback(true);
-      const timer = setTimeout(() => {
-        setShowXPClaimedFeedback(false);
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-    isInitialCompletedRef.current = isCompleted;
-  }, [isCompleted]);
 
   const isLockedIn = isCompleted || showFeedback === 'correct';
 
@@ -170,9 +155,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
         console.error('Failed to save challenge answer', err);
       }
 
-      const diff = challenge.difficulty || 'Easy';
-      const xp = diff.toLowerCase() === 'easy' ? 10 : diff.toLowerCase() === 'medium' ? 20 : 30;
-      toast.success(`✓ Challenge complete! +${xp} XP awarded.`);
+      toast.success('Challenge complete!');
     } else {
       setShowFeedback('incorrect');
       soundService.play('error');
@@ -220,9 +203,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10.5px]">
-            <span className="px-3 py-1.5 font-black bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 rounded-xl text-amber-600 dark:text-amber-400 shadow-2xs">
-              ⚡ +50 XP
-            </span>
             <span className="px-3 py-1.5 font-bold bg-slate-100 dark:bg-slate-955 border border-slate-200 dark:border-slate-850 rounded-xl text-slate-600 dark:text-slate-400">
               ⏱ {(challenge as any).duration || '15 mins'}
             </span>
@@ -354,7 +334,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                   READING GUIDE COMPLETE
                 </h4>
                 <p className="text-xs sm:text-sm font-heading font-extrabold text-slate-900 dark:text-slate-200">
-                  Complete the 💻 TRY IT OUT challenge below to earn your XP!
+                  Complete the 💻 TRY IT OUT challenge below to finish this lesson.
                 </p>
               </div>
             </div>
@@ -629,12 +609,6 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                   <span>✓ CHALLENGE COMPLETE!</span>
                 </div>
                 
-                <div className="py-2">
-                  <span className="text-2xl sm:text-3xl font-black text-amber-500 dark:text-amber-400 font-mono tracking-wide">
-                    +{challenge.difficulty?.toLowerCase() === 'easy' ? 10 : challenge.difficulty?.toLowerCase() === 'medium' ? 20 : challenge.difficulty?.toLowerCase() === 'hard' ? 30 : 10} XP
-                  </span>
-                </div>
-
                 <div className="text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-sans font-medium">
                   Outstanding job! You've successfully passed this mission challenge.
                 </div>
@@ -643,7 +617,7 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                     onClick={() => {
                       if (!isCompleted) {
                         onToggleComplete();
-                        toast.success('🎉 +50 XP Claimed! Lesson marked as completed!');
+                        toast.success('Lesson complete. Well done!');
                       }
                     }}
                     disabled={isCompleted}
@@ -656,22 +630,15 @@ export const ChallengeArena: React.FC<ChallengeArenaProps> = ({
                     {isCompleted ? (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span>✓ XP Claimed (+50 XP)</span>
+                        <span>Completed</span>
                       </>
                     ) : (
                       <>
-                        <Zap className="w-4 h-4 text-slate-950 fill-current" />
-                        <span>⚡ Claim +50 XP</span>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Mark as complete</span>
                       </>
                     )}
                   </button>
-
-                  {showXPClaimedFeedback && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-amber-500 text-slate-950 text-[10.5px] font-black py-1 px-3 rounded-full flex items-center gap-1 shadow-md uppercase tracking-wider select-none pointer-events-none animate-xp-float z-50">
-                      <Zap className="w-3 h-3 fill-slate-950" />
-                      <span>⚡ +50 XP CLAIMED</span>
-                    </div>
-                  )}
 
                   {hasNextLesson && (
                     <button

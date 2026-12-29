@@ -36,7 +36,7 @@ export const LearningPathsPage: React.FC = () => (
 
 export const ChallengesHubPage: React.FC = () => (
   <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-4xl">
-    <SEOHead title="Quantum & Electronics Challenges | KaizenQ" description="Solve target-state quantum challenges and earn XP." />
+    <SEOHead title="Quantum & Electronics Challenges | KaizenQ" description="Solve target-state quantum challenges." />
     <header className="space-y-1 pb-4 border-b border-slate-200/60 dark:border-slate-800/70">
       <h1 className="font-heading text-2xl sm:text-3xl font-extrabold flex items-center gap-2">
         <Target className="w-6 h-6 text-amber-500 dark:text-cyan-400" />
@@ -45,11 +45,10 @@ export const ChallengesHubPage: React.FC = () => (
       <p className="text-sm text-slate-600 dark:text-slate-300">Launch Circuit Studio in Challenge mode to complete these missions.</p>
     </header>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {[...MISSIONS, ...PAR_CHALLENGES.map((c) => ({ id: c.id, title: `${c.title} (Par ${c.par})`, pts: c.pts, hint: c.hint }))].map((m) => (
+      {[...MISSIONS, ...PAR_CHALLENGES.map((c) => ({ id: c.id, title: `${c.title} (Par ${c.par})`, hint: c.hint }))].map((m) => (
         <div key={m.id} className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800/80 space-y-1">
           <div className="flex items-center justify-between text-xs font-bold">
             <span>{m.title}</span>
-            <span className="font-mono text-amber-600 dark:text-amber-300">+{m.pts} XP</span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.hint}</p>
         </div>

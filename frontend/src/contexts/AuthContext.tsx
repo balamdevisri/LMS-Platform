@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { isFirebaseConfigured } from '@/lib/firebaseConfig';
 import { API_BASE_URL, API_CONFIGURED } from '@/config/api';
@@ -41,6 +41,25 @@ const loadAuth = (): Promise<AuthModules> => {
     }));
   }
   return authModulesPromise;
+};
+
+// Open the connection to the sign-in servers before the click, so the first
+// request skips DNS and TLS. Browsers drop unused connections after ~10s,
+// hence the re-warm.
+const AUTH_ORIGINS = ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'];
+let lastWarmAt = 0;
+const warmAuthConnection = () => {
+  const now = Date.now();
+  if (now - lastWarmAt < 10_000) return;
+  lastWarmAt = now;
+  AUTH_ORIGINS.forEach((href) => {
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = href;
+    link.crossOrigin = 'anonymous';
+    document.head.appendChild(link);
+    setTimeout(() => link.remove(), 10_000);
+  });
 };
 
 let firebaseModulesPromise: Promise<FirebaseModules> | null = null;
@@ -166,6 +185,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [loading, setLoading] = useState<boolean>(true);
 
+  // True while login/signup/GitHub is running. Those flows resolve the user
+  // themselves, with the right role and name; letting onAuthStateChanged do it
+  // too doubled every profile read and write.
+  const explicitAuthRef = useRef(false);
+  const runExplicitAuth = async <T,>(flow: () => Promise<T>): Promise<T> => {
+    explicitAuthRef.current = true;
+    try {
+      return await flow();
+    } finally {
+      explicitAuthRef.current = false;
+    }
+  };
+
   const persistSession = (profile: UserProfile, authUser: AuthUser, token: string) => {
     setUserProfile(profile);
     setUser(authUser);
@@ -278,9 +310,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Sync token & Firestore profile in the background so authentication never blocks UI navigation
     void (async () => {
       try {
-        const freshToken = await fbUser.getIdToken().catch(() => cachedToken);
         let firestoreProfile: Partial<UserProfile> = {};
-        const { db, firestore } = await loadFirebase().catch(() => ({ db: null, firestore: null as any }));
+        const [freshToken, { db, firestore }] = await Promise.all([
+          fbUser.getIdToken().catch(() => cachedToken),
+          loadFirebase().catch(() => ({ db: null, firestore: null as any })),
+        ]);
         if (db) {
           try {
             const snap = await firestore.getDoc(firestore.doc(db, 'profiles', fbUser.uid));
@@ -375,7 +409,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
 
         const unsubFb = auth.onAuthStateChanged(firebaseAuth, async (fbUser) => {
-          if (!isMounted) return;
+          if (!isMounted || explicitAuthRef.current) return;
           if (!fbUser) {
             // Clear stale Firebase-backed cached sessions so protected admin routes
             // never appear authenticated when Firebase Auth has no active user.
@@ -446,13 +480,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? await loadAuth()
       : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
-      const cred = await auth.createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
-      await auth.updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
-      await auth.sendEmailVerification(cred.user).catch(() => {});
-      await resolveFirebaseUser(cred.user, resolvedRole, extraProfile?.githubUsername, {
-        ...extraProfile,
-        fullName: name.trim(),
-        name: name.trim(),
+      await runExplicitAuth(async () => {
+        const cred = await auth.createUserWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+        // The student should not wait for these two; the name is already in
+        // the profile saved below.
+        void auth.updateProfile(cred.user, { displayName: name.trim() }).catch(() => {});
+        void auth.sendEmailVerification(cred.user).catch(() => {});
+        await resolveFirebaseUser(cred.user, resolvedRole, extraProfile?.githubUsername, {
+          ...extraProfile,
+          fullName: name.trim(),
+          name: name.trim(),
+        });
       });
       return;
     }
@@ -483,8 +521,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : { auth: null as any, firebaseAuth: null };
     if (firebaseAuth) {
       try {
-        const cred = await auth.signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
-        return await resolveFirebaseUser(cred.user);
+        return await runExplicitAuth(async () => {
+          const cred = await auth.signInWithEmailAndPassword(firebaseAuth, cleanEmail, password);
+          return resolveFirebaseUser(cred.user);
+        });
       } catch (err: any) {
         if (!API_CONFIGURED || (!cleanEmail.endsWith('@kaizenq.in') && !isAdminUserEmail(cleanEmail))) {
           throw err;
@@ -545,7 +585,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Warm the Firebase chunks before the user clicks, so the GitHub popup
   // opens instantly inside the click gesture (no popup-blocker delay).
   const preloadAuth = () => {
-    if (isFirebaseConfigured) void loadAuth().catch(() => {});
+    if (!isFirebaseConfigured) return;
+    warmAuthConnection();
+    void loadAuth().catch(() => {});
   };
 
   const signInWithGithub = async (
@@ -571,9 +613,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       localStorage.setItem('kaizenq_github_role', role);
     } catch {}
-    const result = await auth.signInWithPopup(firebaseAuth, githubAuthProvider);
-    const ghUsername = (auth.getAdditionalUserInfo(result)?.username as string) || undefined;
-    return resolveFirebaseUser(result.user, role, ghUsername);
+    return runExplicitAuth(async () => {
+      const result = await auth.signInWithPopup(firebaseAuth, githubAuthProvider);
+      const ghUsername = (auth.getAdditionalUserInfo(result)?.username as string) || undefined;
+      return resolveFirebaseUser(result.user, role, ghUsername);
+    });
   };
 
   // Student explicitly connects GitHub with `repo` scope so admin can see

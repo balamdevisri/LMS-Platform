@@ -137,7 +137,7 @@ export const CourseSidebar: React.FC<CourseSidebarProps> = ({
           </div>
           <div className="flex items-center gap-2.5">
             <Check className="w-4 h-4 text-emerald-600" />
-            <span>5-15s Focus Timers & Gamified XP Rewards</span>
+            <span>Time spent tracked for every course</span>
           </div>
           <div className="flex items-center gap-2.5">
             <Check className="w-4 h-4 text-emerald-600" />

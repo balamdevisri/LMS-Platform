@@ -239,6 +239,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
         { name: 'Internships', href: '/dashboard?tab=internships', icon: Briefcase },
         { name: 'Courses', href: '/dashboard/courses', icon: BookOpen },
+        { name: 'Assignments', href: '/dashboard?tab=assignments', icon: ClipboardList },
         { name: 'Practice IDE', href: '/dashboard/practice-lab', icon: Terminal },
         { name: 'Quantum Lab', href: '/dashboard?tab=quantum-lab', icon: Atom },
         { name: 'Interview Prep', href: '/dashboard?tab=interview-prep', icon: HelpCircle },

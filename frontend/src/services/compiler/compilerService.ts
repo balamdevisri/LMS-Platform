@@ -1,8 +1,12 @@
 /**
- * Multi-Language Intelligent Compiler & Auto-Detection Service
- * Supports 16+ languages with real cloud compilation (Judge0 CE / Wandbox)
- * and in-browser local fallback for zero latency JS/TS execution.
+ * Runs student code in every language the Practice IDE offers.
+ * - Python, JavaScript, TypeScript and SQL run inside the browser, in a worker
+ *   where possible, so they are quick and do not depend on an outside service.
+ * - HTML, CSS and React render as a live preview.
+ * - Compiled languages go to public online compilers (see cloudRunner.ts).
  */
+import { runInBrowser, runSql, RunnerUnavailableError } from './browserRunner';
+import { runInCloud } from './cloudRunner';
 
 export interface LanguageConfig {
   key: string;
@@ -34,6 +38,8 @@ export interface CompilationResult {
   exitCode?: number;
   detectedLanguage?: string;
   previewHtml?: string;
+  /** True when no compiler could be reached, so the code itself was never judged. */
+  serviceUnavailable?: boolean;
   engine: 'judge0' | 'wandbox' | 'local';
 }
 
@@ -715,164 +721,21 @@ export function detectLanguage(code: string): DetectedLanguage {
   };
 }
 
-/**
- * Execute in browser using safe sandbox for JavaScript / TypeScript
- */
-function runLocalJavaScript(code: string, stdin?: string): CompilationResult {
-  const startTime = performance.now();
-  const logs: string[] = [];
-  const errors: string[] = [];
+const BROWSER_LANGUAGES = new Set(['python', 'javascript', 'typescript', 'sql']);
 
-  const originalLog = console.log;
-  const originalError = console.error;
-  const originalWarn = console.warn;
-  const originalInfo = console.info;
+/** True when the language runs on the student's own device, without a server. */
+export const runsInBrowser = (langKey: string): boolean => BROWSER_LANGUAGES.has(langKey);
 
-  try {
-    console.log = (...args: any[]) => {
-      logs.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-    };
-    console.error = (...args: any[]) => {
-      errors.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-    };
-    console.warn = (...args: any[]) => {
-      logs.push('[WARN] ' + args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-    };
-    console.info = (...args: any[]) => {
-      logs.push('[INFO] ' + args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-    };
+/** True when "running" the language means drawing a web page preview. */
+export const isPreviewLanguage = (langKey: string): boolean =>
+  langKey === 'html' || langKey === 'css' || langKey === 'react';
 
-    // Clean TypeScript type syntax for browser execution
-    const jsCode = code
-      .replace(/:\s*(string|number|boolean|any|void|unknown|never|object|Array<[^>]+>|string\[\]|number\[\])/g, '')
-      .replace(/interface\s+\w+\s*\{[\s\S]*?\}/g, '')
-      .replace(/type\s+\w+\s*=[\s\S]*?;/g, '');
-
-    const runner = new Function('input', `
-      'use strict';
-      try {
-        ${jsCode}
-      } catch(err) {
-        console.error(err.message || String(err));
-      }
-    `);
-
-    runner(stdin);
-    const executionTimeMs = Math.round(performance.now() - startTime);
-
-    let stdout = logs.join('\n');
-    if (!stdout && errors.length === 0) {
-      stdout = 'Program executed successfully with zero stdout output.';
-    }
-
-    return {
-      success: errors.length === 0,
-      stdout,
-      stderr: errors.length > 0 ? errors.join('\n') : null,
-      compileOutput: null,
-      executionTimeMs: Math.max(1, executionTimeMs),
-      engine: 'local',
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      stdout: logs.join('\n'),
-      stderr: `Runtime Exception: ${err.message || String(err)}`,
-      compileOutput: null,
-      executionTimeMs: Math.round(performance.now() - startTime),
-      engine: 'local',
-    };
-  } finally {
-    console.log = originalLog;
-    console.error = originalError;
-    console.warn = originalWarn;
-    console.info = originalInfo;
+function buildPreview(langKey: string, sourceCode: string): string {
+  if (langKey === 'html') return sourceCode;
+  if (langKey === 'css') {
+    return `<!DOCTYPE html><html><head><style>${sourceCode}</style></head><body><div class="preview-card"><h1>KaizenQ CSS Preview</h1><p>Your CSS rules are applied live to this preview container.</p><button>Sample Button</button></div></body></html>`;
   }
-}
-
-const EXECUTION_CACHE = new Map<string, CompilationResult>();
-const MAX_CACHE_ENTRIES = 40;
-
-function getCachedResult(key: string): CompilationResult | undefined {
-  const hit = EXECUTION_CACHE.get(key);
-  if (!hit) return undefined;
-  EXECUTION_CACHE.delete(key);
-  EXECUTION_CACHE.set(key, hit);
-  return hit;
-}
-
-function setCachedResult(key: string, value: CompilationResult): void {
-  if (EXECUTION_CACHE.size >= MAX_CACHE_ENTRIES) {
-    const oldest = EXECUTION_CACHE.keys().next().value;
-    if (oldest !== undefined) EXECUTION_CACHE.delete(oldest);
-  }
-  EXECUTION_CACHE.set(key, value);
-}
-
-/**
- * Compile and run code across all supported languages with Instant Local JS/TS,
- * In-Memory Cache, Judge0 CE (8s timeout), and Wandbox Fallback
- */
-export async function compileAndExecute(
-  sourceCode: string,
-  targetLangKey: string,
-  stdin?: string,
-  externalSignal?: AbortSignal
-): Promise<CompilationResult> {
-  const startTime = performance.now();
-  const trimmed = sourceCode.trim();
-
-  if (!trimmed) {
-    return {
-      success: false,
-      stdout: '',
-      stderr: 'Compilation Error: Source code cannot be empty.',
-      compileOutput: null,
-      executionTimeMs: 0,
-      engine: 'local',
-    };
-  }
-
-  // Resolve config or fallback
-  const config = SUPPORTED_LANGUAGES[targetLangKey] || SUPPORTED_LANGUAGES.python;
-  const cacheKey = `${config.key}::${stdin || ''}::${sourceCode}`;
-  const cached = getCachedResult(cacheKey);
-  if (cached) {
-    return { ...cached, executionTimeMs: Math.max(1, cached.executionTimeMs) };
-  }
-
-  // 0. Instant (<2ms) Local Sandbox for HTML / CSS / React.js
-  if (config.key === 'html') {
-    const res: CompilationResult = {
-      success: true,
-      stdout: 'Live HTML preview rendered.',
-      stderr: null,
-      compileOutput: null,
-      executionTimeMs: 1,
-      previewHtml: sourceCode,
-      engine: 'local',
-    };
-    setCachedResult(cacheKey, res);
-    return res;
-  }
-
-  if (config.key === 'css') {
-    const cssDoc = `<!DOCTYPE html><html><head><style>${sourceCode}</style></head><body><div class="preview-card"><h1>KaizenQ CSS Preview</h1><p>Your CSS rules are applied live to this preview container.</p><button>Sample Button</button></div></body></html>`;
-    const res: CompilationResult = {
-      success: true,
-      stdout: 'Live CSS preview rendered.',
-      stderr: null,
-      compileOutput: null,
-      executionTimeMs: 1,
-      previewHtml: cssDoc,
-      engine: 'local',
-    };
-    setCachedResult(cacheKey, res);
-    return res;
-  }
-
-  if (config.key === 'react') {
-    const cleanedReact = sourceCode
+  const cleanedReact = sourceCode
       .replace(/^\s*import\s+.*?;\s*$/gm, '')
       .replace(/export\s+default\s+/g, '');
     const reactDoc = `<!DOCTYPE html>
@@ -895,202 +758,88 @@ export async function compileAndExecute(
   </script>
 </body>
 </html>`;
-    const res: CompilationResult = {
-      success: true,
-      stdout: 'Live React.js preview rendered.',
-      stderr: null,
-      compileOutput: null,
-      executionTimeMs: 2,
-      previewHtml: reactDoc,
-      engine: 'local',
-    };
-    setCachedResult(cacheKey, res);
-    return res;
+  return reactDoc;
+}
+
+const localResult = (partial: Partial<CompilationResult>): CompilationResult => ({
+  success: true,
+  stdout: '',
+  stderr: null,
+  compileOutput: null,
+  executionTimeMs: 0,
+  engine: 'local',
+  ...partial,
+});
+
+/** Turns TypeScript into JavaScript, or returns the syntax errors. */
+async function compileTypeScript(source: string): Promise<{ code: string; error: string | null }> {
+  const { default: ts } = await import('typescript');
+  const out = ts.transpileModule(source, {
+    reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  const errors = (out.diagnostics || []).map((d) => {
+    const text = ts.flattenDiagnosticMessageText(d.messageText, '\n');
+    if (!d.file || d.start === undefined) return text;
+    return `index.ts line ${d.file.getLineAndCharacterOfPosition(d.start).line + 1}: ${text}`;
+  });
+  return { code: out.outputText, error: errors.length ? errors.join('\n') : null };
+}
+
+/**
+ * Runs code and returns what it printed. Rejects with an AbortError when
+ * `signal` is aborted; every other failure is reported in the result.
+ */
+export async function compileAndExecute(
+  sourceCode: string,
+  targetLangKey: string,
+  stdin = '',
+  signal?: AbortSignal,
+  onStatus?: (text: string) => void
+): Promise<CompilationResult> {
+  if (!sourceCode.trim()) {
+    return localResult({ success: false, stderr: 'There is no code to run yet.' });
   }
+  const config = SUPPORTED_LANGUAGES[targetLangKey] || SUPPORTED_LANGUAGES.python;
 
-  // 0. Instant (<2ms) Local Sandbox for JavaScript / TypeScript when no Node-specific imports exist
-  if (
-    (config.key === 'javascript' || config.key === 'typescript') &&
-    !/\brequire\s*\(|\bimport\s+.*\s+from\b|\bprocess\.stdin\b/.test(sourceCode)
-  ) {
-    const localRes = runLocalJavaScript(sourceCode, stdin);
-    setCachedResult(cacheKey, localRes);
-    return localRes;
-  }
-
-  // 1. Try Primary Cloud Compiler: Judge0 CE (with 5.5s timeout + external cancellation)
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5500);
-    const onExternalAbort = () => controller.abort();
-    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-
-    const judgeResponse = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        source_code: sourceCode,
-        language_id: config.judge0Id,
-        stdin: stdin || undefined,
-      }),
+  if (isPreviewLanguage(config.key)) {
+    return localResult({
+      stdout: 'Preview updated.',
+      executionTimeMs: 1,
+      previewHtml: buildPreview(config.key, sourceCode),
     });
-    clearTimeout(timeoutId);
-    externalSignal?.removeEventListener('abort', onExternalAbort);
-
-    if (judgeResponse.ok) {
-      const data = await judgeResponse.json();
-      const endTime = performance.now();
-      const elapsed = Math.round(endTime - startTime);
-
-      const stdout = data.stdout || '';
-      const stderr = data.stderr || null;
-      const compileOutput = data.compile_output || null;
-      const statusId = data.status?.id; // 3 = Accepted
-      const statusDesc = data.status?.description;
-
-      let finalStderr = stderr;
-      if (compileOutput && !finalStderr) {
-        finalStderr = compileOutput;
-      } else if (statusId && statusId > 3 && !finalStderr) {
-        finalStderr = `${statusDesc || 'Execution terminated'}${data.message ? ': ' + data.message : ''}`;
-      }
-
-      const finalResult: CompilationResult = {
-        success: !finalStderr && statusId === 3,
-        stdout,
-        stderr: finalStderr,
-        compileOutput,
-        executionTimeMs: data.time ? Math.round(parseFloat(data.time) * 1000) : elapsed,
-        memoryKb: data.memory,
-        exitCode: data.exit_code,
-        engine: 'judge0',
-      };
-      setCachedResult(cacheKey, finalResult);
-      return finalResult;
-    }
-  } catch (err) {
-    if (externalSignal?.aborted) {
-      throw err;
-    }
-    console.warn('[CompilerService] Judge0 CE attempt failed, trying fallback...', err);
   }
 
-  // 2. Secondary Cloud Compiler: Wandbox (for C / C++) with 8s timeout & cache
-  if (config.wandboxCompiler) {
+  if (runsInBrowser(config.key)) {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      const wandboxResponse = await fetch('https://wandbox.org/api/compile.json', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          compiler: config.wandboxCompiler,
-          code: sourceCode,
-          stdin: stdin || undefined,
-        }),
-      });
-      clearTimeout(timeoutId);
-
-      if (wandboxResponse.ok) {
-        const wbData = await wandboxResponse.json();
-        const elapsed = Math.round(performance.now() - startTime);
-        const wbRes: CompilationResult = {
-          success: wbData.status === '0' || wbData.status === 0,
-          stdout: wbData.program_output || wbData.program_message || '',
-          stderr: wbData.compiler_error || null,
-          compileOutput: wbData.compiler_message || null,
-          executionTimeMs: elapsed,
-          engine: 'wandbox',
-        };
-        setCachedResult(cacheKey, wbRes);
-        return wbRes;
+      let code = sourceCode;
+      if (config.key === 'typescript') {
+        const compiled = await compileTypeScript(sourceCode);
+        if (compiled.error) return localResult({ success: false, compileOutput: compiled.error });
+        code = compiled.code;
       }
-    } catch (wbErr) {
-      console.warn('[CompilerService] Wandbox attempt failed...', wbErr);
+      const run =
+        config.key === 'sql'
+          ? await runSql(code)
+          : await runInBrowser(
+              config.key === 'python' ? 'python' : 'javascript',
+              code,
+              stdin,
+              signal,
+              onStatus
+            );
+      return localResult({
+        success: !run.error,
+        stdout: run.stdout,
+        stderr: run.error,
+        executionTimeMs: Math.max(1, Math.round(run.timeMs)),
+      });
+    } catch (err) {
+      if (!(err instanceof RunnerUnavailableError)) throw err;
+      console.warn('[compiler] Browser runtime unavailable, using the online compiler', err);
     }
   }
 
-  // 2.5. Fast Universal Fallback: Piston API
-  const PISTON_LANG_MAP: Record<string, { language: string; version: string }> = {
-    python: { language: 'python', version: '3.10.0' },
-    javascript: { language: 'javascript', version: '18.15.0' },
-    typescript: { language: 'typescript', version: '5.0.3' },
-    java: { language: 'java', version: '15.0.2' },
-    c: { language: 'c', version: '10.2.0' },
-    cpp: { language: 'c++', version: '10.2.0' },
-    go: { language: 'go', version: '1.16.2' },
-    rust: { language: 'rust', version: '1.68.2' },
-    csharp: { language: 'csharp', version: '6.12.0' },
-    php: { language: 'php', version: '8.2.3' },
-    ruby: { language: 'ruby', version: '3.0.1' },
-    bash: { language: 'bash', version: '5.2.0' },
-    kotlin: { language: 'kotlin', version: '1.8.20' },
-    swift: { language: 'swift', version: '5.3.3' },
-    dart: { language: 'dart', version: '2.19.6' },
-  };
-  const pistonTarget = PISTON_LANG_MAP[config.key];
-  if (pistonTarget && !externalSignal?.aborted) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
-      const onExternalAbort = () => controller.abort();
-      externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
-
-      const pistonResp = await fetch('https://emkc.org/api/v2/piston/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          language: pistonTarget.language,
-          version: pistonTarget.version,
-          files: [{ name: config.file, content: sourceCode }],
-          stdin: stdin || '',
-        }),
-      });
-      clearTimeout(timeoutId);
-      externalSignal?.removeEventListener('abort', onExternalAbort);
-
-      if (pistonResp.ok) {
-        const pData = await pistonResp.json();
-        const run = pData.run || {};
-        const compile = pData.compile || {};
-        const elapsed = Math.round(performance.now() - startTime);
-        const compileErr = compile.stderr || compile.output || null;
-        const runStderr = run.stderr || null;
-        const finalStderr = runStderr || (compile.code && compile.code !== 0 ? compileErr : null);
-        const pRes: CompilationResult = {
-          success: !finalStderr && (run.code === 0 || run.code === undefined),
-          stdout: run.stdout || '',
-          stderr: finalStderr,
-          compileOutput: compile.code && compile.code !== 0 ? compileErr : null,
-          executionTimeMs: elapsed,
-          exitCode: run.code,
-          engine: 'local',
-        };
-        setCachedResult(cacheKey, pRes);
-        return pRes;
-      }
-    } catch (pErr) {
-      if (externalSignal?.aborted) throw pErr;
-      console.warn('[CompilerService] Piston fallback failed...', pErr);
-    }
-  }
-
-  // 3. In-Browser Safe Fallback for JavaScript / TypeScript
-  if (targetLangKey === 'javascript' || targetLangKey === 'typescript') {
-    return runLocalJavaScript(sourceCode, stdin);
-  }
-
-  // 4. If all network endpoints are unreachable, return descriptive error
-  const elapsed = Math.round(performance.now() - startTime);
-  return {
-    success: false,
-    stdout: '',
-    stderr: `Network Error: Could not connect to remote compilation cluster for ${config.name}. Check your internet connection.`,
-    compileOutput: null,
-    executionTimeMs: elapsed,
-    engine: 'local',
-  };
+  onStatus?.(`Compiling ${config.name} online`);
+  return runInCloud(sourceCode, config, stdin, signal);
 }

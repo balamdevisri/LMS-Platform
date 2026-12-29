@@ -8,16 +8,11 @@ import {
   CheckCircle2,
   PlayCircle,
   ChevronRight,
-  Bot,
   Download,
   ExternalLink,
   Users,
   Link2,
-  Flame,
-  Zap,
   Sparkles,
-  Target,
-  ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,7 +20,12 @@ import { useCourses } from '@/contexts/CourseContext';
 import { API_BASE_URL } from '@/config/api';
 import { CertificateService, AchievementService } from '@/services/achievementService';
 import type { Certificate } from '@/services/achievementService';
-import { courseService, clampProgressPercent } from '@/services/courseService';
+import { courseService, clampProgressPercent, resolveCourseSlug } from '@/services/courseService';
+import { assignmentService, type AssignmentSubmission } from '@/services/assignmentService';
+import { StudentAssignmentList, collectAssignments } from '@/components/dashboard/StudentAssignmentList';
+import { getCourseResume } from '@/utils/courseResume';
+import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { EnrolledCourseCard } from '@/components/dashboard/EnrolledCourseCard';
 import { recommendCourses } from '@/utils/courseRecommendations';
 import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
 import type { ICourse } from '../../../../shared/types/course';
@@ -225,10 +225,28 @@ export const Dashboard: React.FC = () => {
     id: string;
     title: string;
     courseId: string;
+    courseTitle?: string;
     dueDate?: string;
+    instructions?: string;
+    maxMarks?: number;
   } | null>(null);
+  const [mySubmissions, setMySubmissions] = useState<AssignmentSubmission[]>([]);
+
+  // Also refreshes when the assignment window closes, to show the new status.
+  useEffect(() => {
+    if (currentTab !== 'assignments' || !user?.uid || selectedAssignmentForPortal) return;
+    let active = true;
+    assignmentService
+      .getSubmissionsForStudent(user.uid)
+      .then((list) => active && setMySubmissions(list))
+      .catch((err) => console.warn('[Dashboard] Could not load assignments', err));
+    return () => {
+      active = false;
+    };
+  }, [currentTab, user?.uid, selectedAssignmentForPortal]);
 
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
+  const [showAllCourses, setShowAllCourses] = useState(false);
 
   const [aiLessonContext, setAiLessonContext] = useState<{
     courseId: string;
@@ -778,61 +796,10 @@ export const Dashboard: React.FC = () => {
     activeLearningCourses = coursesProgress.slice(0, 2);
   }
 
-  // Collect all assignments
-  const upcomingAssignments: {
-    unit: any;
-    courseTitle: string;
-    courseId: string | number;
-  }[] = [];
-  courses.forEach((c) => {
-    (c.modules || []).forEach((m: any) => {
-      // Direct lessons
-      if (m.lessons && Array.isArray(m.lessons)) {
-        m.lessons.forEach((u: any) => {
-          if (!u) return;
-          if (u.type === 'Assignment') {
-            let completedIds: Record<string, boolean> = {};
-            try {
-              const stored = localStorage.getItem(`lms_completed_units_${c.id}`);
-              if (stored) completedIds = JSON.parse(stored);
-            } catch {}
-            if (!completedIds[u.id]) {
-              upcomingAssignments.push({
-                unit: u,
-                courseTitle: c.title,
-                courseId: c.id
-              });
-            }
-          }
-        });
-      }
-      // Nested topics
-      if (m.topics && Array.isArray(m.topics)) {
-        m.topics.forEach((t: any) => {
-          const rawUnits = t.learningUnits || t.units || t.lessons;
-          if (rawUnits && Array.isArray(rawUnits)) {
-            rawUnits.forEach((u: any) => {
-              if (!u) return;
-              if (u.type === 'Assignment') {
-                let completedIds: Record<string, boolean> = {};
-                try {
-                  const stored = localStorage.getItem(`lms_completed_units_${c.id}`);
-                  if (stored) completedIds = JSON.parse(stored);
-                } catch {}
-                if (!completedIds[u.id]) {
-                  upcomingAssignments.push({
-                    unit: u,
-                    courseTitle: c.title,
-                    courseId: c.id
-                  });
-                }
-              }
-            });
-          }
-        });
-      }
-    });
-  });
+  const enrolledKeys = new Set(enrolledCourses.map((c: any) => resolveCourseSlug(String(c.slug || c.id))));
+  const enrolledAssignments = collectAssignments(
+    courses.filter((c: any) => enrolledKeys.has(resolveCourseSlug(String(c.slug || c.id))))
+  );
 
   // Collect Quiz Grades
   const gradedQuizzes: {
@@ -888,7 +855,6 @@ export const Dashboard: React.FC = () => {
 
 
 
-  const totalXP = courseService.getUserXPPoints(activeUserId);
   // Overall = average over enrolled courses, counting server/enrollment
   // progress too (coursesProgress alone is 0 on a fresh device).
   const overallProgress = enrolledCourses.length
@@ -901,6 +867,20 @@ export const Dashboard: React.FC = () => {
   // Pattern-based ML recommendations: TF-IDF/cosine over course metadata
   // vs the student's enrolled/completed profile, with a reason per course.
   const recommendedCourses = recommendCourses<any>(courses, enrolledCourses, 3);
+  // Most recently opened unfinished course leads the dashboard.
+  const courseResumes = enrolledCourses
+    .map((course: any) => {
+      // Enrolment records can carry only a slug; the catalogue has the real name.
+      const slug = String(course.slug || course.id);
+      const listed: any = courses.find((c: any) => String(c.slug || c.id) === slug || String(c.id) === String(course.id));
+      const merged = listed
+        ? { ...course, title: listed.title, category: listed.category, duration: listed.duration || course.duration }
+        : course;
+      return { course: merged, resume: getCourseResume(merged, activeUserId) };
+    })
+    .sort((a, b) => b.resume.lastOpened - a.resume.lastOpened);
+  const currentCourse = courseResumes.find(({ resume }) => resume.progress < 100) ?? null;
+  const otherCourses = courseResumes.filter((entry) => entry !== currentCourse);
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
 
   const firstName =
@@ -910,40 +890,87 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6 text-slate-900 dark:text-zinc-100 max-w-6xl mx-auto pt-1 pb-12">
-      {/* Clean Overview Header */}
-      {currentTab === 'overview' && (
-        <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-slate-950 via-indigo-950 to-cyan-950 text-white p-6 sm:p-8 shadow-xl">
-          <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-cyan-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 left-1/3 w-64 h-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
-          <div className="relative flex flex-col lg:flex-row lg:items-center gap-6 justify-between">
-            <div className="space-y-3 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-cyan-200"><Sparkles className="w-3 h-3" /> KaizenQ Student Hub</span>
-              <h1 className="font-heading font-extrabold text-2xl sm:text-3xl tracking-tight">{greeting}, {firstName} 👋</h1>
-              <p className="text-sm text-slate-300">{enrolledCourses.length > 0 ? 'Pick up where you left off — small daily progress builds real skills.' : 'Start your first course today and build job-ready skills step by step.'}</p>
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                <Link to="/dashboard/courses" className="px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"><BookOpen className="w-4 h-4" />{enrolledCourses.length > 0 ? 'Continue Learning' : 'Explore Courses'}<ArrowRight className="w-3.5 h-3.5" /></Link>
-                <button type="button" onClick={() => { if (!aiLessonContext) setAiLessonContext(defaultAiContext); setIsAiPanelOpen(true); }} className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"><Bot className="w-4 h-4 text-cyan-300" />Ask AI Tutor</button>
-              </div>
-            </div>
-            <div className="flex items-center gap-5 shrink-0">
-              <div className="relative w-28 h-28">
-                <svg viewBox="0 0 100 100" className="w-28 h-28 -rotate-90"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="10" /><circle cx="50" cy="50" r="42" fill="none" stroke="#22d3ee" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${overallProgress * 2.64} 264`} /></svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="font-heading font-extrabold text-2xl">{overallProgress}%</span><span className="text-[10px] text-slate-300 font-semibold">Overall</span></div>
-              </div>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-center gap-2 bg-white/10 border border-white/10 rounded-xl px-3 py-2"><Zap className="w-4 h-4 text-amber-300" /><span><b>{totalXP}</b> XP earned</span></div>
-                <div className="flex items-center gap-2 bg-white/10 border border-white/10 rounded-xl px-3 py-2"><Flame className="w-4 h-4 text-orange-400" /><span><b>{streakDays}</b> day streak</span></div>
-                <div className="flex items-center gap-2 bg-white/10 border border-white/10 rounded-xl px-3 py-2"><Target className="w-4 h-4 text-emerald-300" /><span><b>{completedCoursesCount}/{enrolledCourses.length}</b> courses done</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ------------------- 1. OVERVIEW TAB ------------------- */}
       {currentTab === 'overview' && (
         <div className="space-y-6">
-          {/* 4 Uniform Clean Summary Cards */}
+          <DashboardHero
+            greeting={greeting}
+            firstName={firstName}
+            loading={loadingCourses && enrolledCourses.length === 0}
+            current={currentCourse}
+            hasCourses={enrolledCourses.length > 0}
+            streakDays={streakDays}
+            overallProgress={overallProgress}
+            onAskTutor={() => {
+              if (!aiLessonContext) setAiLessonContext(defaultAiContext);
+              setIsAiPanelOpen(true);
+            }}
+          />
+
+          {/* Remaining enrolled courses. Capped so Recommended stays within
+              reach on phones; the rest open on request. */}
+          {otherCourses.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white">Your courses</h2>
+                {otherCourses.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllCourses((v) => !v)}
+                    aria-expanded={showAllCourses}
+                    className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    {showAllCourses ? 'Show fewer' : `Show all ${otherCourses.length}`}
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(showAllCourses ? otherCourses : otherCourses.slice(0, 2)).map(({ course, resume }) => (
+                  <EnrolledCourseCard key={String(course.slug || course.id)} course={course} resume={resume} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />Recommended for you</h2>
+              <Link to="/dashboard/courses" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">View catalog</Link>
+            </div>
+            {recommendedCourses.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {recommendedCourses.map(({ course, reason }: any) => (
+                  <Link key={course.id} to={`/course/${course.slug || course.id}`} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all">
+                    {(course.thumbnail || course.image || course.banner) && <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />}
+                    <div className="p-4 space-y-2">
+                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">{course.category || 'Course'}</span>
+                      <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
+                      <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                        <span>{course.level || 'All levels'}</span>
+                        {typeof course.price === 'number' && <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>}
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-live="polite">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
+                    <div className={`h-24 rounded-xl bg-slate-100 dark:bg-zinc-800 ${courses.length === 0 ? 'animate-pulse' : ''}`} />
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      {courses.length === 0
+                        ? 'Loading recommendations for you…'
+                        : 'No new recommendations yet — explore the catalog to find your next course.'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-zinc-400">
@@ -1007,49 +1034,6 @@ export const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Recommended for you — high on the overview (right after the
-              summary cards, before Continue Learning) so it is visible on
-              phones without scrolling past every enrolled course. The
-              heading always renders: while the catalog loads it shows a
-              placeholder instead of silently disappearing. */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />Recommended for you</h2>
-              <Link to="/dashboard/courses" className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">View catalog</Link>
-            </div>
-            {recommendedCourses.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {recommendedCourses.map(({ course, reason }: any) => (
-                  <Link key={course.id} to={`/course/${course.slug || course.id}`} className="group rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all">
-                    {(course.thumbnail || course.image || course.banner) && <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />}
-                    <div className="p-4 space-y-2">
-                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">{course.category || 'Course'}</span>
-                      <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">{course.title}</h3>
-                      <p className="text-xs text-indigo-600 dark:text-indigo-400 leading-snug line-clamp-2">{reason}</p>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-                        <span>{course.level || 'All levels'}</span>
-                        {typeof course.price === 'number' && <span className="font-bold text-slate-900 dark:text-white">{course.price === 0 ? 'Free' : `₹${course.price}`}</span>}
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-live="polite">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 space-y-3">
-                    <div className={`h-24 rounded-xl bg-slate-100 dark:bg-zinc-800 ${courses.length === 0 ? 'animate-pulse' : ''}`} />
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
-                      {courses.length === 0
-                        ? 'Loading recommendations for you…'
-                        : 'No new recommendations yet — explore the catalog to find your next course.'}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* OVERVIEW MAIN CONTENT */}
           {/* Instructor Mode: Student Roster & Profile Cards Widget */}
           {userProfile?.role === 'instructor' && (
@@ -1111,7 +1095,7 @@ export const Dashboard: React.FC = () => {
                                 {student.name}
                               </h4>
                               <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
-                                {student.learningScore || 85}%
+                                {student.hasLearningScore ? `${student.learningScore}%` : 'New'}
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{student.email}</p>
@@ -1125,12 +1109,12 @@ export const Dashboard: React.FC = () => {
                         <div className="space-y-1 pt-1 border-t border-slate-200/60 dark:border-zinc-700/60">
                           <div className="flex justify-between text-[10px] font-semibold text-slate-600 dark:text-zinc-400">
                             <span>Learning Telemetry</span>
-                            <span className="text-blue-600 dark:text-blue-400 font-mono font-bold">{student.learningScore || 85}% Score</span>
+                            <span className="text-blue-600 dark:text-blue-400 font-mono font-bold">{student.hasLearningScore ? `${student.learningScore}% score` : 'No score yet'}</span>
                           </div>
                           <div className="w-full h-1.5 bg-slate-200 dark:bg-zinc-700 rounded-full overflow-hidden">
                             <div
                               className="h-full bg-linear-to-r from-blue-500 to-indigo-600 rounded-full"
-                              style={{ width: `${student.learningScore || 85}%` }}
+                              style={{ width: `${student.hasLearningScore ? student.learningScore : 0}%` }}
                             />
                           </div>
                         </div>
@@ -1141,141 +1125,26 @@ export const Dashboard: React.FC = () => {
               )}
             </div>
           )}
-
-
-          {/* Active Courses or Clean Empty State + Catalog Preview */}
-          {loadingCourses && enrolledCourses.length === 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="h-40 bg-slate-100 dark:bg-zinc-800 rounded-2xl animate-pulse border border-slate-200 dark:border-zinc-700" />
-              <div className="h-40 bg-slate-100 dark:bg-zinc-800 rounded-2xl animate-pulse border border-slate-200 dark:border-zinc-700" />
-            </div>
-          ) : enrolledCourses.length > 0 ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-heading font-bold text-base text-slate-900 dark:text-white">
-                  Continue Learning
-                </h2>
-                <Link
-                  to="/dashboard/courses"
-                  className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
-                >
-                  View all courses
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {enrolledCourses.map((course) => {
-                  const checkpoint = courseService.getCourseCheckpoint(course.id, activeUserId);
-                  // Highest trustworthy value wins, always 0-100: a 0%
-                  // checkpoint must not hide 50% saved on the server, and
-                  // stale ids must not push the bar past 100%.
-                  let dynamicProgress = Math.max(
-                    clampProgressPercent(checkpoint?.progressPercent),
-                    clampProgressPercent(course.progress)
-                  );
-                  try {
-                    const savedCompletedStr = localStorage.getItem(`shaivika_completed_${activeUserId}_${course.id}`)
-                      || localStorage.getItem(`shaivika_completed_${course.id}`);
-                    if (savedCompletedStr) {
-                      const completedIds: any[] = JSON.parse(savedCompletedStr);
-                      const allUnitIds = new Set<string>();
-                      (course.modules || []).forEach((m: any) => {
-                        (m.lessons || []).forEach((l: any) => allUnitIds.add(String(l.id)));
-                        (m.topics || []).forEach((t: any) => {
-                          (t.learningUnits || t.units || t.lessons || []).forEach((u: any) => allUnitIds.add(String(u.id)));
-                        });
-                      });
-                      const validCompleted = [...new Set(completedIds.map(String))]
-                        .filter((id) => allUnitIds.has(id)).length;
-                      if (validCompleted > 0 && allUnitIds.size > 0) {
-                        const pct = clampProgressPercent((validCompleted / allUnitIds.size) * 100);
-                        if (pct > dynamicProgress) dynamicProgress = pct;
-                      }
-                    }
-                  } catch {}
-
-                  const lastModule = checkpoint ? checkpoint.lastModuleIdx + 1 : 1;
-                  const lastSubtopicTitle = checkpoint?.lastSubtopicTitle || 'Module overview';
-
-                  return (
-                    <div
-                      key={String(course.slug || course.id)}
-                      className="p-5 flex flex-col justify-between gap-4 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-zinc-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">
-                            {course.category || 'Course'}
-                          </span>
-                          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                            Enrolled
-                          </span>
-                        </div>
-                        <h3 className="font-heading font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                          {course.title}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">
-                          Module {lastModule}: {lastSubtopicTitle}
-                        </p>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs text-slate-600 dark:text-zinc-400">
-                            <span>Progress</span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{dynamicProgress}%</span>
-                          </div>
-                          <div className="w-full h-1.5 bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-indigo-600 rounded-full transition-all"
-                              style={{ width: `${dynamicProgress}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <Link
-                          to={`/course/${course.slug || course.id}`}
-                          className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                        >
-                          <PlayCircle className="w-3.5 h-3.5" />
-                          <span>Continue Learning</span>
-                        </Link>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="p-8 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-center space-y-3">
-              <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
-              <div className="space-y-1">
-                <h2 className="font-heading font-bold text-base text-slate-900 dark:text-white">
-                  No active courses yet
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-md mx-auto">
-                  Enroll in a course from the catalog to start tracking your progress here.
-                </p>
-              </div>
-              <div className="pt-1">
-                <Link
-                  to="/dashboard/courses"
-                  className="inline-block px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
-                >
-                  Explore Courses
-                </Link>
-              </div>
-            </div>
-          )}
-
         </div>
       )}
-
-
 
       {/* ------------------- 2. QUIZZES & GRADEBOOK TAB ------------------- */}
       {currentTab === 'assignments' && (
         <div className="space-y-6 animate-in fade-in duration-300">
+          <StudentAssignmentList
+            assignments={enrolledAssignments}
+            submissions={mySubmissions}
+            onOpen={(a) => setSelectedAssignmentForPortal({
+              id: String(a.unit.id),
+              title: a.unit.title,
+              courseId: String(a.courseId),
+              courseTitle: a.courseTitle,
+              dueDate: a.unit.assignmentDeadline || undefined,
+              instructions: a.unit.assignmentInstructions || undefined,
+              maxMarks: a.unit.assignmentMaxMarks || undefined,
+            })}
+          />
+
           {/* Graded Quizzes Log */}
           <div className="p-6 rounded-3xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-4 shadow-3xs transition-colors">
             <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
@@ -1559,7 +1428,11 @@ export const Dashboard: React.FC = () => {
                 assignmentId={selectedAssignmentForPortal.id}
                 assignmentTitle={selectedAssignmentForPortal.title}
                 courseId={selectedAssignmentForPortal.courseId}
+                courseTitle={selectedAssignmentForPortal.courseTitle}
                 dueDate={selectedAssignmentForPortal.dueDate}
+                instructions={selectedAssignmentForPortal.instructions}
+                maxMarks={selectedAssignmentForPortal.maxMarks}
+                passingMarks={Math.round((selectedAssignmentForPortal.maxMarks || 100) * 0.7)}
                 onClose={() => setSelectedAssignmentForPortal(null)}
               />
             </div>

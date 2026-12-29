@@ -30,7 +30,6 @@ export interface LabTask {
   description: string;
   commandPattern: RegExp;
   completed: boolean;
-  xp: number;
 }
 
 export interface TerminalTab {
@@ -51,7 +50,6 @@ function createDynamicTasks(cmds?: Array<{ command: string; description: string 
       description: item.description,
       commandPattern: new RegExp(escaped, 'i'),
       completed: false,
-      xp: 10,
     };
   });
 }
@@ -1078,7 +1076,7 @@ export const useLinuxShellEngine = (
     setTasks((prev) =>
       prev.map((t) => {
         if (!t.completed && t.commandPattern.test(cleanCmd)) {
-          toast.success(`🎉 Objective Completed: ${t.title} (+${t.xp} XP)`);
+          toast.success(`Task complete: ${t.title}`);
           return { ...t, completed: true };
         }
         return t;

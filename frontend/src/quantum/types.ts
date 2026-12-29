@@ -44,7 +44,6 @@ export type NoiseConfig = {
 export type MissionDef = {
   id: string;
   title: string;
-  pts: number;
   hint: string;
 };
 

@@ -4,7 +4,6 @@ import { WindowsPowerShellTerminal } from './WindowsPowerShellTerminal';
 interface EnterpriseGitLabProps {
   studentId?: string;
   studentName?: string;
-  onClaimXP?: (xp: number, title: string) => void;
   isNightMode?: boolean;
 }
 

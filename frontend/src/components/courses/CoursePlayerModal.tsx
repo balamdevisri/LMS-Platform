@@ -20,9 +20,7 @@ import {
   Sparkles,
   Layers,
   ImageIcon,
-  Gift,
   Lock,
-  Zap,
   FolderDown,
   Menu as MenuIcon,
   Sun,
@@ -258,7 +256,7 @@ const MODULE_COMMAND_TABLES: Record<number, { command: string; category: string;
 };
 
 const MOTIVATION_QUOTES = [
-  '🔥 INCREDIBLE WORK! You crushed this subtopic! +20 XP Added to your account!',
+  '🔥 INCREDIBLE WORK! You crushed this subtopic!',
   '⚡ BOOM! Knowledge Unlocked! You are on fire, keep the momentum going!',
   '🚀 FANTASTIC JOB! You are 1 step closer to becoming a Certified Linux Systems Specialist!',
   '🌟 MASTERCLASS! Your focus and discipline are paying off. Next Subtopic Ready!',
@@ -528,8 +526,6 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
 
   // Subtopic Timer State (auto-calculated spend time per subtopic)
   const [timerSeconds, setTimerSeconds] = useState(0);
-  const [claimedPointsModules, setClaimedPointsModules] = useState<number[]>([]);
-  const [userXP, setUserXP] = useState(courseService.getUserXPPoints());
 
   // Dynamic Curriculum for active Module
   const activeCurriculum = getCurriculumForModule(activeModuleIdx);
@@ -1215,16 +1211,13 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
 
     localStorage.setItem(`shaivika_completed_${user?.uid || 'default_student'}_${(course as any).slug || course.id}`, JSON.stringify(allIds));
 
-    const newXP = courseService.addXPPoints(100);
-    setUserXP(newXP);
-
     toast.success('🎉 Course marked as 100% completed! Official Certificate unlocked.');
     if (onProgressUpdate) {
       onProgressUpdate(100);
     }
   };
 
-  // Mandatory 15 Seconds Spended Time per Subtopic before Claiming XP
+  // Minimum reading time before a subtopic can be completed
 
   useEffect(() => {
     setTimerSeconds(0);
@@ -1288,8 +1281,6 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
     }
 
     if (!isSubtopicCompleted && currentSubtopic) {
-      const newXP = courseService.addXPPoints(20);
-      setUserXP(newXP);
       setCompletedSubtopics((prev) => [...prev, currentSubtopic.id]);
 
       // Check if this subtopic completes the module and immediately unlock next module
@@ -1298,17 +1289,6 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
       if (isModuleDone) {
         setCompletedModules((prev) => prev.includes(activeModuleIdx) ? prev : [...prev, activeModuleIdx]);
       }
-
-      // Detailed Claim Log
-      courseService.addXPClaim({
-        id: `claim_${Date.now()}`,
-        title: `Subtopic ${currentSubtopic.id}: ${currentSubtopic.title}`,
-        xp: 20,
-        category: 'Subtopic Completion',
-        timestamp: new Date().toISOString(),
-        courseId: course.id,
-        courseTitle: course.title,
-      });
 
       const quote = MOTIVATION_QUOTES[Math.floor(Math.random() * MOTIVATION_QUOTES.length)];
       setCelebrationMessage(quote);
@@ -1344,20 +1324,6 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
     } else {
       if (!completedModules.includes(activeModuleIdx)) {
         setCompletedModules((prev) => [...prev, activeModuleIdx]);
-        if (!claimedPointsModules.includes(activeModuleIdx)) {
-          setClaimedPointsModules((prev) => [...prev, activeModuleIdx]);
-          const newXP = courseService.addXPPoints(50);
-          setUserXP(newXP);
-          courseService.addXPClaim({
-            id: `mod_bonus_${Date.now()}`,
-            title: `Module 0${activeModuleIdx + 1} Mastery Bonus`,
-            xp: 50,
-            category: 'Module Completion Bonus',
-            timestamp: new Date().toISOString(),
-            courseId: course.id,
-            courseTitle: course.title,
-          });
-        }
       }
       toast.success(`🎉 Module 0${activeModuleIdx + 1} 100% Completed! Next Module Unlocked!`);
     }
@@ -1371,33 +1337,16 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
     }
   };
 
-  const isModulePointsEligible = timerSeconds >= 15;
-  const hasClaimedModulePoints = claimedPointsModules.includes(activeModuleIdx);
+  const canFinishModule = timerSeconds >= 15 || completedModules.includes(activeModuleIdx);
 
-  const handleClaimModulePoints = async () => {
-    if (!hasClaimedModulePoints) {
-      const updatedXP = courseService.addXPPoints(50);
-      setUserXP(updatedXP);
-      setClaimedPointsModules([...claimedPointsModules, activeModuleIdx]);
-      courseService.addXPClaim({
-        id: `mod_claim_${Date.now()}`,
-        title: `🎁 Module Mastery: Module 0${activeModuleIdx + 1}`,
-        xp: 50,
-        category: 'Module Completion Bonus',
-        timestamp: new Date().toISOString(),
-        courseId: course.id,
-        courseTitle: course.title,
-      });
-      toast.success(`🎁 +50 Module Mastery XP Claimed! Total: ${updatedXP} XP`);
-    }
-
+  const handleFinishModule = async () => {
     let updatedCompleted = completedModules;
     if (!completedModules.includes(activeModuleIdx)) {
       updatedCompleted = [...completedModules, activeModuleIdx];
       setCompletedModules(updatedCompleted);
     }
 
-    // Course progress is completed subtopics / all subtopics - claiming a
+    // Course progress is completed subtopics / all subtopics - finishing a
     // module must not overwrite it with a modules-based percentage, and it
     // must be saved for the signed-in student, not 'default_student'.
     await courseService.updateCourseProgress(course.id, progressPercent, user?.uid || 'default_student');
@@ -1566,12 +1515,6 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
             <Brain className="w-4 h-4" />
             <span className="hidden xl:inline">AI Quiz</span>
           </button>
-
-          {/* XP Badge */}
-          <div className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 font-extrabold text-xs shrink-0">
-            <Zap className="w-3.5 h-3.5 text-amber-500 fill-current" />
-            <span>{userXP} XP</span>
-          </div>
 
           <button
             onClick={onClose}
@@ -1966,7 +1909,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                         const isCur = sIdx === currentSubtopicIdx;
                         const isDone = completedSubtopics.includes(sub.id);
 
-                        // Hide future topics completely until preceding topic is completed & claimed
+                        // Hide future topics completely until preceding topic is completed
                         if (!isCur && !isDone) {
                           return null;
                         }
@@ -2342,12 +2285,13 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                         assignmentId={currentSubtopic.id}
                         assignmentTitle={currentSubtopic.title}
                         courseId={String(course.id)}
-                        dueDate={(currentSubtopic as any).learningUnit?.assignmentDeadline || "2026-07-25T23:59:59Z"}
+                        courseTitle={course.title}
+                        dueDate={(currentSubtopic as any).learningUnit?.assignmentDeadline || undefined}
                         maxMarks={(currentSubtopic as any).learningUnit?.assignmentMaxMarks || 100}
                         passingMarks={Math.round(((currentSubtopic as any).learningUnit?.assignmentMaxMarks || 100) * 0.7)}
-                        instructions={(currentSubtopic as any).learningUnit?.assignmentInstructions || "Map the concentric layers of a typical Linux system (Hardware, Kernel, Shell, User Utilities)..."}
-                        description={(currentSubtopic as any).learningUnit?.description || "Linux Concentric Layers Architecture Assignment"}
-                        allowedTypes={(currentSubtopic as any).learningUnit?.assignmentAllowedTypes?.split(',').map((s: string) => s.trim().toLowerCase()) || ['.pdf', '.docx', '.zip', '.sh', '.js', '.png', '.jpg']}
+                        instructions={(currentSubtopic as any).learningUnit?.assignmentInstructions || undefined}
+                        description={(currentSubtopic as any).learningUnit?.description || undefined}
+                        allowedTypes={(currentSubtopic as any).learningUnit?.assignmentAllowedTypes?.split(',').map((s: string) => s.trim().toLowerCase()) || undefined}
                       />
                     )}
 
@@ -2404,7 +2348,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                       </div>
                     )}
 
-                    {/* SUBTOPIC COMPLETION & GAMIFIED SCORE CLAIM BUTTON */}
+                    {/* SUBTOPIC COMPLETION BUTTON */}
                     <div className="pt-6 border-t border-sky-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                       <button
                         onClick={handlePrevLesson}
@@ -2421,7 +2365,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                             className="py-3 px-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 font-extrabold text-xs flex items-center justify-center gap-2 cursor-not-allowed shadow-xs w-full sm:w-auto"
                           >
                             <Clock className="w-4 h-4 text-amber-600 animate-spin" />
-                            <span>⏳ Spended Time: {timerSeconds}s / 15s (Claim XP unlocks in {remainingSeconds}s)</span>
+                            <span>Keep reading, next lesson opens in {remainingSeconds}s</span>
                           </button>
                           <div className="w-full bg-amber-100 h-1.5 rounded-full overflow-hidden">
                             <div
@@ -2441,8 +2385,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                         >
                           {!isSubtopicCompleted ? (
                             <>
-                              <Gift className="w-4 h-4 text-amber-200" />
-                              <span>🎁 Claim +20 XP & Unlock Next Lesson ➔</span>
+                              <span>Complete and go to next lesson</span>
                             </>
                           ) : (
                             <>
@@ -2514,7 +2457,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                         <h3 className="font-heading font-extrabold text-xl sm:text-2xl">Module 0{activeModuleIdx + 1} 100% Completed!</h3>
                       </div>
                       <p className="text-xs sm:text-sm text-sky-100 font-medium max-w-xl mx-auto">
-                        Awesome effort! You have completed all lessons and claimed XP in Module 0{activeModuleIdx + 1}. You can now navigate to the Next Module below!
+                        Awesome effort! You have completed all lessons in Module 0{activeModuleIdx + 1}. You can now navigate to the Next Module below!
                       </p>
                       <button
                         onClick={() => {
@@ -2829,7 +2772,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-              {!isModulePointsEligible && !hasClaimedModulePoints ? (
+              {!canFinishModule ? (
                 <button
                   disabled
                   className="w-full sm:w-auto py-3.5 px-6 rounded-2xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed opacity-80"
@@ -2839,7 +2782,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                 </button>
               ) : (
                 <button
-                  onClick={handleClaimModulePoints}
+                  onClick={handleFinishModule}
                   className="w-full sm:w-auto py-3.5 px-7 rounded-2xl bg-linear-to-r from-sky-600 via-indigo-600 to-purple-600 hover:from-sky-500 hover:to-purple-500 text-white font-extrabold text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <Award className="w-4 h-4 text-emerald-300" />
@@ -3193,7 +3136,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
 
             <div className="space-y-2">
               <span className="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-extrabold uppercase">
-                Subtopic Mastered • +20 XP Claimed!
+                Subtopic complete
               </span>
               <h3 className="font-heading font-extrabold text-xl text-slate-900 pt-2 leading-snug">
                 {celebrationMessage}
@@ -3226,7 +3169,7 @@ export const CoursePlayerModal: React.FC<CoursePlayerModalProps> = ({
                 Please Complete the Previous Module First!
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                You must complete all topics in <strong className="text-sky-700 font-bold">Module 0{lockedModulePopup}</strong> and claim your XP mastery reward before unlocking <strong className="text-rose-600 font-bold">Module 0{lockedModulePopup + 1}</strong>.
+                You must complete all topics in <strong className="text-sky-700 font-bold">Module 0{lockedModulePopup}</strong> before unlocking <strong className="text-rose-600 font-bold">Module 0{lockedModulePopup + 1}</strong>.
               </p>
             </div>
 

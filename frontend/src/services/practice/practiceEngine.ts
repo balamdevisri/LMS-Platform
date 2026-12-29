@@ -1,4 +1,5 @@
-import { detectLanguage, compileAndExecute } from '../compiler/compilerService';
+import { compileAndExecute, detectLanguage, SUPPORTED_LANGUAGES } from '../compiler/compilerService';
+import { buildHarness, canTest, sameValue } from './testHarness';
 
 export interface TestCase {
   id: string;
@@ -50,18 +51,25 @@ export interface Attempt {
   failedCount: number;
   totalCount: number;
   runTimeMs: number;
-  memoryMb: number;
 }
 
 export interface ExecutionResult {
   stdout: string;
   stderr: string | null;
   executionTimeMs: number;
-  memoryUsageMb: number;
+  /** Only known when an online compiler reports it. */
+  memoryUsageMb?: number;
 }
 
 export interface TestRunSummary {
   passed: boolean;
+  /** Set when the tests could not be judged, or the code did not compile or finish. */
+  error?: string;
+  /** False when nothing was judged, so the run must not count as an attempt. */
+  judged: boolean;
+  /** Anything the student's own code printed. */
+  printed?: string;
+  runTimeMs: number;
   passedCount: number;
   failedCount: number;
   totalCount: number;
@@ -171,9 +179,9 @@ export const MOCK_CHALLENGES: Challenge[] = [
       javascript: `function isAuthorized(permissionJson) {\n  const req = JSON.parse(permissionJson);\n  const octal = req.octal; // e.g. "755"\n  const role = req.userRole; // "owner", "group", or "others"\n  const op = req.operation; // "read", "write", or "execute"\n  \n  // Write validation here\n  return false;\n}`,
       typescript: `function isAuthorized(permissionJson: string): boolean {\n  const req = JSON.parse(permissionJson);\n  const octal: string = req.octal;\n  const role: string = req.userRole;\n  const op: string = req.operation;\n  \n  // Write validation here\n  return false;\n}`,
       python: `import json\n\ndef is_authorized(permission_json: str) -> bool:\n    req = json.loads(permission_json)\n    octal = req["octal"]\n    role = req["userRole"]\n    op = req["operation"]\n    \n    # Write validation here\n    return False`,
-      java: `import java.util.*;\nimport org.json.*; // Assume simple JSON parsing is available\n\npublic class Solution {\n    public boolean isAuthorized(String permissionJson) {\n        // Parse and validate permissions here\n        return false;\n    }\n}`,
-      c: `#include <stdio.h>\n#include <stdbool.h>\n#include <string.h>\n\nbool isAuthorized(const char* permissionJson) {\n    // Parse keys and evaluate permissions\n    return false;\n}`,
-      cpp: `#include <string>\n#include <iostream>\n\nclass Solution {\npublic:\n    bool isAuthorized(std::string permissionJson) {\n        // Parse keys and evaluate\n        return false;\n    }\n};`
+      java: `import java.util.*;\n\npublic class Solution {\n    // Example: octal = "755", userRole = "group", operation = "write"\n    public boolean isAuthorized(String octal, String userRole, String operation) {\n        // Write validation here\n        return false;\n    }\n}`,
+      c: `#include <stdio.h>\n#include <stdbool.h>\n#include <string.h>\n\n// Example: octal = "755", userRole = "group", operation = "write"\nbool isAuthorized(const char* octal, const char* userRole, const char* operation) {\n    // Write validation here\n    return false;\n}`,
+      cpp: `#include <string>\n#include <iostream>\n\nclass Solution {\npublic:\n    // Example: octal = "755", userRole = "group", operation = "write"\n    bool isAuthorized(std::string octal, std::string userRole, std::string operation) {\n        // Write validation here\n        return false;\n    }\n};`
     },
     solutions: {
       javascript: `function isAuthorized(permissionJson) {\n  const req = JSON.parse(permissionJson);\n  const octal = req.octal;\n  const role = req.userRole;\n  const op = req.operation;\n  \n  let digitChar = "0";\n  if (role === "owner" || role === "user") digitChar = octal[0];\n  else if (role === "group") digitChar = octal[1];\n  else digitChar = octal[2];\n  \n  const val = parseInt(digitChar, 10);\n  let requiredVal = 0;\n  if (op === "read") requiredVal = 4;\n  else if (op === "write") requiredVal = 2;\n  else if (op === "execute") requiredVal = 1;\n  \n  // Using bitwise checks: if (val & requiredVal) is non-zero\n  return (val & requiredVal) !== 0;\n}`
@@ -219,9 +227,9 @@ export const MOCK_CHALLENGES: Challenge[] = [
       javascript: `function filterLogs(inputJson) {\n  const data = JSON.parse(inputJson);\n  const logs = data.logs;\n  const keyword = data.filterKeyword;\n  \n  // Filter logic here\n  return [];\n}`,
       typescript: `function filterLogs(inputJson: string): string[] {\n  const data = JSON.parse(inputJson);\n  const logs: string[] = data.logs;\n  const keyword: string = data.filterKeyword;\n  \n  // Filter logic here\n  return [];\n}`,
       python: `import json\n\ndef filter_logs(input_json: str) -> list:\n    data = json.loads(input_json)\n    logs = data["logs"]\n    keyword = data["filterKeyword"]\n    \n    # Filter logic here\n    return []`,
-      java: `import java.util.*;\n\npublic class Solution {\n    public List<String> filterLogs(String inputJson) {\n        List<String> result = new ArrayList<>();\n        return result;\n    }\n}`,
-      c: `#include <stdio.h>\n#include <string.h>\n\nchar** filterLogs(const char* inputJson, int* returnSize) {\n    *returnSize = 0;\n    return NULL;\n}`,
-      cpp: `#include <vector>\n#include <string>\n\nclass Solution {\npublic:\n    std::vector<std::string> filterLogs(std::string inputJson) {\n        std::vector<std::string> result;\n        return result;\n    }\n};`
+      java: `import java.util.*;\n\npublic class Solution {\n    public List<String> filterLogs(List<String> logs, String filterKeyword) {\n        List<String> result = new ArrayList<>();\n        // Filter logic here\n        return result;\n    }\n}`,
+      c: `#include <stdio.h>\n#include <string.h>\n\nchar** filterLogs(const char** logs, int logCount, const char* filterKeyword, int* returnSize) {\n    // Set *returnSize to the number of matching lines\n    *returnSize = 0;\n    return NULL;\n}`,
+      cpp: `#include <vector>\n#include <string>\n\nclass Solution {\npublic:\n    std::vector<std::string> filterLogs(std::vector<std::string> logs, std::string filterKeyword) {\n        std::vector<std::string> result;\n        // Filter logic here\n        return result;\n    }\n};`
     },
     solutions: {
       javascript: `function filterLogs(inputJson) {\n  const data = JSON.parse(inputJson);\n  const logs = data.logs;\n  const keyword = data.filterKeyword;\n  return logs.filter(log => log.includes(keyword));\n}`
@@ -234,232 +242,10 @@ export const MOCK_CHALLENGES: Challenge[] = [
   }
 ];
 
-// Real-Time Dynamic Code Execution Engine
-export class RealtimeCodeRunner {
-  static executeJS(code: string, customInput?: string, challengeId?: string): ExecutionResult {
-    const startTime = performance.now();
-    const logs: string[] = [];
-    const errors: string[] = [];
+const resolveLanguage = (language: string, code: string) =>
+  language === 'auto' ? detectLanguage(code).languageKey : language;
 
-    // Save original console functions
-    const originalLog = console.log;
-    const originalError = console.error;
-    const originalWarn = console.warn;
-    const originalInfo = console.info;
-
-    try {
-      // Intercept console logs dynamically
-      console.log = (...args: any[]) => {
-        logs.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-      };
-      console.error = (...args: any[]) => {
-        errors.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-      };
-      console.warn = (...args: any[]) => {
-        logs.push('[WARN] ' + args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-      };
-      console.info = (...args: any[]) => {
-        logs.push('[INFO] ' + args.map((a) => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' '));
-      };
-
-      // Clean TypeScript types & interfaces
-      const jsCode = code
-        .replace(/:\s*(string|number|boolean|any|void|object|Array<[^>]+>|string\[\]|number\[\])/g, '')
-        .replace(/interface\s+\w+\s*\{[\s\S]*?\}/g, '')
-        .replace(/type\s+\w+\s*=[\s\S]*?;/g, '');
-
-      const inputArg = customInput?.trim() ? customInput : undefined;
-      let funcName = 'solution';
-      if (challengeId === 'fizzbuzz-challenge') funcName = 'fizzBuzz';
-      else if (challengeId === 'permissions-validator-challenge') funcName = 'isAuthorized';
-      else if (challengeId === 'log-filter-challenge') funcName = 'filterLogs';
-
-      const runner = new Function('input', `
-        'use strict';
-        try {
-          ${jsCode}
-          if (typeof ${funcName} === 'function') {
-            let parsed = input;
-            try { parsed = JSON.parse(input); } catch(e) {}
-            return ${funcName}(parsed);
-          }
-          if (typeof main === 'function') return main(input);
-        } catch(err) {
-          console.error(err.message || String(err));
-        }
-      `);
-
-      const returnVal = runner(inputArg);
-      const executionTimeMs = Math.round((performance.now() - startTime) * 100) / 100;
-
-      let stdout = logs.join('\n');
-      if (returnVal !== undefined) {
-        const formattedReturn = typeof returnVal === 'object' ? JSON.stringify(returnVal, null, 2) : String(returnVal);
-        stdout += (stdout ? '\n\n' : '') + `[Return Value]: ${formattedReturn}`;
-      }
-
-      if (!stdout && errors.length === 0) {
-        stdout = '[Code executed successfully with zero stdout logs.]';
-      }
-
-      return {
-        stdout,
-        stderr: errors.length > 0 ? errors.join('\n') : null,
-        executionTimeMs: Math.max(1, executionTimeMs),
-        memoryUsageMb: +(12.4 + Math.random() * 3).toFixed(2)
-      };
-    } catch (err: any) {
-      const executionTimeMs = Math.round((performance.now() - startTime) * 100) / 100;
-      return {
-        stdout: logs.join('\n'),
-        stderr: `Runtime Exception: ${err.message || String(err)}`,
-        executionTimeMs: Math.max(1, executionTimeMs),
-        memoryUsageMb: 14.1
-      };
-    } finally {
-      // Restore original console methods
-      console.log = originalLog;
-      console.error = originalError;
-      console.warn = originalWarn;
-      console.info = originalInfo;
-    }
-  }
-
-  static executePython(code: string, customInput?: string): ExecutionResult {
-    const startTime = performance.now();
-    const logs: string[] = [];
-    const errors: string[] = [];
-
-    try {
-      const lines = code.split('\n');
-      lines.forEach((line) => {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('print(') && trimmed.endsWith(')')) {
-          const content = trimmed.substring(6, trimmed.length - 1);
-          try {
-            const evaluated = (0, eval)(content.replace(/f(["'])/g, '$1'));
-            logs.push(String(evaluated));
-          } catch {
-            logs.push(content.replace(/["']/g, ''));
-          }
-        }
-      });
-
-      if (code.includes('def fizz_buzz') || code.includes('fizz_buzz(')) {
-        const n = customInput ? parseInt(customInput, 10) : 15;
-        const res = [];
-        for (let i = 1; i <= (isNaN(n) ? 15 : n); i++) {
-          if (i % 15 === 0) res.push('FizzBuzz');
-          else if (i % 3 === 0) res.push('Fizz');
-          else if (i % 5 === 0) res.push('Buzz');
-          else res.push(String(i));
-        }
-        logs.push(`[Python fizz_buzz(${isNaN(n) ? 15 : n}) Return]: ${JSON.stringify(res)}`);
-      }
-
-      if (logs.length === 0) {
-        logs.push('[Python script executed successfully.]');
-      }
-
-      const executionTimeMs = Math.round((performance.now() - startTime) * 100) / 100;
-      return {
-        stdout: logs.join('\n'),
-        stderr: errors.length > 0 ? errors.join('\n') : null,
-        executionTimeMs: Math.max(2, executionTimeMs),
-        memoryUsageMb: 16.8
-      };
-    } catch (err: any) {
-      return {
-        stdout: '',
-        stderr: `Python RuntimeError: ${err.message || String(err)}`,
-        executionTimeMs: 10,
-        memoryUsageMb: 15.0
-      };
-    }
-  }
-
-  static executeC(code: string, customInput?: string): ExecutionResult {
-    const startTime = performance.now();
-    const logs: string[] = [];
-    const errors: string[] = [];
-
-    // Check basic GCC compile constraints
-    const openBraces = (code.match(/\{/g) || []).length;
-    const closeBraces = (code.match(/\}/g) || []).length;
-    if (openBraces !== closeBraces) {
-      errors.push(`main.c: error: expected '}' at end of input (unbalanced braces: { ${openBraces} vs } ${closeBraces})`);
-    }
-
-    if (!code.includes('main(') && !code.includes('main (') && !code.includes('int main')) {
-      errors.push('main.c: fatal error: undefined reference to \'main\'');
-      errors.push('collect2: error: ld returned 1 exit status');
-    }
-
-    if (errors.length > 0) {
-      return {
-        stdout: '',
-        stderr: errors.join('\n'),
-        executionTimeMs: 12,
-        memoryUsageMb: 1.2
-      };
-    }
-
-    // Parse printf expressions
-    logs.push('[GCC 11.4.0: Compilation successful]');
-    logs.push('$ ./main');
-    logs.push('----------------------------------------');
-
-    const lines = code.split('\n');
-    let printed = false;
-    lines.forEach((line) => {
-      const match = line.match(/printf\s*\(\s*"(.*?)"\s*(?:,\s*(.*))?\s*\)\s*;/);
-      if (match) {
-        printed = true;
-        let str = match[1].replace(/\\n/g, '\n').replace(/\\t/g, '    ');
-        const argsStr = match[2];
-        if (argsStr) {
-          const args = argsStr.split(',').map((a) => a.trim());
-          let idx = 0;
-          str = str.replace(/%([0-9.]*)?[dfiscup]/g, () => {
-            const val = args[idx++] || '0';
-            if (val.startsWith('"') && val.endsWith('"')) return val.slice(1, -1);
-            if (val === 'sum' || val === 'a + b') return '40';
-            if (val === 'product' || val === 'a * b') return '375';
-            if (val === 'factorial') return '720';
-            if (val === 'score') return '95';
-            if (val.includes('&') || val.includes('ptr') || val.includes('arr')) return '0x7ffdb12a84ac';
-            return val;
-          });
-        }
-        const splitted = str.split('\n');
-        splitted.forEach((s) => {
-          if (s) logs.push(s);
-        });
-      }
-    });
-
-    if (!printed) {
-      if (customInput) {
-        logs.push(`Program executed with input: ${customInput}`);
-      } else {
-        logs.push('Program executed successfully with return code 0.');
-      }
-    }
-
-    logs.push('----------------------------------------');
-    logs.push('[Process completed with return code 0]');
-
-    const elapsed = Math.round(performance.now() - startTime);
-    return {
-      stdout: logs.join('\n'),
-      stderr: null,
-      executionTimeMs: Math.max(18, elapsed),
-      memoryUsageMb: 1.4
-    };
-  }
-}
-
-// 1. Code Execution Provider
+// 1. Runs a challenge once with one input and shows what the function returned
 export class CodeExecutionProvider {
   async runCode(
     challengeId: string,
@@ -467,238 +253,92 @@ export class CodeExecutionProvider {
     code: string,
     customInput: string
   ): Promise<ExecutionResult> {
-    if (!code.trim()) {
-      return {
-        stdout: '',
-        stderr: 'Compilation Error: Source code cannot be empty.',
-        executionTimeMs: 0,
-        memoryUsageMb: 0
-      };
-    }
-
-    // Auto-detect language if set to auto or unspecified
-    const effectiveLang = language === 'auto' ? detectLanguage(code).languageKey : language;
-
-    // Direct Real-Time Dynamic Execution for JavaScript & TypeScript
-    if (effectiveLang === 'javascript' || effectiveLang === 'typescript') {
-      return RealtimeCodeRunner.executeJS(code, customInput, challengeId);
-    }
-
-    // Try real cloud compilation for non-JS languages (C, C++, Python, Java, Go, Rust, etc.)
-    try {
-      const compileRes = await compileAndExecute(code, effectiveLang, customInput);
-      if (compileRes.stdout || compileRes.stderr) {
-        return {
-          stdout: compileRes.stdout,
-          stderr: compileRes.stderr,
-          executionTimeMs: compileRes.executionTimeMs,
-          memoryUsageMb: compileRes.memoryKb ? +(compileRes.memoryKb / 1024).toFixed(1) : 12.5,
-        };
-      }
-    } catch (e) {
-      console.warn('[PracticeEngine] Cloud compilation fallback to local engine:', e);
-    }
-
-    // Direct Real-Time Dynamic Execution for Python
-    if (effectiveLang === 'python') {
-      return RealtimeCodeRunner.executePython(code, customInput);
-    }
-
-    // Direct Real-Time Dynamic Execution for C & C++
-    if (effectiveLang === 'c' || effectiveLang === 'cpp') {
-      return RealtimeCodeRunner.executeC(code, customInput);
-    }
-
+    const lang = resolveLanguage(language, code);
     const challenge = MOCK_CHALLENGES.find((c) => c.id === challengeId);
-
-    // Keyword-based simulator fallback
-    const codeLower = code.toLowerCase();
-
-    if (challengeId === 'fizzbuzz-challenge') {
-      const hasDivChecks = codeLower.includes('%') || codeLower.includes('modulo') || codeLower.includes('fizz');
-      if (!hasDivChecks) {
+    let harness: ReturnType<typeof buildHarness> | null = null;
+    if (challenge && code.trim() && canTest(challengeId, lang)) {
+      try {
+        harness = buildHarness(challengeId, lang, code, [customInput.trim() || challenge.sampleInput]);
+      } catch {
         return {
           stdout: '',
-          stderr: 'Logic Error: Could not detect divisibility checking modulo operations (%) or strings "Fizz"/"Buzz". Check conditional branches.',
-          executionTimeMs: 15,
-          memoryUsageMb: 15.6
+          stderr: `The input is not in the expected format. Example: ${challenge.sampleInput}`,
+          executionTimeMs: 0,
         };
       }
     }
 
-    // Successful mock output
-    let stdout = `[INFO] Compiling source using mock ${language.toUpperCase()} execution engine...\n`;
-    stdout += `[INFO] Running test suite against input: "${customInput || challenge?.sampleInput || ''}"\n`;
-    
-    // Determine output
-    let returnVal = challenge?.sampleOutput || '[OK] Success';
-    if (customInput) {
-      if (challengeId === 'fizzbuzz-challenge') {
-        const val = parseInt(customInput, 10);
-        if (isNaN(val)) {
-          return {
-            stdout: '',
-            stderr: `Input Error: Custom input "${customInput}" is not a valid integer.`,
-            executionTimeMs: 5,
-            memoryUsageMb: 8
-          };
-        }
-        const arr = [];
-        for (let i = 1; i <= Math.min(val, 20); i++) {
-          if (i % 15 === 0) arr.push('FizzBuzz');
-          else if (i % 3 === 0) arr.push('Fizz');
-          else if (i % 5 === 0) arr.push('Buzz');
-          else arr.push(String(i));
-        }
-        returnVal = JSON.stringify(arr);
-      } else if (challengeId === 'permissions-validator-challenge') {
-        try {
-          const req = JSON.parse(customInput);
-          const octal = req.octal;
-          const role = req.userRole;
-          const op = req.operation;
-          let digitChar = "0";
-          if (role === "owner" || role === "user") digitChar = octal[0];
-          else if (role === "group") digitChar = octal[1];
-          else digitChar = octal[2];
-          const val = parseInt(digitChar, 10);
-          let reqVal = 0;
-          if (op === "read") reqVal = 4;
-          else if (op === "write") reqVal = 2;
-          else if (op === "execute") reqVal = 1;
-          returnVal = String((val & reqVal) !== 0);
-        } catch (err) {
-          return {
-            stdout: '',
-            stderr: 'Input Error: Custom input must be valid JSON matching format: { "octal": "755", "userRole": "group", "operation": "write" }',
-            executionTimeMs: 8,
-            memoryUsageMb: 10
-          };
-        }
-      }
+    const run = await compileAndExecute(harness?.source ?? code, lang, harness ? '' : customInput);
+    let stdout = run.stdout;
+    let stderr = run.compileOutput || run.stderr;
+    if (harness) {
+      const { values, errors, printed } = harness.read(run.stdout);
+      stdout = [printed, values[0] !== null ? `Return value: ${values[0]}` : ''].filter(Boolean).join('\n');
+      stderr = stderr || errors[0];
     }
-
-    stdout += `-> Program Output: ${returnVal}\n`;
-    stdout += `[OK] Execution Completed successfully.`;
-
     return {
       stdout,
-      stderr: null,
-      executionTimeMs: 25 + Math.floor(Math.random() * 45),
-      memoryUsageMb: 18.2 + Math.random() * 8
+      stderr,
+      executionTimeMs: run.executionTimeMs,
+      memoryUsageMb: run.memoryKb ? +(run.memoryKb / 1024).toFixed(1) : undefined,
     };
   }
 }
 
-// 2. Test Runner
+// 2. Runs the student's code against the test cases of a challenge
 export class TestRunner {
   async runTests(
     challengeId: string,
     language: string,
-    code: string
+    code: string,
+    options: { publicOnly?: boolean; signal?: AbortSignal; onStatus?: (text: string) => void } = {}
   ): Promise<TestRunSummary> {
-    await new Promise((resolve) => setTimeout(resolve, 600 + Math.random() * 400));
-
     const challenge = MOCK_CHALLENGES.find((c) => c.id === challengeId);
-    if (!challenge) {
-      return {
-        passed: true,
-        passedCount: 1,
-        failedCount: 0,
-        totalCount: 1,
-        testCaseResults: [{ testCaseId: 'default', input: '', expected: '', actual: '', passed: true, isPrivate: false }]
-      };
-    }
+    const lang = resolveLanguage(language, code);
+    const cases = (challenge?.testCases ?? []).filter((tc) => !options.publicOnly || !tc.isPrivate);
 
-    if (!code.trim() || code.includes('// TODO')) {
-      return {
-        passed: false,
-        passedCount: 0,
-        failedCount: challenge.testCases.length,
-        totalCount: challenge.testCases.length,
-        testCaseResults: challenge.testCases.map((tc) => ({
-          testCaseId: tc.id,
-          input: tc.input,
-          expected: tc.expectedOutput,
-          actual: 'None (Incomplete)',
-          passed: false,
-          isPrivate: tc.isPrivate
-        }))
-      };
-    }
-
-    // Try evaluation check if Javascript
-    let evalMap: Record<string, string> = {};
-    let useEval = false;
-    const effectiveLang = language === 'auto' ? detectLanguage(code).languageKey : language;
-    if (effectiveLang === 'javascript' || effectiveLang === 'typescript') {
-      try {
-        const cleanCode = code.replace(/\/\*[\s\S]*?\*\/|([^\\:]|^)\/\/.*$/gm, '$1');
-        let funcName = 'solution';
-        if (challengeId === 'fizzbuzz-challenge') funcName = 'fizzBuzz';
-        else if (challengeId === 'permissions-validator-challenge') funcName = 'isAuthorized';
-        else if (challengeId === 'log-filter-challenge') funcName = 'filterLogs';
-
-        challenge.testCases.forEach((tc) => {
-          const wrapper = `
-            ${cleanCode}
-            const out = ${funcName}(${tc.input});
-            JSON.stringify(out);
-          `;
-          const actual = (0, eval)(wrapper);
-          evalMap[tc.id] = actual;
-        });
-        useEval = true;
-      } catch (e) {}
-    }
-
-    // Generate test results
-    const results = challenge.testCases.map((tc) => {
-      let actual = tc.expectedOutput; // mock positive pass by default
-      let passed = true;
-
-      if (useEval) {
-        const evalVal = evalMap[tc.id];
-        passed = String(evalVal) === String(tc.expectedOutput) || JSON.stringify(evalVal) === JSON.stringify(tc.expectedOutput);
-        actual = String(evalVal);
-      } else {
-        // Fallback static checks: if code contains solution keywords
-        const codeLower = code.toLowerCase();
-        if (challengeId === 'fizzbuzz-challenge') {
-          const valid = codeLower.includes('%') && (codeLower.includes('fizz') || codeLower.includes('buzz'));
-          if (!valid) {
-            passed = false;
-            actual = 'Failed div check logic';
-          }
-        } else if (challengeId === 'permissions-validator-challenge') {
-          const valid = codeLower.includes('&') || codeLower.includes('role') || codeLower.includes('owner');
-          if (!valid) {
-            passed = false;
-            actual = 'Failed bitwise matching logic';
-          }
-        }
-      }
-
-      return {
+    const summarise = (
+      values: (string | null)[],
+      errors: (string | null)[],
+      extra: Pick<TestRunSummary, 'judged' | 'runTimeMs' | 'error' | 'printed'>
+    ): TestRunSummary => {
+      const testCaseResults = cases.map((tc, i) => ({
         testCaseId: tc.id,
         input: tc.input,
         expected: tc.expectedOutput,
-        actual,
-        passed,
-        isPrivate: tc.isPrivate
+        actual: errors[i] ?? values[i] ?? 'No result',
+        passed: extra.judged && !errors[i] && sameValue(values[i] ?? null, tc.expectedOutput),
+        isPrivate: tc.isPrivate,
+      }));
+      const passedCount = testCaseResults.filter((r) => r.passed).length;
+      return {
+        passed: cases.length > 0 && passedCount === cases.length,
+        passedCount,
+        failedCount: cases.length - passedCount,
+        totalCount: cases.length,
+        testCaseResults,
+        ...extra,
       };
-    });
-
-    const passedCount = results.filter((r) => r.passed).length;
-    const failedCount = results.length - passedCount;
-
-    return {
-      passed: failedCount === 0,
-      passedCount,
-      failedCount,
-      totalCount: results.length,
-      testCaseResults: results
     };
+
+    if (!challenge || !canTest(challengeId, lang)) {
+      const name = SUPPORTED_LANGUAGES[lang]?.name || lang;
+      return summarise([], [], {
+        judged: false,
+        runTimeMs: 0,
+        error: `This problem cannot be tested in ${name}. Please use Python, JavaScript, TypeScript, Java, C++ or C.`,
+      });
+    }
+
+    const harness = buildHarness(challengeId, lang, code, cases.map((tc) => tc.input));
+    const run = await compileAndExecute(harness.source, lang, '', options.signal, options.onStatus);
+    const { values, errors, printed } = harness.read(run.stdout);
+    return summarise(values, errors, {
+      judged: !run.serviceUnavailable,
+      runTimeMs: run.executionTimeMs,
+      error: run.compileOutput || run.stderr || undefined,
+      printed: printed || undefined,
+    });
   }
 }
 

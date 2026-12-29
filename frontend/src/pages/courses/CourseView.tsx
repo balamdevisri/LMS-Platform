@@ -695,6 +695,7 @@ export const CourseView: React.FC = () => {
         courseTitle={activeCourseData.title}
         courseId={activeCourseData.id}
         courseSlug={(activeCourseData as any).slug}
+        courseDuration={activeCourseData.duration}
         modules={activeCourseData.modules}
         onBackToCourseDetails={handleBackToDetails}
         userAvatar={studentAvatar}

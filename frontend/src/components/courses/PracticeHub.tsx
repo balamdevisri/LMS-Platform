@@ -16,19 +16,16 @@ export const PracticeHub: React.FC = () => {
     {
       title: 'Git Branch Graph Parser',
       desc: 'Build a frontend visualizer representing Git commit history DAG (Directed Acyclic Graph) models.',
-      xp: 150,
       diff: 'Medium',
     },
     {
       title: 'Linux Cron-scheduler Simulator',
       desc: 'Configure cron formats and implement an in-memory interval loop executing periodic task schedules.',
-      xp: 200,
       diff: 'Hard',
     },
     {
       title: 'SQL Normalizer & Index Audit',
       desc: 'Analyze un-normalized database schemas and suggest foreign key indices for performance boosts.',
-      xp: 100,
       diff: 'Easy',
     },
   ];
@@ -95,13 +92,13 @@ export const PracticeHub: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-450 mt-2 leading-relaxed">
-                    {ch.topic} • Estimated Time: {ch.estimatedTime}
+                    {ch.topic}
                   </p>
                 </div>
 
                 <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-zinc-800 flex justify-between items-center">
                   <span className="text-[10px] font-bold text-slate-450 dark:text-zinc-550">
-                    +50 XP Reward
+                    {ch.estimatedTime}
                   </span>
                   <button
                     onClick={() => handleLaunchChallenge(ch.id)}
@@ -143,7 +140,7 @@ export const PracticeHub: React.FC = () => {
                   {p.desc}
                 </p>
                 <div className="flex justify-between items-center text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                  <span>+{p.xp} Experience Points</span>
+                  <span>Mini project</span>
                   <span className="text-slate-400 dark:text-zinc-500 flex items-center gap-0.5">
                     Standalone <ExternalLink className="w-3 h-3" />
                   </span>

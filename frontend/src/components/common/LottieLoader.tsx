@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { LogoFormation } from './LogoFormation';
 
 export interface LottieLoaderProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'fullscreen';
@@ -20,8 +21,12 @@ export const LottieLoader: React.FC<LottieLoaderProps> = ({
   const isFullScreen = fullScreen || size === 'fullscreen';
 
   const content = (
-    <div className={`flex flex-col items-center justify-center gap-2.5 py-6 ${className}`}>
-      <Loader2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 animate-spin" />
+    <div role="status" aria-label={message || 'Loading'} className={`flex flex-col items-center justify-center gap-2.5 py-6 ${className}`}>
+      {size === 'xs' || size === 'sm' ? (
+        <Loader2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400 animate-spin" />
+      ) : (
+        <LogoFormation />
+      )}
       {message && (
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 text-center">
           {message}

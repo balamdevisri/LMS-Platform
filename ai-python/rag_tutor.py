@@ -250,8 +250,6 @@ def student_context_text(req: Any) -> str:
     def g(k):
         return ctx.get(k) if isinstance(ctx, dict) else getattr(ctx, k, None)
     parts=[]
-    if g("xp") is not None: parts.append(f"XP earned: {g('xp')}")
-    if g("level") is not None: parts.append(f"Level: {g('level')}")
     if g("streak_days"): parts.append(f"Day streak: {g('streak_days')}")
     if g("weak_topics"): parts.append("Weak topics (recent quiz scores low): " + ", ".join(map(str, g("weak_topics")[:6])))
     if g("recent_quiz_summary"): parts.append(f"Recent quizzes: {g('recent_quiz_summary')}")

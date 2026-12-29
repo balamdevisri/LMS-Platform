@@ -5,7 +5,6 @@ import {
   Sparkles,
   CheckCircle2,
   ChevronRight,
-  Zap,
   Loader2,
   BookOpen,
   Award,
@@ -1097,14 +1096,13 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
     return () => clearInterval(timer);
   }, [lesson.id, isCompleted]);
 
-  const handleClaimXP = () => {
+  const handleComplete = () => {
     if (isCompleted) {
-      toast.info('XP already claimed for this lesson!');
+      toast.info('This lesson is already complete.');
       return;
     }
     if (timeLeft > 0) return;
     onMarkComplete();
-    toast.success('🎉 +50 XP Claimed! Lesson marked as completed!');
   };
 
   const formattedBadge = useMemo(() => {
@@ -1775,53 +1773,50 @@ export const LessonViewer: React.FC<LessonViewerProps> = React.memo(({
         }`}
       >
         <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500">
-            <Zap className="w-6 h-6 animate-bounce" />
+          <div className="p-3 rounded-2xl bg-indigo-500/10 text-indigo-500">
+            <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
             <h4 className="text-sm font-bold flex items-center gap-1.5 text-primary">
               <span>Finished reading & practice?</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 text-[10px] font-mono font-bold">
-                +50 XP
-              </span>
             </h4>
             <p className={`text-xs ${isNightMode ? 'text-slate-400' : 'text-slate-550'}`}>
               {isCompleted
-                ? 'XP claimed for this lesson! Permanent record saved.'
+                ? 'You have completed this lesson.'
                 : timeLeft > 0
-                ? `Read the lesson for ${timeLeft}s to unlock your XP reward.`
-                : 'Your XP reward is ready to be claimed!'}
+                ? `Keep reading for ${timeLeft}s, then mark it complete.`
+                : 'Mark this lesson complete to continue.'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          {/* CLAIM XP / COMPLETED BUTTON */}
+          {/* COMPLETE BUTTON */}
           <button
-            onClick={handleClaimXP}
+            onClick={handleComplete}
             disabled={isCompleted || timeLeft > 0}
             className={`py-3 px-5 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer w-full sm:w-auto ${
               isCompleted
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 cursor-default'
                 : timeLeft > 0
                 ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
-                : 'bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-955 font-black shadow-lg shadow-amber-500/30 hover:scale-105 active:scale-95 animate-pulse'
+                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
             }`}
           >
             {isCompleted ? (
               <>
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>✓ XP Claimed (+50 XP)</span>
+                <span>Completed</span>
               </>
             ) : timeLeft > 0 ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
-                <span>Claim XP in {timeLeft}s...</span>
+                <span>Ready in {timeLeft}s</span>
               </>
             ) : (
               <>
-                <Zap className="w-4 h-4 text-slate-955 fill-current" />
-                <span>⚡ Claim +50 XP</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Mark as complete</span>
               </>
             )}
           </button>

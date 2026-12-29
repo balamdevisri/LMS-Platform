@@ -119,7 +119,7 @@ export const AdminEnrollments: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return <div className="p-6 text-sm text-slate-600">Admin only. Sign in as admin@gmail.com to view enrolled students.</div>;
+    return <div className="p-6 text-sm text-slate-600">Admin only. Sign in with an admin account to view enrolled students.</div>;
   }
 
   const card = (label: string, value: React.ReactNode) => (

@@ -16,6 +16,7 @@ import {
   BookOpen
 } from 'lucide-react';
 import { getPresentationLessonTitle } from '@/services/courseNormalizer';
+import { formatDuration } from '@/utils/courseTime';
 import type { ModuleData } from './ModuleAccordion';
 
 const getThemeColorClasses = (themeColor?: string | null) => {
@@ -97,6 +98,7 @@ export const CourseSidebarOutline: React.FC<CourseSidebarOutlineProps> = ({
       return {
         moduleId: mod.id,
         moduleTitle: mod.title,
+        duration: formatDuration(mod.duration),
         themeColor: mod.themeColor || rawLessons[0]?.themeColor || null,
         themeIcon: mod.themeIcon || rawLessons[0]?.themeIcon || null,
         topicImageUrl: mod.topicImageUrl || rawLessons[0]?.topicImageUrl || null,
@@ -117,6 +119,7 @@ export const CourseSidebarOutline: React.FC<CourseSidebarOutlineProps> = ({
           return {
             id: lesson?.id,
             title: displayTitle,
+            duration: formatDuration(lesson?.duration),
             flatIndex: flatIdx,
             isCompleted,
             isSelected,
@@ -209,6 +212,11 @@ export const CourseSidebarOutline: React.FC<CourseSidebarOutlineProps> = ({
                   ${themeClasses ? themeClasses.text : (isNightMode ? 'text-slate-500' : 'text-slate-400')}`}>
                   {group.moduleTitle.replace(/^(🟢|🟡|🔵|🔴)\s*/, '')}
                 </h3>
+                {group.duration && (
+                  <span className={`ml-auto pl-2 shrink-0 text-xs ${isNightMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                    {group.duration}
+                  </span>
+                )}
               </button>
 
               {/* Lessons */}
@@ -266,6 +274,11 @@ export const CourseSidebarOutline: React.FC<CourseSidebarOutlineProps> = ({
 
                     {/* Title */}
                     <span className="truncate">{lesson.title}</span>
+                    {lesson.duration && (
+                      <span className={`ml-auto pl-2 shrink-0 text-xs ${isNightMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                        {lesson.duration}
+                      </span>
+                    )}
                   </button>
                 );
               })}

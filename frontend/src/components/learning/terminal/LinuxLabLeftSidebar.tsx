@@ -212,9 +212,6 @@ export const LinuxLabLeftSidebar: React.FC<LinuxLabLeftSidebarProps> = ({
                         )}
                         <span>Task {task.id}: {task.title}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                        +{task.xp} XP
-                      </span>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1 leading-relaxed pl-6">
                       {task.description}

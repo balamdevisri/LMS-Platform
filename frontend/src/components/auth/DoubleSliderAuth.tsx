@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import React, { Suspense, lazy, useCallback, useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Lottie } from 'lottie-react';
-import { Mail, Lock, User, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, Eye, EyeOff, Loader2, BookOpen, Bot, BadgeCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { buttonClasses } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/contexts/AuthContext';
-import { getFriendlyAuthErrorMessage } from '@/services/authService';
+import { getFriendlyAuthErrorMessage } from '@/utils/authErrors';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserRole } from '@/types/user';
 
@@ -13,7 +12,41 @@ interface DoubleSliderAuthProps {
   initialMode: 'signin' | 'signup';
 }
 
+// Decorative and heavy, so it must never hold back the form.
+const Lottie = lazy(() => import('lottie-react').then((m) => ({ default: m.Lottie })));
+
 const AUTH_LOTTIE_URL = 'https://lottie.host/46f25cb0-c79d-4885-9f4a-944612c61f20/1xgvsl0382.json';
+
+const HIGHLIGHTS = [
+  { icon: BookOpen, text: 'Step-by-step courses and a code IDE' },
+  { icon: Bot, text: 'An AI tutor to ask when you get stuck' },
+  { icon: BadgeCheck, text: 'Certificates recruiters can verify online' },
+];
+
+// Written out for dark mode too: the global dark rules restyle plain bg-white.
+const PANEL_BUTTON =
+  'px-8 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-50 dark:hover:bg-indigo-100 text-indigo-800 dark:text-indigo-800 text-sm font-bold transition-colors cursor-pointer';
+
+/** The page asked for before login, only when it is a path on this site. */
+const getRedirectPath = (search: string): string | null => {
+  const params = new URLSearchParams(search);
+  const target = params.get('redirect') || params.get('from');
+  if (!target || !/^\/(?![/\\])/.test(target) || target.includes('login')) return null;
+  return target;
+};
+
+const AuthIllustration: React.FC<{ className: string }> = ({ className }) => {
+  // Hidden on phones, so do not download it there either.
+  const [show] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  if (!show) return null;
+  return (
+    <div className={className}>
+      <Suspense fallback={null}>
+        <Lottie src={AUTH_LOTTIE_URL} loop autoplay className="w-full h-full" />
+      </Suspense>
+    </div>
+  );
+};
 
 export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode }) => {
   const [isSignUp, setIsSignUp] = useState(initialMode === 'signup');
@@ -63,28 +96,19 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     }
   }, [location.search, loginEmail]);
 
-  useEffect(() => {
-    if (user && !loading) {
-      const searchParams = new URLSearchParams(location.search);
-      const redirectUrl = searchParams.get('redirect') || searchParams.get('from');
-      const userRole = userProfile?.role || (isAdminUserEmail(user.email) ? 'admin' : 'student');
-      if (redirectUrl && !redirectUrl.includes('login')) {
-        navigate(redirectUrl, { replace: true });
-      } else {
-        navigate(userRole === 'admin' ? '/admin/dashboard' : '/dashboard', { replace: true });
-      }
-    }
-  }, [user, userProfile, loading, navigate, location.search]);
+  const goToApp = useCallback((userRole?: string) => {
+    navigate(
+      getRedirectPath(location.search) || (userRole === 'admin' ? '/admin/dashboard' : '/dashboard'),
+      { replace: true }
+    );
+  }, [navigate, location.search]);
 
-  const navigateAfterLogin = (userRole?: string) => {
-    const searchParams = new URLSearchParams(location.search);
-    const redirectUrl = searchParams.get('redirect') || searchParams.get('from');
-    if (redirectUrl && !redirectUrl.includes('login')) {
-      navigate(redirectUrl, { replace: true });
-    } else {
-      navigate(userRole === 'admin' ? '/admin/dashboard' : '/dashboard', { replace: true });
-    }
-  };
+  // The only place that leaves this page: sign-in, sign-up, GitHub and an
+  // existing session all end up here, so nobody loses the page they asked for.
+  useEffect(() => {
+    if (!user || loading) return;
+    goToApp(userProfile?.role || (isAdminUserEmail(user.email) ? 'admin' : 'student'));
+  }, [user, userProfile?.role, loading, goToApp]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,9 +118,8 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     }
     setIsSubmitting(true);
     try {
-      const profile = await login(loginEmail, loginPassword, true);
+      await login(loginEmail, loginPassword, true);
       toast.success('Signed in successfully.');
-      navigateAfterLogin(profile?.role);
     } catch (err: any) {
       toast.error(err?.code ? getFriendlyAuthErrorMessage(err) : (err?.message || 'Invalid email or password.'));
     } finally {
@@ -158,7 +181,6 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
         localStorage.removeItem('kq_referral_code');
       }
       toast.success('Account created successfully!');
-      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       toast.error(err?.code ? getFriendlyAuthErrorMessage(err) : (err?.message || 'Registration failed.'));
     } finally {
@@ -194,21 +216,12 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     return () => window.removeEventListener('kaizenq_auth_error', show);
   }, []);
 
-  // Once authenticated (popup, redirect return, or existing session),
-  // leave the auth page immediately — never sit on the login screen.
-  useEffect(() => {
-    if (!loading && userProfile) {
-      navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
-    }
-  }, [loading, userProfile, navigate]);
-
   const handleGithubClick = async (mode: 'signin' | 'signup') => {
     setIsSubmitting(true);
     try {
       const profile = await signInWithGithub(mode === 'signup' ? role : undefined);
       if (profile) {
         toast.success(`Welcome${profile.name ? `, ${profile.name.split(' ')[0]}` : ''}!`);
-        navigate(profile.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: any) {
       const code = String(err?.code || '').toLowerCase();
@@ -238,7 +251,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
       onMouseEnter={preloadAuth}
       onFocus={preloadAuth}
       disabled={isSubmitting}
-      className="w-full h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+      className="w-full h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
     >
       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path
@@ -261,39 +274,41 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
           }`}
         >
           {/* Sign Up Form Panel */}
-          <div className="kq-auth-form-container kq-auth-sign-up bg-white dark:bg-slate-900 overflow-y-auto">
+          <div className="kq-auth-form-container kq-auth-sign-up bg-white dark:bg-slate-900 overflow-y-auto" inert={!isSignUp}>
             {signupStep === 1 ? (
-              <form onSubmit={handleNextSignupStep} className="min-h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-2.5">
-                <h1 className="text-xl font-extrabold text-slate-950 dark:text-white">Create Account</h1>
+              <form onSubmit={handleNextSignupStep} className="min-h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-3">
+                <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white">Create your account</h1>
                 {githubButton('signup')}
-                <span className="text-[11px] text-slate-400">Step 1 of 2 • Account credentials</span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">Step 1 of 2: account details</span>
 
                 <div className="w-full relative">
-                  <User className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Full Name"
-                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="name"
+                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
                 <div className="w-full relative">
-                  <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="email"
                     required
                     value={signupEmail}
                     onChange={(e) => setSignupEmail(e.target.value)}
                     placeholder="Email"
-                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="email"
+                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
                 <div className="w-full relative">
-                  <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type={showSignupPassword ? 'text' : 'password'}
                     required
@@ -301,7 +316,8 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="Password (min 8 chars)"
-                    className="w-full h-9 pl-9 pr-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="new-password"
+                    className="w-full h-11 pl-10 pr-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                   <button
                     type="button"
@@ -309,48 +325,49 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                     aria-label="Toggle password visibility"
                   >
-                    {showSignupPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {showSignupPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
 
                 <div className="w-full relative">
-                  <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm Password"
-                    className="w-full h-9 pl-9 pr-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="new-password"
+                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="mt-1 px-8 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-wider transition-transform active:scale-95 cursor-pointer"
+                  className={buttonClasses('primary', 'md', 'w-full')}
                 >
-                  Next: Profile Details
+                  Next: your profile
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleRegister} className="min-h-full flex flex-col items-center justify-center px-6 sm:px-8 py-5 text-center space-y-2">
-                <h1 className="text-lg font-extrabold text-slate-950 dark:text-white">Resume &amp; Portfolio Profile</h1>
-                <span className="text-[11px] text-slate-400">Step 2 of 2 • Used for Resume &amp; Portfolio Builders</span>
+              <form onSubmit={handleRegister} className="min-h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-2.5">
+                <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white">Your profile</h1>
+                <span className="text-sm text-slate-500 dark:text-slate-400">Step 2 of 2: optional, fills your resume and portfolio</span>
 
                 <div className="w-full grid grid-cols-2 gap-2">
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Phone Number"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    placeholder="Phone"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                   <input
                     type="text"
                     value={headline}
                     onChange={(e) => setHeadline(e.target.value)}
-                    placeholder="Headline (e.g. Full Stack Dev)"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    placeholder="Headline"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
@@ -359,7 +376,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
                   placeholder="College / University"
-                  className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                 />
 
                 <div className="w-full grid grid-cols-3 gap-2">
@@ -367,22 +384,23 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    placeholder="Branch (CSE)"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    placeholder="Branch"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                   <input
                     type="text"
                     value={year}
                     onChange={(e) => setYear(e.target.value)}
-                    placeholder="Year (3rd)"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    placeholder="Year"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                   <input
                     type="text"
                     value={semester}
                     onChange={(e) => setSemester(e.target.value)}
-                    placeholder="Sem (6th)"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    placeholder="Sem"
+                    aria-label="Semester"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
@@ -390,8 +408,8 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                   type="text"
                   value={skillsInput}
                   onChange={(e) => setSkillsInput(e.target.value)}
-                  placeholder="Skills (comma separated: React, Python, SQL)"
-                  className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  placeholder="Skills, e.g. React, Python, SQL"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                 />
 
                 <div className="w-full grid grid-cols-2 gap-2">
@@ -400,14 +418,14 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                     value={githubUrl}
                     onChange={(e) => setGithubUrl(e.target.value)}
                     placeholder="GitHub URL"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                   <input
                     type="url"
                     value={linkedinUrl}
                     onChange={(e) => setLinkedinUrl(e.target.value)}
                     placeholder="LinkedIn URL"
-                    className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                    className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                   />
                 </div>
 
@@ -415,33 +433,33 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                   type="url"
                   value={portfolioUrl}
                   onChange={(e) => setPortfolioUrl(e.target.value)}
-                  placeholder="Portfolio Website URL (optional)"
-                  className="w-full h-8 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  placeholder="Portfolio website URL"
+                  className="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                 />
 
                 <textarea
                   rows={2}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Short bio / career summary (optional)"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden resize-none"
+                  placeholder="Short bio"
+                  className="w-full px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden resize-none"
                 />
 
                 <div className="w-full flex items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setSignupStep(1)}
-                    className="px-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    className={buttonClasses('outline', 'md')}
                   >
                     Back
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-7 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-wider transition-transform active:scale-95 cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+                    className={buttonClasses('primary', 'md', 'flex-1')}
                   >
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Create Account</span>
+                    <span>Create account</span>
                   </button>
                 </div>
               </form>
@@ -449,33 +467,35 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
           </div>
 
           {/* Sign In Form Panel */}
-          <div className="kq-auth-form-container kq-auth-sign-in bg-white dark:bg-slate-900">
-            <form onSubmit={handleLogin} className="h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-3">
-              <h1 className="text-xl font-extrabold text-slate-950 dark:text-white">Sign in</h1>
+          <div className="kq-auth-form-container kq-auth-sign-in bg-white dark:bg-slate-900" inert={isSignUp}>
+            <form onSubmit={handleLogin} onFocus={preloadAuth} className="h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-4">
+              <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white">Sign in</h1>
               {githubButton('signin')}
-              <span className="text-[11px] text-slate-400">or use your account</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">or use your email</span>
 
               <div className="w-full relative">
-                <Mail className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="email"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="Email"
-                  className="w-full h-10 pl-9 pr-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="email"
+                  className="w-full h-11 pl-10 pr-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                 />
               </div>
 
               <div className="w-full relative">
-                <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type={showLoginPassword ? 'text' : 'password'}
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full h-10 pl-9 pr-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-xs text-slate-900 dark:text-white focus:outline-hidden"
+                  autoComplete="current-password"
+                  className="w-full h-11 pl-10 pr-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-indigo-500 text-base sm:text-sm text-slate-900 dark:text-white focus:outline-hidden"
                 />
                 <button
                   type="button"
@@ -483,13 +503,13 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   aria-label="Toggle password visibility"
                 >
-                  {showLoginPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
 
               <Link
                 to="/auth/forgot-password"
-                className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                className="text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
               >
                 Forgot your password?
               </Link>
@@ -497,10 +517,10 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-10 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-wider transition-transform active:scale-95 cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+                className={buttonClasses('primary', 'md', 'w-full')}
               >
                 {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Sign In</span>
+                <span>Sign in</span>
               </button>
             </form>
           </div>
@@ -508,35 +528,29 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
           {/* Sliding Overlay Panels */}
           <div className="kq-auth-overlay-container">
             <div className="kq-auth-overlay">
-              <div className="kq-auth-overlay-panel kq-auth-overlay-left space-y-3">
-                <Lottie
-                  src={AUTH_LOTTIE_URL}
-                  loop
-                  autoplay
-                  className="w-36 h-36 md:w-48 md:h-48"
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsSignUp(false)}
-                  className="px-9 py-2.5 rounded-full border border-white bg-transparent hover:bg-white/10 text-white text-xs font-bold uppercase tracking-wider transition-transform active:scale-95 cursor-pointer"
-                >
-                  Sign In
+              <div className="kq-auth-overlay-panel kq-auth-overlay-left gap-4" inert={!isSignUp}>
+                <AuthIllustration className="hidden md:block w-44 h-44" />
+                <h2 className="text-xl md:text-2xl font-extrabold text-white">Already have an account?</h2>
+                <p className="text-sm text-indigo-100">Sign in and pick up your courses where you left off.</p>
+                <button type="button" onClick={() => setIsSignUp(false)} className={PANEL_BUTTON}>
+                  Sign in
                 </button>
               </div>
 
-              <div className="kq-auth-overlay-panel kq-auth-overlay-right space-y-3">
-                <Lottie
-                  src={AUTH_LOTTIE_URL}
-                  loop
-                  autoplay
-                  className="w-36 h-36 md:w-48 md:h-48"
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsSignUp(true)}
-                  className="px-9 py-2.5 rounded-full border border-white bg-transparent hover:bg-white/10 text-white text-xs font-bold uppercase tracking-wider transition-transform active:scale-95 cursor-pointer"
-                >
-                  Sign Up
+              <div className="kq-auth-overlay-panel kq-auth-overlay-right gap-4" inert={isSignUp}>
+                <AuthIllustration className="hidden md:block w-32 h-32" />
+                <h2 className="text-xl md:text-2xl font-extrabold text-white">New to KaizenQ?</h2>
+                <p className="text-sm text-indigo-100">Create an account and pick your first course.</p>
+                <ul className="hidden md:flex flex-col gap-3 py-2 text-left text-sm text-white">
+                  {HIGHLIGHTS.map(({ icon: Icon, text }) => (
+                    <li key={text} className="flex items-center gap-3">
+                      <Icon className="w-5 h-5 shrink-0 text-indigo-200" />
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => setIsSignUp(true)} className={PANEL_BUTTON}>
+                  Create account
                 </button>
               </div>
             </div>

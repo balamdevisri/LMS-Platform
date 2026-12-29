@@ -53,7 +53,7 @@ export class CourseTimeService {
     const prevDateSec = Number(localStorage.getItem(keyDate) || '0');
     localStorage.setItem(keyDate, (prevDateSec + seconds).toString());
 
-    // Also mirror to achievement practice time for XP calculation
+    // Also mirror to the practice time total
     try {
       const achievementService = new AchievementService();
       achievementService.trackPracticeTime(seconds, userId);

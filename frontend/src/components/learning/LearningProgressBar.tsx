@@ -1,20 +1,42 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Clock } from 'lucide-react';
+import { courseTimeService } from '@/services/courseTimeService';
+import { formatMinutes, parseDurationMinutes } from '@/utils/courseTime';
 
 interface LearningProgressBarProps {
   completedCount: number;
   totalCount: number;
   isNightMode?: boolean;
+  userId: string;
+  courseId: string;
+  /** The time the course is planned for, e.g. "24 Hours". */
+  courseDuration?: string;
 }
 
 /**
  * LearningProgressBar — clean progress row.
- * "X% complete" + thin animated bar + "N of M lessons completed"
+ * "X% complete" + thin animated bar + time spent of planned time + lesson count
  */
 export const LearningProgressBar: React.FC<LearningProgressBarProps> = ({
   completedCount,
   totalCount,
   isNightMode = false,
+  userId,
+  courseId,
+  courseDuration,
 }) => {
+  const [minutesSpent, setMinutesSpent] = useState(0);
+  const plannedMinutes = parseDurationMinutes(courseDuration);
+
+  useEffect(() => {
+    // Whole minutes only, so the per-second ticks do not re-render the row.
+    const read = () =>
+      setMinutesSpent(Math.floor(courseTimeService.getCourseActiveSeconds(userId, courseId) / 60));
+    read();
+    window.addEventListener('shaivika_time_updated', read);
+    return () => window.removeEventListener('shaivika_time_updated', read);
+  }, [userId, courseId]);
+
   const percent = totalCount > 0 ? Math.min(100, Math.round((completedCount / totalCount) * 100)) : 0;
 
   return (
@@ -44,9 +66,19 @@ export const LearningProgressBar: React.FC<LearningProgressBarProps> = ({
         />
       </div>
 
+      {/* Time spent */}
+      <span
+        className={`text-xs tabular-nums shrink-0 inline-flex items-center gap-1.5 font-medium
+        ${isNightMode ? 'text-slate-300' : 'text-slate-600'}`}
+        title="Time you have spent in this course on this device"
+      >
+        <Clock className="w-3.5 h-3.5" />
+        {formatMinutes(minutesSpent)}{plannedMinutes > 0 && ` of ${formatMinutes(plannedMinutes)}`}
+      </span>
+
       {/* Completed count */}
-      <span className={`text-xs tabular-nums shrink-0 hidden sm:inline
-        ${isNightMode ? 'text-slate-500' : 'text-slate-400'}`}>
+      <span className={`text-xs tabular-nums shrink-0 hidden md:inline
+        ${isNightMode ? 'text-slate-400' : 'text-slate-500'}`}>
         {completedCount} of {totalCount} lessons completed
       </span>
     </div>
