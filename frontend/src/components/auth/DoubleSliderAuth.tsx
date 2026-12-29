@@ -1,17 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useCallback, useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Lottie } from 'lottie-react';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, BookOpen, Bot, BadgeCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { useAuth } from '@/contexts/AuthContext';
-import { getFriendlyAuthErrorMessage } from '@/services/authService';
+import { getFriendlyAuthErrorMessage } from '@/utils/authErrors';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import type { UserRole } from '@/types/user';
 
 interface DoubleSliderAuthProps {
   initialMode: 'signin' | 'signup';
 }
+
+// Decorative and heavy, so it must never hold back the form.
+const Lottie = lazy(() => import('lottie-react').then((m) => ({ default: m.Lottie })));
 
 const AUTH_LOTTIE_URL = 'https://lottie.host/46f25cb0-c79d-4885-9f4a-944612c61f20/1xgvsl0382.json';
 
@@ -24,6 +26,27 @@ const HIGHLIGHTS = [
 // Written out for dark mode too: the global dark rules restyle plain bg-white.
 const PANEL_BUTTON =
   'px-8 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-50 dark:hover:bg-indigo-100 text-indigo-800 dark:text-indigo-800 text-sm font-bold transition-colors cursor-pointer';
+
+/** The page asked for before login, only when it is a path on this site. */
+const getRedirectPath = (search: string): string | null => {
+  const params = new URLSearchParams(search);
+  const target = params.get('redirect') || params.get('from');
+  if (!target || !/^\/(?![/\\])/.test(target) || target.includes('login')) return null;
+  return target;
+};
+
+const AuthIllustration: React.FC<{ className: string }> = ({ className }) => {
+  // Hidden on phones, so do not download it there either.
+  const [show] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  if (!show) return null;
+  return (
+    <div className={className}>
+      <Suspense fallback={null}>
+        <Lottie src={AUTH_LOTTIE_URL} loop autoplay className="w-full h-full" />
+      </Suspense>
+    </div>
+  );
+};
 
 export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode }) => {
   const [isSignUp, setIsSignUp] = useState(initialMode === 'signup');
@@ -73,28 +96,19 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     }
   }, [location.search, loginEmail]);
 
-  useEffect(() => {
-    if (user && !loading) {
-      const searchParams = new URLSearchParams(location.search);
-      const redirectUrl = searchParams.get('redirect') || searchParams.get('from');
-      const userRole = userProfile?.role || (isAdminUserEmail(user.email) ? 'admin' : 'student');
-      if (redirectUrl && !redirectUrl.includes('login')) {
-        navigate(redirectUrl, { replace: true });
-      } else {
-        navigate(userRole === 'admin' ? '/admin/dashboard' : '/dashboard', { replace: true });
-      }
-    }
-  }, [user, userProfile, loading, navigate, location.search]);
+  const goToApp = useCallback((userRole?: string) => {
+    navigate(
+      getRedirectPath(location.search) || (userRole === 'admin' ? '/admin/dashboard' : '/dashboard'),
+      { replace: true }
+    );
+  }, [navigate, location.search]);
 
-  const navigateAfterLogin = (userRole?: string) => {
-    const searchParams = new URLSearchParams(location.search);
-    const redirectUrl = searchParams.get('redirect') || searchParams.get('from');
-    if (redirectUrl && !redirectUrl.includes('login')) {
-      navigate(redirectUrl, { replace: true });
-    } else {
-      navigate(userRole === 'admin' ? '/admin/dashboard' : '/dashboard', { replace: true });
-    }
-  };
+  // The only place that leaves this page: sign-in, sign-up, GitHub and an
+  // existing session all end up here, so nobody loses the page they asked for.
+  useEffect(() => {
+    if (!user || loading) return;
+    goToApp(userProfile?.role || (isAdminUserEmail(user.email) ? 'admin' : 'student'));
+  }, [user, userProfile?.role, loading, goToApp]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,9 +118,8 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     }
     setIsSubmitting(true);
     try {
-      const profile = await login(loginEmail, loginPassword, true);
+      await login(loginEmail, loginPassword, true);
       toast.success('Signed in successfully.');
-      navigateAfterLogin(profile?.role);
     } catch (err: any) {
       toast.error(err?.code ? getFriendlyAuthErrorMessage(err) : (err?.message || 'Invalid email or password.'));
     } finally {
@@ -168,7 +181,6 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
         localStorage.removeItem('kq_referral_code');
       }
       toast.success('Account created successfully!');
-      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       toast.error(err?.code ? getFriendlyAuthErrorMessage(err) : (err?.message || 'Registration failed.'));
     } finally {
@@ -204,21 +216,12 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
     return () => window.removeEventListener('kaizenq_auth_error', show);
   }, []);
 
-  // Once authenticated (popup, redirect return, or existing session),
-  // leave the auth page immediately — never sit on the login screen.
-  useEffect(() => {
-    if (!loading && userProfile) {
-      navigate(userProfile.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
-    }
-  }, [loading, userProfile, navigate]);
-
   const handleGithubClick = async (mode: 'signin' | 'signup') => {
     setIsSubmitting(true);
     try {
       const profile = await signInWithGithub(mode === 'signup' ? role : undefined);
       if (profile) {
         toast.success(`Welcome${profile.name ? `, ${profile.name.split(' ')[0]}` : ''}!`);
-        navigate(profile.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
       }
     } catch (err: any) {
       const code = String(err?.code || '').toLowerCase();
@@ -465,7 +468,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
 
           {/* Sign In Form Panel */}
           <div className="kq-auth-form-container kq-auth-sign-in bg-white dark:bg-slate-900" inert={isSignUp}>
-            <form onSubmit={handleLogin} className="h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-4">
+            <form onSubmit={handleLogin} onFocus={preloadAuth} className="h-full flex flex-col items-center justify-center px-6 sm:px-9 py-6 text-center space-y-4">
               <h1 className="text-2xl font-extrabold text-slate-950 dark:text-white">Sign in</h1>
               {githubButton('signin')}
               <span className="text-sm text-slate-500 dark:text-slate-400">or use your email</span>
@@ -526,7 +529,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
           <div className="kq-auth-overlay-container">
             <div className="kq-auth-overlay">
               <div className="kq-auth-overlay-panel kq-auth-overlay-left gap-4" inert={!isSignUp}>
-                <Lottie src={AUTH_LOTTIE_URL} loop autoplay className="hidden md:block w-44 h-44" />
+                <AuthIllustration className="hidden md:block w-44 h-44" />
                 <h2 className="text-xl md:text-2xl font-extrabold text-white">Already have an account?</h2>
                 <p className="text-sm text-indigo-100">Sign in and pick up your courses where you left off.</p>
                 <button type="button" onClick={() => setIsSignUp(false)} className={PANEL_BUTTON}>
@@ -535,7 +538,7 @@ export const DoubleSliderAuth: React.FC<DoubleSliderAuthProps> = ({ initialMode 
               </div>
 
               <div className="kq-auth-overlay-panel kq-auth-overlay-right gap-4" inert={isSignUp}>
-                <Lottie src={AUTH_LOTTIE_URL} loop autoplay className="hidden md:block w-32 h-32" />
+                <AuthIllustration className="hidden md:block w-32 h-32" />
                 <h2 className="text-xl md:text-2xl font-extrabold text-white">New to KaizenQ?</h2>
                 <p className="text-sm text-indigo-100">Create an account and pick your first course.</p>
                 <ul className="hidden md:flex flex-col gap-3 py-2 text-left text-sm text-white">

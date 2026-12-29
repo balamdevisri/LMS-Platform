@@ -22,6 +22,7 @@ import { CertificateService } from '@/services/achievementService';
 import { CourseActionConfirmModal } from '../courses/CourseActionConfirmModal';
 import { ExitCourseConfirmationDialog } from './ExitCourseConfirmationDialog';
 import { useCourseExitGuard } from '@/hooks/useCourseExitGuard';
+import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
 import { AssessmentQuiz } from './AssessmentQuiz';
 import { buildModuleAssessment } from '@/services/assessmentQuestions';
 
@@ -58,6 +59,7 @@ function calculateEstimatedDuration(content: string): string {
 interface CourseLearningLayoutProps {
   courseId: string | number;
   courseSlug?: string;
+  courseDuration?: string;
   courseTitle: string;
   modules: ModuleData[];
   onBackToCourse?: () => void;
@@ -78,6 +80,7 @@ interface CourseLearningLayoutProps {
 export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   courseId,
   courseSlug,
+  courseDuration,
   courseTitle,
   modules,
   onBackToCourse,
@@ -452,6 +455,8 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
     ? Math.min(100, Math.round((validCompletedCount / allLessons.length) * 100))
     : 0;
 
+  useCourseTimeTracker(progressCourseKey);
+
   const isCourseFullyCompleted = allLessons.length > 0 && allLessons.every((l) =>
     completedLessonIds.some((cId) => String(cId) === String(l.id))
   );
@@ -748,7 +753,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
     // Must complete and claim current lesson first
     if (!isCompleted) {
-      toast.warning('🔒 XP Reward Pending! Please click "⚡ Claim +50 XP" to claim your XP before continuing to the next lesson!');
+      toast.info('Mark this lesson as complete to open the next one.');
       return;
     }
 
@@ -785,7 +790,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       const updated = [...completedLessonIds, selectedLessonId];
       setCompletedLessonIds(updated);
 
-      // Award XP points and log claim
+      // Points stay in the records admins see; students are shown time instead.
       try {
         courseService.addXPPoints(50);
         courseService.addXPClaim({
@@ -802,7 +807,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       }
 
       try { new AchievementService().checkAndUpdateStreak(studentUid); } catch {}
-      toast.success('🎉 +50 XP Claimed! Unit marked as complete!');
+      toast.success('Lesson complete. Well done!');
 
       try {
         localStorage.setItem(completedKey, JSON.stringify(updated));
@@ -916,6 +921,9 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         completedCount={validCompletedCount}
         totalCount={allLessons.length}
         isNightMode={isNightMode}
+        userId={studentUid}
+        courseId={progressCourseKey}
+        courseDuration={courseDuration}
       />
 
       {/* Main body */}
@@ -1031,6 +1039,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 readingContent: activeLessonFull.content,
                 conceptTheory: activeLessonFull.content,
                 shortDescription: activeLessonFull.shortDescription,
+                duration: activeLessonFull.duration,
                 topicImageUrl: activeLessonFull.topicImageUrl,
                 themeColor: activeLessonFull.themeColor,
                 themeIcon: activeLessonFull.themeIcon,

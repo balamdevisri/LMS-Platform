@@ -22,6 +22,7 @@ import {
   Tag,
   CreditCard,
 } from 'lucide-react';
+import { formatDuration, studyPlan } from '@/utils/courseTime';
 import { getPresentationLessonTitle } from '@/services/courseNormalizer';
 
 export interface CourseDetailsProps {
@@ -241,7 +242,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                   <span>•</span>
                   <span>{course.level || 'Beginner • Self-paced'}</span>
                   <span>•</span>
-                  <span>{course.duration}</span>
+                  <span>{formatDuration(course.duration)}</span>
                 </span>
                 {isPaid && (
                   <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
@@ -340,9 +341,14 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                   </div>
                   <div className="flex items-center justify-between py-1.5 border-b border-[#E5E7EB] dark:border-[#25324A]">
                     <span className="text-[#64748B] dark:text-[#94A3B8] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" /> Total Duration
+                      <Clock className="w-3.5 h-3.5" /> Time to spend
                     </span>
-                    <span className="font-semibold text-[#111827] dark:text-[#F8FAFC]">{course.duration}</span>
+                    <span className="text-right">
+                      <span className="block font-semibold text-[#111827] dark:text-[#F8FAFC]">{formatDuration(course.duration)}</span>
+                      {studyPlan(course.duration) && (
+                        <span className="block text-xs text-[#64748B] dark:text-[#94A3B8]">{studyPlan(course.duration)}</span>
+                      )}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between py-1.5 border-b border-[#E5E7EB] dark:border-[#25324A]">
                     <span className="text-[#64748B] dark:text-[#94A3B8] flex items-center gap-1.5">
@@ -482,7 +488,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                             {mod.title.replace(/^(🟢|🟡|🔵|🔴)\s*/, '')}
                           </h4>
                           <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                            {mod.lessons.length} lessons {mod.duration ? `• ${mod.duration}` : ''}
+                            {mod.lessons.length} lessons {mod.duration ? `• ${formatDuration(mod.duration)}` : ''}
                           </span>
                         </div>
                       </div>
@@ -584,7 +590,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                             {mod.title.replace(/^(🟢|🟡|🔵|🔴)\s*/, '')}
                           </h3>
                           <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                            {mod.lessons.length} lessons {mod.duration ? `• ${mod.duration}` : ''}
+                            {mod.lessons.length} lessons {mod.duration ? `• ${formatDuration(mod.duration)}` : ''}
                           </span>
                         </div>
                       </div>
@@ -631,7 +637,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
                                 <div className="flex items-center gap-3 shrink-0">
                                   {lesson.duration && (
                                     <span className="text-[11px] text-[#64748B] dark:text-[#94A3B8] font-mono hidden sm:inline">
-                                      {lesson.duration}
+                                      {formatDuration(lesson.duration)}
                                     </span>
                                   )}
                                   <button

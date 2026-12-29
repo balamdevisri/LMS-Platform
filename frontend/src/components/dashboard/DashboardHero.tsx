@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Bot, Flame, PlayCircle, Target, Zap } from 'lucide-react';
+import { ArrowRight, Bot, Clock, Flame, PlayCircle, Target } from 'lucide-react';
 import type { CourseResume } from '@/utils/courseResume';
 
 interface DashboardHeroProps {
@@ -10,7 +10,6 @@ interface DashboardHeroProps {
   /** The course to pick up again, or null when there is nothing in progress. */
   current: { course: any; resume: CourseResume } | null;
   hasCourses: boolean;
-  totalXP: number;
   streakDays: number;
   overallProgress: number;
   onAskTutor: () => void;
@@ -20,11 +19,10 @@ const PRIMARY =
   'inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-50 dark:hover:bg-indigo-100 text-indigo-800 dark:text-indigo-800 text-sm font-bold transition-colors';
 
 export const DashboardHero: React.FC<DashboardHeroProps> = ({
-  greeting, firstName, loading, current, hasCourses, totalXP, streakDays, overallProgress, onAskTutor,
+  greeting, firstName, loading, current, hasCourses, streakDays, overallProgress, onAskTutor,
 }) => {
   const stats = [
     { icon: Flame, color: 'text-orange-300', value: streakDays, label: 'day streak' },
-    { icon: Zap, color: 'text-amber-300', value: totalXP, label: 'XP earned' },
     { icon: Target, color: 'text-emerald-300', value: `${overallProgress}%`, label: 'overall' },
   ];
 
@@ -60,6 +58,11 @@ export const DashboardHero: React.FC<DashboardHeroProps> = ({
             <p className="text-sm text-indigo-100">
               Module {current.resume.moduleNumber}: {current.resume.lastTopic}
             </p>
+            {current.resume.timeLabel && (
+              <p className="inline-flex items-center gap-1.5 text-sm text-indigo-100">
+                <Clock className="w-4 h-4" /> {current.resume.timeLabel}
+              </p>
+            )}
             <div className="flex items-center gap-3">
               <div
                 role="progressbar"

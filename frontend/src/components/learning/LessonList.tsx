@@ -43,7 +43,7 @@ export const LessonList: React.FC<LessonListProps> = ({
 
   const handleLessonClick = (id: string | number) => {
     if (!isUnlocked) {
-      toast.warning(`🔒 Module Locked! Complete all lessons in "${prevModuleTitle || 'Previous Module'}" & claim XP first!`);
+      toast.warning(`🔒 Module Locked! Complete all lessons in "${prevModuleTitle || 'Previous Module'}" first.`);
       return;
     }
     onSelectLesson(id);

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Clock } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { getCourseVisual } from '@/components/courses/courseVisuals';
@@ -19,6 +20,11 @@ export const EnrolledCourseCard: React.FC<{ course: any; resume: CourseResume }>
           <p className="text-sm text-slate-600 dark:text-slate-400 truncate">
             {done ? 'Completed' : `Module ${resume.moduleNumber}: ${resume.lastTopic}`}
           </p>
+          {resume.timeLabel && (
+            <p className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400">
+              <Clock className="w-4 h-4" /> {resume.timeLabel}
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-auto flex items-center gap-3">

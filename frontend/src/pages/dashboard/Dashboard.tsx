@@ -872,7 +872,6 @@ export const Dashboard: React.FC = () => {
 
 
 
-  const totalXP = courseService.getUserXPPoints(activeUserId);
   const streakDays = new AchievementService().getStreaks(activeUserId).dailyStreak || 0;
   // Overall = average over enrolled courses, counting server/enrollment
   // progress too (coursesProgress alone is 0 on a fresh device).
@@ -892,10 +891,10 @@ export const Dashboard: React.FC = () => {
       // Enrolment records can carry only a slug; the catalogue has the real name.
       const slug = String(course.slug || course.id);
       const listed: any = courses.find((c: any) => String(c.slug || c.id) === slug || String(c.id) === String(course.id));
-      return {
-        course: listed ? { ...course, title: listed.title, category: listed.category } : course,
-        resume: getCourseResume(course, activeUserId),
-      };
+      const merged = listed
+        ? { ...course, title: listed.title, category: listed.category, duration: listed.duration || course.duration }
+        : course;
+      return { course: merged, resume: getCourseResume(merged, activeUserId) };
     })
     .sort((a, b) => b.resume.lastOpened - a.resume.lastOpened);
   const currentCourse = courseResumes.find(({ resume }) => resume.progress < 100) ?? null;
@@ -918,7 +917,6 @@ export const Dashboard: React.FC = () => {
             loading={loadingCourses && enrolledCourses.length === 0}
             current={currentCourse}
             hasCourses={enrolledCourses.length > 0}
-            totalXP={totalXP}
             streakDays={streakDays}
             overallProgress={overallProgress}
             onAskTutor={() => {

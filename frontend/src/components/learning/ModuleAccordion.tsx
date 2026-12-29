@@ -45,7 +45,7 @@ export const ModuleAccordion: React.FC<ModuleAccordionProps> = ({
 
   const handleHeaderClick = () => {
     if (!isUnlocked) {
-      toast.warning(`🔒 Module Locked! Complete all lessons in "${prevModuleTitle || 'Previous Module'}" & claim XP first!`);
+      toast.warning(`🔒 Module Locked! Complete all lessons in "${prevModuleTitle || 'Previous Module'}" first.`);
       return;
     }
     onToggle();

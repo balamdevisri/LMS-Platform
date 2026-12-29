@@ -142,7 +142,7 @@ export const ExitCourseConfirmationDialog: React.FC<ExitCourseConfirmationDialog
               }`}
             >
               <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
-              <span>All completed lessons, XP, and notes are securely saved.</span>
+              <span>Your completed lessons, study time and notes are saved.</span>
             </div>
           </div>
 

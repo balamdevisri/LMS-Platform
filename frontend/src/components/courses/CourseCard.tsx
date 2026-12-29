@@ -4,6 +4,7 @@ import { Award, Clock, Layers, Star } from 'lucide-react';
 import type { ICourse } from '../../../../shared/types/course';
 import { getOptimizedImageUrl } from '@/utils/imageOptimizer';
 import { Button } from '@/components/ui/Button';
+import { formatDuration } from '@/utils/courseTime';
 import { buttonClasses } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
 import { getCourseVisual, getUploadedCover } from './courseVisuals';
@@ -81,7 +82,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({ course, to, continueTo, 
         <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-400">
           {course.duration && (
             <li className="inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5" /> {course.duration}
+              <Clock className="w-3.5 h-3.5" /> {formatDuration(course.duration)}
             </li>
           )}
           {modules > 0 && (

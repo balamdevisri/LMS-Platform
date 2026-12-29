@@ -105,6 +105,7 @@ export const StudentLessonRenderer: React.FC<StudentLessonRendererProps> = ({
         lessonTitle={safeLesson.title || 'Module Complete Notes'}
         moduleTitle={safeLesson.moduleTitle}
         lessonContent={rawContent}
+        duration={safeLesson.duration}
         shortDescription={safeLesson.shortDescription || safeLesson.description}
         lessonIndex={lessonIndex}
         totalLessons={totalLessons}

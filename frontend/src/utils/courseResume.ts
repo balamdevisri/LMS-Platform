@@ -1,4 +1,6 @@
-import { courseService, clampProgressPercent } from '@/services/courseService';
+import { courseTimeService } from '@/services/courseTimeService';
+import { formatMinutes, parseDurationMinutes } from '@/utils/courseTime';
+import { courseService, clampProgressPercent, resolveCourseSlug } from '@/services/courseService';
 
 export interface CourseResume {
   /** 0-100 */
@@ -7,6 +9,8 @@ export interface CourseResume {
   lastTopic: string;
   /** Milliseconds, 0 when the course has not been opened on this device. */
   lastOpened: number;
+  /** "2 h 10 min of 24 hours"; empty when the course has no planned time. */
+  timeLabel: string;
 }
 
 /**
@@ -42,7 +46,19 @@ export function getCourseResume(course: any, userId: string): CourseResume {
     // Unreadable local progress: keep the server or checkpoint value.
   }
 
+  const planned = parseDurationMinutes(course.duration);
+  // Same key the classroom records under.
+  const spent = courseTimeService.getCourseActiveSeconds(userId, resolveCourseSlug(course.slug || course.id));
+
+  // Study time was not recorded before, so do not claim "0 min" for someone
+  // who is already part-way through.
+  let timeLabel = '';
+  if (planned > 0) {
+    timeLabel = spent >= 60 ? `${formatMinutes(spent / 60)} of ${formatMinutes(planned)}` : `Plan ${formatMinutes(planned)}`;
+  }
+
   return {
+    timeLabel,
     progress,
     moduleNumber: checkpoint ? checkpoint.lastModuleIdx + 1 : 1,
     lastTopic: checkpoint?.lastSubtopicTitle || 'Module overview',
