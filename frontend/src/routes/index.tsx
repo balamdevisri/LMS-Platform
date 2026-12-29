@@ -90,6 +90,7 @@ const LmsHub = lazyLoad(() => import('@/pages/lms/LmsHub').then(m => ({ LmsHub: 
 const Dashboard = lazyLoad(() => import('@/pages/dashboard/Dashboard'), 'Dashboard');
 const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage');
 const AiInterviewerPage = lazyLoad(() => import('@/pages/dashboard/AiInterviewerPage'), 'AiInterviewerPage');
+const AiInterviewerLandingPage = lazyLoad(() => import('@/pages/AiInterviewerLandingPage'), 'AiInterviewerLandingPage');
 const Profile = lazyLoad(() => import('@/pages/dashboard/Profile'), 'Profile');
 const SettingsPage = lazyLoad(() => import('@/pages/dashboard/SettingsPage'), 'SettingsPage');
 const CoursesList = lazyLoad(() => import('@/pages/courses/CoursesList'), 'CoursesList');
@@ -148,6 +149,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <LandingPage /> },
       { path: 'courses', element: <CoursesList /> },
+      { path: 'ai-interviewer', element: <AiInterviewerLandingPage /> },
       { path: 'course/:slug', element: <CourseView /> },
       { path: 'courses/:slug', element: <CourseView /> },
       { path: 'verify-certificate', element: <VerifyCertificate /> },

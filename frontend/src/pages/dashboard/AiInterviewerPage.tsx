@@ -68,6 +68,17 @@ type Stage = 'lobby' | 'interview' | 'result';
 type PermState = 'idle' | 'granted' | 'denied' | 'unsupported';
 
 export const AiInterviewerPage: React.FC = () => {
+  // Logged-in interview route must never be indexed; the public,
+  // indexable page is /ai-interviewer.
+  React.useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    const previousTitle = document.title;
+    document.title = 'AI Interviewer | KaizenQ';
+    return () => { meta.remove(); document.title = previousTitle; };
+  }, []);
   const [stage, setStage] = useState<Stage>('lobby');
   const [resumeText, setResumeText] = useState('');
   const [skillsEdit, setSkillsEdit] = useState<string | null>(null);
@@ -683,7 +694,8 @@ export const AiInterviewerPage: React.FC = () => {
                 )}
                 <p className="text-xs text-slate-600 dark:text-zinc-500">
                   Camera, mic and location stay on your device. Nothing is recorded or uploaded.
-                  Camera is off until you turn it on.
+                  Camera is off until you turn it on. The interview runs locally in your
+                  browser — resume, voice and scoring use no server, so it stays light and private.
                 </p>
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
                   <b>Interview rules:</b> Keep this tab open and camera on during the interview.
