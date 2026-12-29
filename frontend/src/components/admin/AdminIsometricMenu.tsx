@@ -8,8 +8,8 @@ import {
   UserCheck,
   Tag,
   Receipt,
-  Mic,
 } from 'lucide-react';
+import { AiInterviewerIcon } from '@/components/common/AiInterviewerIcon';
 
 export interface AdminIsoNavItem {
   name: string;
@@ -24,7 +24,7 @@ const DEFAULT_ADMIN_ITEMS: AdminIsoNavItem[] = [
   { name: 'Content', href: '/admin/course-content', icon: FileText },
   { name: 'Internships', href: '/admin/careers', icon: Briefcase },
   { name: 'Students', href: '/admin/students', icon: UserCheck },
-  { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: Mic },
+  { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: AiInterviewerIcon },
   { name: 'Coupons', href: '/admin/coupons', icon: Tag },
   { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
 ];

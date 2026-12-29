@@ -64,6 +64,50 @@ const parseEducation = (text: string) => {
   return clean ? [{ degree: degree.trim(), institution: (institution || '').trim(), year, expected }] : [];
 };
 
+// The interviewer has a name and a human face so the meeting feels like a
+// real interview, not a robot. Speaking = gentle pulse + voice bars,
+// listening = calm ring, thinking = soft dots.
+export const INTERVIEWER_NAME = 'Ananya';
+export const INTERVIEWER_TITLE = 'KaizenQ Interviewer';
+const InterviewerAvatar: React.FC<{ speaking: boolean; listening: boolean; thinking: boolean }> =
+  ({ speaking, listening, thinking }) => (
+    <div className="relative mx-auto h-28 w-28">
+      <div className={`absolute inset-0 rounded-full transition-all duration-500 ${
+        speaking ? 'animate-ping bg-emerald-400/25'
+          : listening ? 'bg-sky-400/20 ring-4 ring-sky-400/40'
+            : 'bg-indigo-400/15'}`} />
+      <svg viewBox="0 0 120 120" className={`relative h-28 w-28 rounded-full bg-gradient-to-b from-indigo-100 to-sky-200 ring-4 ${speaking ? 'ring-emerald-400' : 'ring-white/70'}`} role="img" aria-label={`${INTERVIEWER_NAME}, ${INTERVIEWER_TITLE}`}>
+        {/* hair */}
+        <path d="M28 62c-3-26 12-42 32-42s35 16 32 42c-1 10-4 18-8 24H36c-4-6-7-14-8-24z" fill="#2b2118" />
+        {/* face */}
+        <ellipse cx="60" cy="56" rx="19" ry="22" fill="#f2c49b" />
+        <path d="M41 50c2-14 10-22 19-22s17 8 19 22c-5-7-11-10-19-10s-14 3-19 10z" fill="#2b2118" />
+        {/* eyes / brows / smile */}
+        <circle cx="53" cy="56" r="2" fill="#241a12" />
+        <circle cx="67" cy="56" r="2" fill="#241a12" />
+        <path d="M49 51q4-2 8 0M63 51q4-2 8 0" stroke="#241a12" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        {speaking
+          ? <ellipse cx="60" cy="68" rx="4.5" ry="3" fill="#9a4a3a" />
+          : <path d="M54 67q6 5 12 0" stroke="#9a4a3a" strokeWidth="2.2" fill="none" strokeLinecap="round" />}
+        {/* shoulders / blazer */}
+        <path d="M24 120c3-20 18-30 36-30s33 10 36 30z" fill="#3730a3" />
+        <path d="M52 92l8 12 8-12-8-3z" fill="#e0e7ff" />
+        {/* headset with mic */}
+        <path d="M40 54a20 20 0 0 1 40 0" stroke="#1e293b" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+        <rect x="36" y="52" width="7" height="12" rx="3" fill="#1e293b" />
+        <path d="M40 64q2 10 13 11" stroke="#1e293b" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <circle cx="55" cy="75" r="3" fill="#1e293b" />
+      </svg>
+      {thinking && (
+        <span className="absolute -right-1 top-1 flex gap-1 rounded-full bg-white px-2 py-1 shadow" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500" style={{ animationDelay: `${i * 150}ms` }} />
+          ))}
+        </span>
+      )}
+    </div>
+  );
+
 type Stage = 'lobby' | 'interview' | 'result';
 type PermState = 'idle' | 'granted' | 'denied' | 'unsupported';
 
@@ -424,8 +468,9 @@ export const AiInterviewerPage: React.FC = () => {
     setAdaptiveNote(profile.skills.length ? `Resume skills found: ${profile.skills.join(', ')}. Adaptive engine on: ML scoring + RL question selection.` : 'No resume skills found — role questions only. Adaptive engine on: ML scoring + RL question selection.');
     if (voiceOn && qs[0]) {
       say(
-        `Hello, welcome to your KaizenQ AI interview for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role. ` +
-        `I will ask ${qs.length} questions, one by one. Please answer in simple words. Let us start. Question 1. ${qs[0].question}`,
+        `Hello, I am ${INTERVIEWER_NAME}, your KaizenQ interviewer. Welcome, and please relax. ` +
+        `I have gone through your resume, and I will ask you ${qs.length} questions for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role, one by one. ` +
+        `Answer in your own simple words, just like a real interview. Shall we begin? ${qs[0].question}`,
         'greeting',
       );
     }
@@ -476,13 +521,13 @@ export const AiInterviewerPage: React.FC = () => {
         setAnswer('');
         setShowExplain(false);
         if (voiceOn) {
-          say(`Thank you. Score ${result.score} out of 10. ${followUp.question}`, 'feedback');
+          say(`Thank you, that is helpful. Just to understand a little better — ${missingPoint.toLowerCase()}. Could you explain that with a simple example?`, 'feedback');
         }
         return;
       }
       if (index + 1 >= questions.length) {
         if (voiceOn) {
-          say('Thank you. That was the last question. Your interview is complete. Please see your result and weak topics. All the best.', 'closing');
+          say('Thank you, that was my last question. You did well to complete the interview. Please take a look at your result and the topics to improve. All the best for your preparation.', 'closing');
         }
         setStage('result');
       } else {
@@ -512,7 +557,7 @@ export const AiInterviewerPage: React.FC = () => {
         setShowExplain(false);
         if (voiceOn) {
           say(
-            `Thank you. Score ${result.score} out of 10. ${result.feedback} Next question. ${ordered[next].question}`,
+            `${result.score >= 7 ? 'That is a clear answer, thank you.' : result.score >= 4 ? 'Thank you, that gives me a good picture.' : 'Thank you. Let us move to the next one.'} ${ordered[next].question}`,
             'feedback',
           );
         }
@@ -814,9 +859,7 @@ export const AiInterviewerPage: React.FC = () => {
                   <video ref={screenVideoRef} autoPlay muted playsInline className="absolute inset-0 h-full w-full object-contain bg-black" />
                 ) : (
                 <div className="text-center">
-                  <div className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo-600 text-3xl font-extrabold text-white ${aiSpeaking ? 'animate-pulse' : ''}`}>
-                    AI
-                  </div>
+                  <InterviewerAvatar speaking={aiSpeaking} listening={listening} thinking={aiState === 'thinking'} />
                   <div className="mt-3 flex items-end justify-center gap-1" aria-hidden>
                     {[0, 1, 2, 3, 4].map((i) => (
                       <span key={i}
@@ -824,14 +867,15 @@ export const AiInterviewerPage: React.FC = () => {
                         style={{ height: `${10 + ((i * 7) % 18)}px`, animationDelay: `${i * 120}ms` }} />
                     ))}
                   </div>
-                  <p className="mt-3 font-bold text-white">KaizenQ AI Interviewer</p>
+                  <p className="mt-3 font-bold text-white">{INTERVIEWER_NAME}</p>
+                  <p className="text-xs font-semibold text-indigo-200">{INTERVIEWER_TITLE}</p>
                   <p className="text-xs text-zinc-300">
-                    {aiState === 'thinking' ? 'Thinking about your answer…'
-                      : aiState === 'greeting' ? 'Welcoming you…'
-                      : aiState === 'closing' ? 'Closing the interview…'
-                      : aiSpeaking ? 'Speaking…'
-                      : listening ? 'Listening to you…'
-                      : 'Waiting for your answer'}
+                    {aiState === 'thinking' ? `${INTERVIEWER_NAME} is noting your answer…`
+                      : aiState === 'greeting' ? `${INTERVIEWER_NAME} is welcoming you…`
+                      : aiState === 'closing' ? `${INTERVIEWER_NAME} is closing the interview…`
+                      : aiSpeaking ? `${INTERVIEWER_NAME} is speaking…`
+                      : listening ? `${INTERVIEWER_NAME} is listening to you…`
+                      : `${INTERVIEWER_NAME} is waiting for your answer`}
                   </p>
                 </div>
                 )}
@@ -841,7 +885,7 @@ export const AiInterviewerPage: React.FC = () => {
                   </span>
                 )}
                 <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
-                  AI Interviewer · {current.topic}
+                  {INTERVIEWER_NAME} · {INTERVIEWER_TITLE} · {current.topic}
                 </span>
                 {/* Self-view picture-in-picture */}
                 <div className="absolute bottom-3 right-3 h-24 w-32 sm:h-28 sm:w-40">
@@ -923,8 +967,9 @@ export const AiInterviewerPage: React.FC = () => {
             <div>
               <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950 via-zinc-900 to-zinc-800">
                 <div className="text-center">
-                  <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-indigo-600 text-3xl font-extrabold text-white">AI</div>
-                  <p className="mt-3 font-bold text-white">Interview complete</p>
+                  <InterviewerAvatar speaking={false} listening={false} thinking={false} />
+                  <p className="mt-3 font-bold text-white">{INTERVIEWER_NAME} · {INTERVIEWER_TITLE}</p>
+                  <p className="font-semibold text-indigo-200">Interview complete</p>
                   <p className="text-sm text-zinc-300">Thank you. See your result panel.</p>
                 </div>
                 <div className="absolute bottom-3 right-3 h-24 w-32 sm:h-28 sm:w-40">{selfTile(true)}</div>

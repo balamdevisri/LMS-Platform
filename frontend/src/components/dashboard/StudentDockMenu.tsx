@@ -6,13 +6,13 @@ import {
   BookOpen,
   Terminal,
   HelpCircle,
-  Mic,
   FileText,
   Globe,
   Award,
   UserCheck,
   Settings,
 } from 'lucide-react';
+import { AiInterviewerIcon } from '@/components/common/AiInterviewerIcon';
 
 interface DockItem {
   name: string;
@@ -77,7 +77,7 @@ const STUDENT_DOCK_ITEMS: DockItem[] = [
     name: 'AI Interviewer',
     shortName: 'AI Interview',
     href: '/dashboard/ai-interviewer',
-    icon: Mic,
+    icon: AiInterviewerIcon,
     tileStyle: {
       background: 'linear-gradient(160deg, #818cf8 0%, #6366f1 55%, #3730a3 100%)',
       boxShadow: '0 8px 16px -4px rgba(99, 102, 241, 0.55), inset 0 1px 1px rgba(255,255,255,0.65)',

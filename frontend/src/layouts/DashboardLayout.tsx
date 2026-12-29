@@ -26,7 +26,8 @@ import {
   Globe,
   Tag,
   Briefcase,
-  Receipt, ClipboardList, Mic } from 'lucide-react';
+  Receipt, ClipboardList } from 'lucide-react';
+import { AiInterviewerIcon } from '@/components/common/AiInterviewerIcon';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { SEOHead } from '@/components/seo/SEOHead';
@@ -206,7 +207,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Enrollments', href: '/admin/enrollments', icon: GraduationCap, badge: unreadEnrollments },
         { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
         { name: 'AI Tutor Usage', href: '/admin/tutor-usage', icon: ClipboardList },
-        { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: Mic },
+        { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: AiInterviewerIcon },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
         { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
       ],
@@ -223,7 +224,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Course Content', href: '/admin/course-content', icon: FileText },
         { name: 'Students', href: '/admin/students', icon: UserCheck },
         { name: 'Assessments', href: '/admin/assessments', icon: ClipboardList },
-        { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: Mic },
+        { name: 'AI Interviewer', href: '/admin/ai-interviewer', icon: AiInterviewerIcon },
         { name: 'Coupons', href: '/admin/coupons', icon: Tag },
         { name: 'Transactions', href: '/admin/transactions', icon: Receipt },
       ],
@@ -241,7 +242,7 @@ export const DashboardLayout: React.FC = () => {
         { name: 'Practice IDE', href: '/dashboard/practice-lab', icon: Terminal },
         { name: 'Quantum Lab', href: '/dashboard?tab=quantum-lab', icon: Atom },
         { name: 'Interview Prep', href: '/dashboard?tab=interview-prep', icon: HelpCircle },
-        { name: 'AI Interviewer', href: '/dashboard/ai-interviewer', icon: Mic },
+        { name: 'AI Interviewer', href: '/dashboard/ai-interviewer', icon: AiInterviewerIcon },
         { name: 'Resume Builder', href: '/dashboard?tab=resume-builder', icon: FileText },
         { name: 'Portfolio', href: '/dashboard?tab=portfolio-builder', icon: Globe },
         { name: 'Certificates', href: '/dashboard?tab=certificates', icon: Award },
