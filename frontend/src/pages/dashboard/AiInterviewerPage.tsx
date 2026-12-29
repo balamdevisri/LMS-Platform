@@ -8,6 +8,22 @@ import {
   courseForTopic, questionDifficulty, scoreAnswer, summarise,
   type AnswerScore, type InterviewLevel, type InterviewQuestion, type InterviewRole,
 } from '@/services/aiInterviewer';
+import { stopAzureSpeak, tryAzureSpeak } from '@/services/azureVoice';
+import { requestMediaWithFallback } from '@/services/mediaPermissions';
+import {
+  appendTranscript, conversationReply, dailyChatReply, detectConversationIntent,
+  extractResumeName, extractStatedName, recognitionErrorMessage, resolveCandidateName,
+  spokenFirstName,
+} from '@/services/ananyaConversation';
+import {
+  checkAnanyaLlmConfigured, isGeneralChat, tryAnanyaLlmReply, type ChatTurn,
+} from '@/services/ananyaLlm';
+import {
+  clearAnanyaMemory, emptyMemory, generalChatReply, learnFromChat,
+  learnFromReaction, loadAnanyaMemory, looksLikeChat, replyLanguageStyle,
+  saveAnanyaMemory, type AnanyaMemory,
+} from '@/services/ananyaGeneral';
+import { useAuth } from '@/contexts/AuthContext';
 
 // KaizenQ AI Interviewer — meeting-room structure (dark stage, participant
 // tiles, bottom control bar, captions, side panel), original KaizenQ
@@ -15,33 +31,132 @@ import {
 // uploaded or stored. Camera starts OFF; user turns it on in the lobby.
 
 // ── Browser voice helpers (free, no API key, no audio leaves the device) ────
-function speak(text: string, onDone?: () => void) {
+// Android Chrome loads voices ASYNC: getVoices() is often [] on first call
+// and the default en-IN voice can be male. So we wait for voiceschanged,
+// score every device voice, and let the user pick + test in the lobby.
+const FEMALE_HINT = /female|woman|heera|veena|priya|ananya|kavya|isha|neha|pooja|divya|shreya|aisha|zira|samantha|karen|moira|fiona|serena|aria|jenny|sonia|natasha|google.*hindi|हिन्दी/i;
+// NOTE: /male/ alone also matches "female" — require word-ish male markers.
+const MALE_HINT = /(^|[^e])male\b|\bman\b|ravi|arjun|rohit|david|daniel|george|ryan|christopher|eric|guy|prabhat|madhur/i;
+export function voiceScore(v: SpeechSynthesisVoice): number {
+  const name = `${v.name} ${v.voiceURI || ''}`.toLowerCase();
+  const lang = (v.lang || '').toLowerCase().replace('_', '-');
+  let score = 0;
+  if (lang.startsWith('en-in')) score += 50;
+  else if (lang.startsWith('hi-in') || lang.startsWith('hi')) score += 30;
+  else if (lang.startsWith('en')) score += 20;
+  if (/india|indian/.test(name)) score += 15;
+  if (FEMALE_HINT.test(name)) score += 60;
+  if (MALE_HINT.test(name)) score -= 80;
+  if (/female_1|#female|-f-|_f_|\bfemale\b/.test(name)) score += 25;
+  if (v.default) score += 2;
+  return score;
+}
+export function pickAnanyaVoice(
+  voices: SpeechSynthesisVoice[], preferredURI?: string,
+): SpeechSynthesisVoice | undefined {
+  if (!voices.length) return undefined;
+  const preferred = preferredURI
+    ? voices.find((v) => v.voiceURI === preferredURI || v.name === preferredURI)
+    : undefined;
+  if (preferred) return preferred;
+  return [...voices].sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+}
+function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    const synth = window.speechSynthesis;
+    const now = synth.getVoices();
+    if (now.length) { resolve(now); return; }
+    let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      synth.removeEventListener?.('voiceschanged', finish);
+      resolve(synth.getVoices());
+    };
+    synth.addEventListener?.('voiceschanged', finish);
+    // Retry polling too: some Android builds never fire voiceschanged.
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (synth.getVoices().length || tries >= 10) {
+        window.clearInterval(timer); finish();
+      }
+    }, 200);
+    window.setTimeout(finish, 2500);
+  });
+}
+// Ananya voice tuning: smooth, sweet, professional Indian English.
+// Slightly slow rate + natural female pitch + a gentle pause between
+// sentences so questions are easy to follow, never rushed or robotic.
+export const ANANYA_RATE = 0.92;
+export const ANANYA_PITCH_FEMALE = 1.08;
+export const ANANYA_PITCH_FALLBACK = 1.2;
+export const ANANYA_SENTENCE_PAUSE_MS = 320;
+export function splitSentences(text: string): string[] {
+  const parts = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+let speakGeneration = 0;
+function speakBrowser(text: string, onDone?: () => void, preferredURI?: string, rateScale = 1) {
+  const generation = ++speakGeneration;
   if (!('speechSynthesis' in window)) { onDone?.(); return; }
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.resume?.();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'en-IN';
-  utter.rate = 0.95;
-  // Ananya is female: prefer an Indian female voice by name, then any
-  // female voice, then en-IN; pitch lift keeps tone feminine if the
-  // device only offers a neutral/male voice.
-  const voices = window.speechSynthesis.getVoices();
-  const femaleName = /heera|veena|priya|ananya|kavya|isha|neha|female|zira|samantha|karen|moira|fiona|serena|aria|jenny|sonia|natasha/i;
-  const maleName = /male|ravi|arjun|david|daniel|george|ryan|christopher|eric|guy/i;
-  const isIn = (v: SpeechSynthesisVoice) => v.lang?.toLowerCase().startsWith('en-in') || /india/i.test(v.name);
-  const chosen =
-    voices.find((v) => isIn(v) && femaleName.test(v.name))
-    || voices.find((v) => femaleName.test(v.name) && !maleName.test(v.name))
-    || voices.find((v) => isIn(v) && !maleName.test(v.name))
-    || voices.find((v) => isIn(v))
-    || voices.find((v) => v.lang?.toLowerCase().startsWith('en') && !maleName.test(v.name));
-  if (chosen) utter.voice = chosen;
-  utter.pitch = chosen && femaleName.test(chosen.name) ? 1.05 : 1.25;
-  utter.onend = () => onDone?.();
-  utter.onerror = () => onDone?.();
-  window.speechSynthesis.speak(utter);
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  synth.resume?.();
+  loadVoices().then((voices) => {
+    const chosen = pickAnanyaVoice(voices, preferredURI);
+    const isFemale = !!chosen && FEMALE_HINT.test(`${chosen.name} ${chosen.voiceURI || ''}`);
+    const sentences = splitSentences(text);
+    let index = 0;
+    const speakNext = () => {
+      if (generation !== speakGeneration) return; // cancelled / replaced
+      if (index >= sentences.length) { onDone?.(); return; }
+      const utter = new SpeechSynthesisUtterance(sentences[index]);
+      index += 1;
+      if (chosen) {
+        utter.voice = chosen;
+        // Lang must match the chosen voice or Chrome may ignore the voice
+        // and fall back to the (male) device default.
+        utter.lang = chosen.lang || 'en-IN';
+      } else {
+        utter.lang = 'en-IN';
+      }
+      utter.rate = Math.max(0.6, ANANYA_RATE * rateScale);
+      utter.pitch = isFemale ? ANANYA_PITCH_FEMALE : ANANYA_PITCH_FALLBACK;
+      utter.volume = 1;
+      const advance = () => {
+        if (generation !== speakGeneration) return;
+        if (index < sentences.length) {
+          window.setTimeout(speakNext, ANANYA_SENTENCE_PAUSE_MS);
+        } else {
+          onDone?.();
+        }
+      };
+      utter.onend = advance;
+      utter.onerror = advance;
+      synth.resume?.();
+      synth.speak(utter);
+    };
+    speakNext();
+  }).catch(() => onDone?.());
+}
+// Ananya voice order: Azure Neural Indian female (human-like, via Render
+// proxy, key never in frontend) first; free browser female voice fallback
+// when Azure is not configured / quota over / offline.
+function speak(text: string, onDone?: () => void, preferredURI?: string, rateScale = 1) {
+  const generation = ++speakGeneration;
+  stopAzureSpeak();
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  tryAzureSpeak(rateScale < 0.9 ? '' : text).then((played) => { // slower request uses browser voice so rate can change
+    if (generation !== speakGeneration) return;
+    if (played) { onDone?.(); return; }
+    speakBrowser(text, onDone, preferredURI, rateScale);
+  }).catch(() => {
+    if (generation === speakGeneration) speakBrowser(text, onDone, preferredURI, rateScale);
+  });
 }
 function stopSpeaking() {
+  speakGeneration += 1; // stop queued sentences too
+  stopAzureSpeak();
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 type Recognition = {
@@ -123,6 +238,7 @@ type Stage = 'lobby' | 'interview' | 'result';
 type PermState = 'idle' | 'prompt' | 'requesting' | 'granted' | 'denied' | 'unsupported';
 
 export const AiInterviewerPage: React.FC = () => {
+  const { user, userProfile } = useAuth() as any;
   // Logged-in interview route must never be indexed; the public,
   // indexable page is /ai-interviewer.
   React.useEffect(() => {
@@ -136,6 +252,9 @@ export const AiInterviewerPage: React.FC = () => {
   }, []);
   const [stage, setStage] = useState<Stage>('lobby');
   const [resumeText, setResumeText] = useState('');
+  // What Ananya calls this student. Null = suggestion from logged-in profile
+  // or resume; the student can correct it in the lobby and that always wins.
+  const [callNameEdit, setCallNameEdit] = useState<string | null>(null);
   const [skillsEdit, setSkillsEdit] = useState<string | null>(null);
   const [projectsEdit, setProjectsEdit] = useState<string | null>(null);
   const [achievementsEdit, setAchievementsEdit] = useState<string | null>(null);
@@ -164,6 +283,14 @@ export const AiInterviewerPage: React.FC = () => {
   const engineRef = useRef<AdaptiveEngine | null>(null);
   const [adaptiveNote, setAdaptiveNote] = useState('');
   const [voiceNote, setVoiceNote] = useState('');
+  const [heardText, setHeardText] = useState('');
+  const [speechRateScale, setSpeechRateScale] = useState(1);
+  const [deviceVoices, setDeviceVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(() => {
+    try { return localStorage.getItem('kaizenq-ananya-voice') || ''; } catch { return ''; }
+  });
+  const selectedVoiceRef = useRef(selectedVoiceURI);
+  selectedVoiceRef.current = selectedVoiceURI;
   const [submitting, setSubmitting] = useState(false);
   // Camera / mic / location (local only)
   const [cameraOn, setCameraOn] = useState(false);
@@ -173,6 +300,8 @@ export const AiInterviewerPage: React.FC = () => {
   const [micLevel, setMicLevel] = useState(0);
   const [locationText, setLocationText] = useState('');
   const [locPerm, setLocPerm] = useState<PermState>('idle');
+  const [camNote, setCamNote] = useState('');
+  const [micNote, setMicNote] = useState('');
   // Anti-cheat: tab switch / camera off -> warning + 4:00 countdown.
   const [violations, setViolations] = useState(0);
   const [warning, setWarning] = useState<{ reason: string; secondsLeft: number } | null>(null);
@@ -180,6 +309,37 @@ export const AiInterviewerPage: React.FC = () => {
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState('');
   const recognitionRef = useRef<Recognition | null>(null);
+  const autoListenRef = useRef(false);
+  const listeningRef = useRef(false);
+  const speakingRef = useRef(false);
+  const fatalVoiceRef = useRef(false);
+  const restartCountRef = useRef(0);
+  const restartTimerRef = useRef<number | null>(null);
+  const micSuspendedRef = useRef(false);
+  const startListeningRef = useRef<() => void>(() => undefined);
+  const answerRef = useRef('');
+  const voiceOnRef = useRef(true);
+  const rateScaleRef = useRef(1);
+  const chatHistoryRef = useRef<ChatTurn[]>([]);
+  // Safe local learning/memory: this browser only, per logged-in user.
+  // Name/language/likes/topics + phrasing preference. Nothing uploaded.
+  const memoryUserKey = user?.uid || 'guest';
+  const [ananyaMemory, setAnanyaMemory] = useState<AnanyaMemory>(() => emptyMemory());
+  const memoryRef = useRef<AnanyaMemory>(emptyMemory());
+  const llmConfiguredRef = useRef(false);
+  const lastReplyRef = useRef<{ category: string; variant: number }>({ category: '', variant: 0 });
+  const handleConversationRef = useRef<(intent: any, transcript: string) => Promise<void>>(
+    async () => undefined);
+  React.useEffect(() => {
+    const loaded = loadAnanyaMemory(memoryUserKey);
+    memoryRef.current = loaded;
+    setAnanyaMemory(loaded);
+  }, [memoryUserKey]);
+  React.useEffect(() => {
+    // Know once whether a real LLM is configured on the free backend, so
+    // unknown chat never waits on a not-found reply. Local brain is instant.
+    void checkAnanyaLlmConfigured().then((ok) => { llmConfiguredRef.current = ok; });
+  }, []);
   const answerBaseRef = useRef('');
   const streamRef = useRef<MediaStream | null>(null);
   const requestOneRef = useRef<(kind: 'video' | 'audio') => Promise<boolean>>(async () => false);
@@ -192,6 +352,9 @@ export const AiInterviewerPage: React.FC = () => {
   const warningRef = useRef<{ reason: string; secondsLeft: number } | null>(null);
   const stageRef = useRef<Stage>('lobby');
   stageRef.current = stage;
+  answerRef.current = answer;
+  voiceOnRef.current = voiceOn;
+  rateScaleRef.current = speechRateScale;
   warningRef.current = warning;
 
   const parsedProfile = useMemo(() => extractResumeProfile(resumeText), [resumeText]);
@@ -210,6 +373,15 @@ export const AiInterviewerPage: React.FC = () => {
     strengths: strengthsEdit === null ? parsedProfile.strengths
       : strengthsEdit.split(',').map((s) => s.trim()).filter(Boolean),
   }), [parsedProfile, skillsEdit, projectsEdit, achievementsEdit, experienceEdit, educationEdit, strengthsEdit]);
+  // Actual user's name only: logged-in profile (fullName/name/displayName),
+  // else the uploaded resume's name, else no name. Never a default name.
+  const suggestedCallName = resolveCandidateName(
+    userProfile?.fullName, userProfile?.name, user?.displayName,
+    extractResumeName(resumeText), ananyaMemory.callName,
+  );
+  const candidateName = callNameEdit === null
+    ? suggestedCallName
+    : spokenFirstName(callNameEdit);
   const current = questions[index];
   const summary = useMemo(
     () => (stage === 'result' ? summarise(questions, scores) : null),
@@ -220,9 +392,24 @@ export const AiInterviewerPage: React.FC = () => {
     && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
   const say = useCallback((text: string, state: typeof aiState = 'asking') => {
+    // Never listen while Ananya speaks (avoids hearing her own voice).
+    try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
+    listeningRef.current = false;
+    setListening(false);
     setAiState(state);
     setAiSpeaking(true);
-    speak(text, () => { setAiSpeaking(false); setAiState('listening'); });
+    speakingRef.current = true;
+    speak(text, () => {
+      speakingRef.current = false;
+      setAiSpeaking(false);
+      setAiState('listening');
+      // Normal conversation: after Ananya finishes, listen again so the
+      // candidate can just speak (hello / repeat / answer) without hunting
+      // for a button. First tap on Join/Talk gives the browser gesture.
+      if (stageRef.current === 'interview' && voiceOnRef.current && autoListenRef.current && !fatalVoiceRef.current) {
+        window.setTimeout(() => startListeningRef.current(), 350);
+      }
+    }, selectedVoiceRef.current || undefined, rateScaleRef.current);
   }, []);
   const askCurrent = useCallback((qs: InterviewQuestion[], i: number, voice: boolean) => {
     if (voice && qs[i]) say(`Question ${i + 1}. ${qs[i].question}`);
@@ -245,6 +432,17 @@ export const AiInterviewerPage: React.FC = () => {
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
   }, [stopStream]);
 
+  // Load device voices (async on Android) and keep list fresh.
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    const refresh = () => setDeviceVoices(synth.getVoices());
+    refresh();
+    synth.addEventListener?.('voiceschanged', refresh);
+    loadVoices().then(setDeviceVoices).catch(() => undefined);
+    return () => synth.removeEventListener?.('voiceschanged', refresh);
+  }, []);
+
   // Live permission state: if user fixes a blocked permission in Chrome
   // site settings, status updates automatically and we retry once.
   useEffect(() => {
@@ -255,15 +453,14 @@ export const AiInterviewerPage: React.FC = () => {
         .then((status) => {
           if (!alive) return;
           const sync = () => {
+            // Query is only a hint (Permissions-Policy/header or stale
+            // state can report denied). Never stick UI at Blocked from
+            // query alone; a user tap always tries getUserMedia.
             if (status.state === 'granted') { apply('granted'); retry?.(); }
-            else if (status.state === 'denied') apply('denied');
             else apply('prompt');
           };
           status.onchange = sync;
-          // Only reflect a remembered denial/prompt before first tap;
-          // never auto-start camera/mic without a user tap.
-          if (status.state === 'denied') apply('denied');
-          else if (status.state === 'prompt') apply('prompt');
+          if (status.state === 'prompt' || status.state === 'denied') apply('prompt');
         })
         .catch(() => undefined);
     };
@@ -272,6 +469,20 @@ export const AiInterviewerPage: React.FC = () => {
     watch('geolocation', setLocPerm);
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Returning from Chrome site settings: clear stale Blocked so Retry
+  // is a fresh getUserMedia attempt, and auto-retry granted devices.
+  useEffect(() => {
+    const recheck = () => {
+      if (document.hidden) return;
+      setCamPerm((v) => (v === 'denied' ? 'prompt' : v));
+      setMicPerm((v) => (v === 'denied' ? 'prompt' : v));
+      setLocPerm((v) => (v === 'denied' ? 'prompt' : v));
+    };
+    window.addEventListener('focus', recheck);
+    document.addEventListener('visibilitychange', recheck);
+    return () => { window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, []);
 
   // Attach stream to self-view whenever camera turns on / stage changes.
@@ -364,39 +575,49 @@ export const AiInterviewerPage: React.FC = () => {
   // get mic (mic-only mode), and a blocked mic must not kill the camera.
   // Combined getUserMedia({video,audio}) fails as a whole if either fails.
   const requestOne = async (kind: 'video' | 'audio'): Promise<boolean> => {
+    if (!window.isSecureContext) {
+      const msg = 'Camera/mic need HTTPS. Open https://www.kaizenq.in/dashboard/ai-interviewer';
+      if (kind === 'video') { setCamPerm('denied'); setCamNote(msg); } else { setMicPerm('denied'); setMicNote(msg); }
+      return false;
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
-      if (kind === 'video') setCamPerm('unsupported'); else setMicPerm('unsupported');
+      if (kind === 'video') { setCamPerm('unsupported'); setCamNote('Camera not supported in this browser. Use Chrome.'); }
+      else { setMicPerm('unsupported'); setMicNote('Microphone not supported in this browser. Use Chrome or type answers.'); }
       return false;
     }
-    if (kind === 'video') setCamPerm('requesting'); else setMicPerm('requesting');
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia(
-        kind === 'video' ? { video: { facingMode: 'user' }, audio: false } : { video: false, audio: true },
-      );
-      if (!streamRef.current) streamRef.current = new MediaStream();
-      stream.getTracks().forEach((track) => {
-        streamRef.current!.getTracks().filter((x) => x.kind === track.kind)
-          .forEach((x) => { x.stop(); streamRef.current!.removeTrack(x); });
-        streamRef.current!.addTrack(track);
-      });
-      if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); }
-      else { setMicPerm('granted'); setMicOn(true); startMicLevel(streamRef.current); }
-      if (videoRef.current && streamRef.current) {
-        videoRef.current.srcObject = streamRef.current;
-        void videoRef.current.play().catch(() => undefined);
-      }
-      watchCameraTrack(streamRef.current);
-      return true;
-    } catch (err) {
-      // NotAllowedError = user/Chrome blocked it (remembered denial:
-      // browser will NOT show a prompt again until site settings change).
-      // NotFoundError = no such device (camera-less laptop -> mic-only).
-      const name = (err as { name?: string })?.name || '';
-      const noDevice = name === 'NotFoundError' || name === 'OverconstrainedError';
-      if (kind === 'video') { setCamPerm(noDevice ? 'unsupported' : 'denied'); setCameraOn(false); }
-      else { setMicPerm(noDevice ? 'unsupported' : 'denied'); setMicOn(false); }
+    if (kind === 'video') { setCamPerm('requesting'); setCamNote(''); } else { setMicPerm('requesting'); setMicNote(''); }
+    const { stream, failure } = await requestMediaWithFallback(
+      kind,
+      (c) => navigator.mediaDevices.getUserMedia(c),
+      window.isSecureContext,
+    );
+    if (!stream) {
+      const state: PermState = failure?.kind === 'no-device' || failure?.kind === 'unsupported' ? 'unsupported' : 'denied';
+      const note = failure?.kind === 'denied'
+        ? 'Chrome blocked this site. Tap tune/lock icon beside address bar → Permissions → Camera/Microphone → Allow, then tap Retry.'
+        : failure?.message || 'Could not start device. Tap Retry.';
+      if (kind === 'video') { setCamPerm(state); setCameraOn(false); setCamNote(note); }
+      else { setMicPerm(state); setMicOn(false); setMicNote(note); }
       return false;
     }
+    if (!streamRef.current) streamRef.current = new MediaStream();
+    stream.getTracks().forEach((track) => {
+      streamRef.current!.getTracks().filter((x) => x.kind === track.kind)
+        .forEach((x) => { x.stop(); streamRef.current!.removeTrack(x); });
+      streamRef.current!.addTrack(track);
+      track.onended = () => {
+        if (track.kind === 'video') { setCameraOn(false); setCamPerm('prompt'); }
+        else { setMicOn(false); setMicPerm('prompt'); }
+      };
+    });
+    if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); setCamNote(''); }
+    else { setMicPerm('granted'); setMicOn(true); setMicNote(''); startMicLevel(streamRef.current); }
+    if (videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => undefined);
+    }
+    watchCameraTrack(streamRef.current);
+    return true;
   };
   requestOneRef.current = requestOne;
   const requestMedia = async (wantVideo: boolean, wantAudio: boolean) => {
@@ -509,6 +730,9 @@ export const AiInterviewerPage: React.FC = () => {
     setWarning(null);
     setIncomplete('');
     setStage('interview');
+    stageRef.current = 'interview';
+    autoListenRef.current = voiceOn;
+    fatalVoiceRef.current = false;
     followUpsDoneRef.current = new Set();
     // ML + RL adaptive engine (contextual bandit). Q-values persist locally.
     let savedQ = {};
@@ -517,16 +741,18 @@ export const AiInterviewerPage: React.FC = () => {
     setAdaptiveNote(profile.skills.length ? `Resume skills found: ${profile.skills.join(', ')}. Adaptive engine on: ML scoring + RL question selection.` : 'No resume skills found — role questions only. Adaptive engine on: ML scoring + RL question selection.');
     if (voiceOn && qs[0]) {
       say(
-        `Hello, I am ${INTERVIEWER_NAME}, your KaizenQ interviewer. Welcome, and please relax. ` +
-        `I have gone through your resume, and I will ask you ${qs.length} questions for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role, one by one. ` +
-        `Answer in your own simple words, just like a real interview. Shall we begin? ${qs[0].question}`,
+        `Hello${candidateName ? ` ${candidateName}` : ''}, and a very warm welcome. I am ${INTERVIEWER_NAME}, your KaizenQ interviewer. ` +
+        `Please relax and be comfortable. I have gone through your resume, and I will ask you ${qs.length} questions for the ${ROLES.find((r) => r.id === role)?.label || 'selected'} role, one by one. ` +
+        `Please answer in your own simple words, just like a real interview. Shall we begin? ${qs[0].question}`,
         'greeting',
       );
     }
   };
 
   const endInterview = () => {
+    autoListenRef.current = false;
     stopSpeaking();
+    speakingRef.current = false;
     setAiSpeaking(false);
     recognitionRef.current?.stop();
     setListening(false);
@@ -536,10 +762,24 @@ export const AiInterviewerPage: React.FC = () => {
 
   const submitAnswer = () => {
     if (!current || submitting) return;
+    // Typed normal conversation ("bagunnava", "my village...") is chat with
+    // Ananya, never a scored answer.
+    const typed = answer.trim();
+    if (typed.split(/\s+/).filter(Boolean).length <= 18
+      && (detectConversationIntent(typed) || dailyChatReply(typed, {}, 0)
+        || isGeneralChat(typed) || looksLikeChat(typed))) {
+      setAnswer(''); answerRef.current = '';
+      void handleConversationRef.current(detectConversationIntent(typed), typed);
+      return;
+    }
     setSubmitting(true);
+    autoListenRef.current = false;
     stopSpeaking();
-    recognitionRef.current?.stop();
+    speakingRef.current = false;
+    try { recognitionRef.current?.stop(); } catch { /* noop */ }
+    listeningRef.current = false;
     setListening(false);
+    setHeardText('');
     setAiState('thinking');
     const result = scoreAnswer(current, answer);
     // Realistic follow-up: one gentle follow-up when a key point is missing.
@@ -569,12 +809,14 @@ export const AiInterviewerPage: React.FC = () => {
         setIndex(index + 1);
         setAnswer('');
         setShowExplain(false);
+        autoListenRef.current = voiceOn;
         if (voiceOn) {
           say(`Thank you, that is helpful. Just to understand a little better — ${missingPoint.toLowerCase()}. Could you explain that with a simple example?`, 'feedback');
         }
         return;
       }
       if (index + 1 >= questions.length) {
+        autoListenRef.current = false;
         if (voiceOn) {
           say('Thank you, that was my last question. You did well to complete the interview. Please take a look at your result and the topics to improve. All the best for your preparation.', 'closing');
         }
@@ -604,6 +846,7 @@ export const AiInterviewerPage: React.FC = () => {
         setIndex(next);
         setAnswer('');
         setShowExplain(false);
+        autoListenRef.current = voiceOn;
         if (voiceOn) {
           say(
             `${result.score >= 7 ? 'That is a clear answer, thank you.' : result.score >= 4 ? 'Thank you, that gives me a good picture.' : 'Thank you. Let us move to the next one.'} ${ordered[next].question}`,
@@ -615,44 +858,227 @@ export const AiInterviewerPage: React.FC = () => {
     }, 900); // brief thinking pause, like a real interviewer
   };
 
-  const toggleListening = () => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
+  // Android Chrome: holding a getUserMedia audio track can make
+  // SpeechRecognition fail with audio-capture. Release the mic track while
+  // listening; restore it when listening fully stops.
+  const suspendMicTrack = () => {
+    const tracks = streamRef.current?.getAudioTracks() || [];
+    if (tracks.length) {
+      tracks.forEach((t) => { t.stop(); streamRef.current?.removeTrack(t); });
+      micSuspendedRef.current = true;
     }
+  };
+  const restoreMicTrack = () => {
+    if (!micSuspendedRef.current) return;
+    micSuspendedRef.current = false;
+    void requestMedia(false, true);
+  };
+
+  const handleConversation = async (
+    intent: ReturnType<typeof detectConversationIntent>, transcript: string,
+  ) => {
+    setHeardText('');
+    if (intent === 'explain' || intent === 'dont-understand') setShowExplain(true);
+    if (intent === 'slower') { setSpeechRateScale(0.78); rateScaleRef.current = 0.78; }
+    const turn = chatHistoryRef.current.length;
+    const statedName = extractStatedName(transcript);
+    if (statedName) setCallNameEdit(statedName);
+    const effectiveName = statedName || candidateName;
+    // Learn locally from this turn: language style, stated likes/from-place,
+    // topic, and reaction to Ananya's last phrasing. Browser-only memory.
+    let mem = learnFromChat(memoryRef.current, transcript);
+    if (lastReplyRef.current.category) {
+      mem = learnFromReaction(mem, lastReplyRef.current.category,
+        lastReplyRef.current.variant, transcript);
+    }
+    if (effectiveName) mem = { ...mem, callName: effectiveName };
+    memoryRef.current = mem;
+    setAnanyaMemory(mem);
+    saveAnanyaMemory(memoryUserKey, mem);
+    // Mirror the user's language: Telugish words -> Telugish reply, English
+    // -> English reply; otherwise the remembered preference.
+    const style = replyLanguageStyle(transcript, mem);
+    const localReply = intent
+      ? conversationReply(intent, {
+        question: current?.question, explain: current?.explain, hint: current?.hint,
+        questionNumber: index + 1, totalQuestions: questions.length,
+        candidateName: effectiveName, languageStyle: style,
+      })
+      : dailyChatReply(transcript, {
+        question: current?.question, candidateName: effectiveName,
+      }, turn);
+    autoListenRef.current = voiceOnRef.current;
+    // Known daily chat / intents: instant local reply. Unknown common
+    // conversation: general brain by meaning, instantly, in the user's
+    // language style. Only when a real LLM is configured on the free
+    // backend do we ask it (short timeout), with the local reply as the
+    // instant fallback. Chat is never scored, never gives answer hints.
+    let reply = localReply;
+    if (reply) {
+      lastReplyRef.current = { category: intent || 'daily', variant: 0 };
+    } else {
+      const general = generalChatReply(transcript, {
+        question: current?.question, candidateName: effectiveName,
+        memory: mem, turn,
+      });
+      if (llmConfiguredRef.current) {
+        setAiState('thinking');
+        setVoiceNote('Ananya is thinking…');
+        reply = await tryAnanyaLlmReply(
+          transcript, current?.question || '', chatHistoryRef.current,
+          { timeoutMs: 3500, candidateName: effectiveName, languageStyle: style },
+        ) || general?.reply || null;
+      } else {
+        reply = general?.reply || null;
+      }
+      if (general) {
+        lastReplyRef.current = { category: general.category, variant: general.variant };
+      }
+      if (!reply) {
+        reply = style === 'telugish'
+          ? `Artham ayindi${effectiveName ? `, ${effectiveName}` : ''}, meeru cheppedi vintunnanu. Sare, mana interview ki vaddam. ${current?.question || ''}`
+          : `I understand${effectiveName ? `, ${effectiveName}` : ''}, I am listening to you. Now, back to your interview. ${current?.question || ''}`;
+      }
+    }
+    chatHistoryRef.current = [
+      ...chatHistoryRef.current.slice(-6),
+      { role: 'candidate' as const, text: transcript },
+      { role: 'ananya' as const, text: reply },
+    ];
+    setVoiceNote(`Ananya: ${reply}`);
+    if (voiceOnRef.current) say(reply, 'feedback');
+    else setAiState('listening');
+  };
+  handleConversationRef.current = handleConversation;
+
+  const startListening = () => {
+    if (listeningRef.current || speakingRef.current) return;
+    if (stageRef.current !== 'interview') return;
     const rec = getRecognition();
     if (!rec) {
+      fatalVoiceRef.current = true;
       setVoiceNote('Voice typing is not supported in this browser. Please type your answer. Chrome on phone works best.');
       return;
     }
     stopSpeaking();
+    speakingRef.current = false;
     setAiSpeaking(false);
+    suspendMicTrack();
     rec.lang = 'en-IN';
     rec.interimResults = true;
     rec.continuous = true;
-    answerBaseRef.current = answer ? `${answer.trim()} ` : '';
+    (rec as any).maxAlternatives = 3;
     rec.onresult = (e: any) => {
-      let transcript = '';
-      for (let i = 0; i < e.results.length; i++) transcript += e.results[i][0].transcript;
-      setAnswer(answerBaseRef.current + transcript);
+      restartCountRef.current = 0;
+      let interim = '';
+      for (let i = e.resultIndex || 0; i < e.results.length; i++) {
+        const result = e.results[i];
+        const transcript = (result[0]?.transcript || '').trim();
+        if (!transcript) continue;
+        if (!result.isFinal) { interim += `${transcript} `; continue; }
+        // Normal conversation first: short chat is answered by Ananya and
+        // never put into the scored answer box.
+        // Check recognition alternatives too: if any hearing of the words
+        // is clear daily chat, Ananya answers it instead of scoring it.
+        const alternatives = [transcript];
+        for (let a = 1; a < Math.min(3, result.length || 1); a++) {
+          const alt = (result[a]?.transcript || '').trim();
+          if (alt) alternatives.push(alt);
+        }
+        const chatText = alternatives.find((t) => detectConversationIntent(t)
+          || dailyChatReply(t, {}, 0) || isGeneralChat(t) || looksLikeChat(t)) || transcript;
+        const intent = detectConversationIntent(chatText);
+        const generalChat = !intent && (!!dailyChatReply(chatText, {}, 0)
+          || isGeneralChat(chatText) || looksLikeChat(chatText));
+        const answerSoFar = answerRef.current.trim();
+        if ((intent || generalChat) && answerSoFar.split(/\s+/).filter(Boolean).length <= 9) {
+          try { rec.stop(); } catch { /* noop */ }
+          listeningRef.current = false;
+          setListening(false);
+          if (!answerSoFar || detectConversationIntent(answerSoFar)) {
+            setAnswer(''); answerRef.current = '';
+          }
+          void handleConversation(intent, chatText);
+          return;
+        }
+        const next = appendTranscript(answerRef.current, transcript);
+        answerRef.current = next;
+        setAnswer(next);
+        setHeardText('');
+      }
+      if (interim.trim()) setHeardText(interim.trim());
     };
     rec.onerror = (e: any) => {
+      const { message, fatal } = recognitionErrorMessage(e?.error || '');
+      listeningRef.current = false;
       setListening(false);
-      setVoiceNote(e?.error === 'not-allowed'
-        ? 'Microphone permission was blocked. Allow mic in browser settings, or type your answer.'
-        : 'Voice typing stopped. You can type or tap the mic again.');
+      setHeardText('');
+      if (fatal) { fatalVoiceRef.current = true; autoListenRef.current = false; restoreMicTrack(); }
+      setVoiceNote(message);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => {
+      listeningRef.current = false;
+      setListening(false);
+      // Android Chrome ends recognition after a pause. Restart quietly a
+      // few times so conversation feels continuous, unless Ananya is
+      // speaking, the user stopped, or a fatal error happened.
+      if (autoListenRef.current && !fatalVoiceRef.current && !speakingRef.current
+        && stageRef.current === 'interview' && restartCountRef.current < 12) {
+        restartCountRef.current += 1;
+        if (restartTimerRef.current) window.clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = window.setTimeout(() => startListeningRef.current(), 500);
+      } else if (!autoListenRef.current) {
+        restoreMicTrack();
+      }
+    };
     recognitionRef.current = rec;
     try {
       rec.start();
+      listeningRef.current = true;
       setListening(true);
       setMicOn(true);
-      setVoiceNote('Listening… speak now. You can edit the text before submitting.');
+      setAiState('listening');
+      setVoiceNote('Listening… speak now. Say “hello Ananya”, “repeat”, “explain”, or just answer. Tap Stop when done, then Submit Answer.');
     } catch {
-      setVoiceNote('Could not start the microphone. Please type your answer.');
+      // InvalidStateError if a previous session is still closing: retry once.
+      window.setTimeout(() => {
+        try {
+          rec.start();
+          listeningRef.current = true;
+          setListening(true);
+          setVoiceNote('Listening… speak now.');
+        } catch {
+          setVoiceNote('Could not start voice. Tap Talk to Ananya again, or type your answer.');
+        }
+      }, 600);
     }
+  };
+  startListeningRef.current = startListening;
+
+  const toggleListening = () => {
+    // Barge-in: tapping Talk while Ananya speaks stops her and listens,
+    // like interrupting politely in a real conversation.
+    if (speakingRef.current) {
+      stopSpeaking(); speakingRef.current = false; setAiSpeaking(false);
+      autoListenRef.current = true; fatalVoiceRef.current = false; restartCountRef.current = 0;
+      window.setTimeout(() => startListening(), 250);
+      return;
+    }
+    if (listeningRef.current || listening) {
+      autoListenRef.current = false;
+      if (restartTimerRef.current) window.clearTimeout(restartTimerRef.current);
+      try { recognitionRef.current?.stop(); } catch { /* noop */ }
+      listeningRef.current = false;
+      setListening(false);
+      setHeardText('');
+      restoreMicTrack();
+      setVoiceNote('Listening stopped. Edit your answer if needed, then tap Submit Answer. Tap Talk to Ananya to speak again.');
+      return;
+    }
+    autoListenRef.current = true;
+    fatalVoiceRef.current = false;
+    restartCountRef.current = 0;
+    startListening();
   };
 
   const ctrlBtn = 'flex h-12 w-12 touch-manipulation items-center justify-center rounded-full shadow-sm ring-1 ring-slate-200 transition disabled:opacity-50 dark:ring-zinc-700';
@@ -684,7 +1110,7 @@ export const AiInterviewerPage: React.FC = () => {
       )}
     </div>
   );
-  const anyPermDenied = camPerm === 'denied' || micPerm === 'denied' || locPerm === 'denied';
+  const anyPermDenied = camPerm === 'denied' || micPerm === 'denied';
 
   const selfTile = (small: boolean) => (
     <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-100 via-sky-50 to-slate-200 ring-1 ring-slate-200 dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-900 dark:ring-zinc-700 ${small ? 'h-full w-full' : 'aspect-video w-full'}`}>
@@ -726,7 +1152,7 @@ export const AiInterviewerPage: React.FC = () => {
           <Repeat size={20} />
         </button>
       )}
-      <button onClick={() => { if (voiceOn) { stopSpeaking(); setAiSpeaking(false); } setVoiceOn(!voiceOn); }}
+      <button onClick={() => { if (voiceOn) { autoListenRef.current = false; stopSpeaking(); speakingRef.current = false; setAiSpeaking(false); try { recognitionRef.current?.stop(); } catch { /* noop */ } listeningRef.current = false; setListening(false); } setVoiceOn(!voiceOn); }}
         aria-label={voiceOn ? 'Mute AI voice' : 'Unmute AI voice'}
         className={`${ctrlBtn} ${voiceOn ? ctrlOn : ctrlOff}`}>
         {voiceOn ? <Volume2 size={20} /> : <VolumeX size={20} />}
@@ -772,11 +1198,20 @@ export const AiInterviewerPage: React.FC = () => {
               {selfTile(false)}
               {controlBar}
               <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                {(camPerm !== 'granted' || micPerm !== 'granted') && (
+                  <button type="button" onClick={() => void requestMedia(camPerm !== 'granted', micPerm !== 'granted')}
+                    className="my-3 min-h-12 w-full touch-manipulation rounded-full bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-indigo-500">
+                    Enable camera &amp; mic
+                  </button>
+                )}
                 <div className="divide-y divide-slate-100 dark:divide-zinc-800">
                   {permRow(<Video size={17} />, 'Camera', camPerm, () => void requestOne('video'))}
+                  {camNote && <p className="py-2 text-xs leading-relaxed text-red-600 dark:text-red-400">{camNote}</p>}
                   {permRow(<Mic size={17} />, 'Microphone', micPerm, () => void requestOne('audio'))}
+                  {micNote && <p className="py-2 text-xs leading-relaxed text-red-600 dark:text-red-400">{micNote}</p>}
                   {permRow(<MapPin size={17} />, 'Location', locPerm, requestLocation, true)}
                 </div>
+                <p className="py-2 text-xs text-slate-500 dark:text-zinc-400">Location optional — interview works without it.</p>
                 {anyPermDenied && (
                   <p className="border-t border-slate-100 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
                     Blocked in Chrome? Tap the tune/lock icon beside the address bar → <b>Permissions</b> → set to <b>Allow</b>, then tap Retry.{' '}
@@ -798,6 +1233,38 @@ export const AiInterviewerPage: React.FC = () => {
             </div>
 
             <div className={`${card} space-y-4`}>
+              <div>
+                <label className={label}>Ananya will call you</label>
+                <input value={callNameEdit ?? suggestedCallName}
+                  onChange={(e) => setCallNameEdit(e.target.value)}
+                  className={inputCls} placeholder="Your name (optional)"
+                  aria-label="Name Ananya should call you" autoComplete="given-name" />
+                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                  Taken from your KaizenQ profile or resume. Change it if this is
+                  not your name — Ananya will use exactly this name. Leave it
+                  empty and she will not use any name.
+                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                  Ananya learns your language style (Telugish / English), name and
+                  likes while talking, and remembers them on this device only —
+                  nothing is uploaded.
+                  {ananyaMemory.chatCount > 0 && (
+                    <> Remembered from {ananyaMemory.chatCount} chats
+                      {ananyaMemory.languageStyle
+                        ? ` · your style: ${ananyaMemory.languageStyle}` : ''}.{' '}
+                      <button type="button"
+                        onClick={() => {
+                          clearAnanyaMemory(memoryUserKey);
+                          const fresh = emptyMemory();
+                          memoryRef.current = fresh; setAnanyaMemory(fresh);
+                        }}
+                        className="font-bold text-indigo-600 underline dark:text-indigo-300">
+                        Forget me
+                      </button>
+                    </>
+                  )}
+                </p>
+              </div>
               <div>
                 <label className={label}>1. Your resume (PDF or text file)</label>
                 <label className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/60 dark:bg-indigo-950/40 dark:text-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-950/60">
@@ -877,6 +1344,55 @@ export const AiInterviewerPage: React.FC = () => {
                 <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
                 Voice ON — AI speaks questions, I answer by voice or typing
               </label>
+              {voiceOn && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                  <label className={label}>Ananya voice — Azure Indian female if configured, else device voice below</label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={selectedVoiceURI}
+                      onChange={(e) => {
+                        setSelectedVoiceURI(e.target.value);
+                        try { localStorage.setItem('kaizenq-ananya-voice', e.target.value); } catch { /* ignore */ }
+                      }}
+                      className={`${inputCls} min-w-0 flex-1`}
+                      aria-label="Choose Ananya voice"
+                    >
+                      <option value="">
+                        Auto — best Indian female{(() => { const v = pickAnanyaVoice(deviceVoices); return v ? `: ${v.name} (${v.lang})` : ' (loading voices…)'; })()}
+                      </option>
+                      {[...deviceVoices]
+                        .sort((a, b) => voiceScore(b) - voiceScore(a))
+                        .map((v) => (
+                          <option key={`${v.voiceURI}-${v.lang}`} value={v.voiceURI}>
+                            {v.name} ({v.lang}){FEMALE_HINT.test(`${v.name} ${v.voiceURI}`) ? ' — female' : ''}
+                          </option>
+                        ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => speak(
+                        'Hello, and a very warm welcome. I am Ananya, your KaizenQ interviewer. Please relax. Let us begin.',
+                        undefined,
+                        selectedVoiceURI || undefined,
+                      )}
+                      className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-500"
+                    >
+                      Test voice
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
+                    {deviceVoices.length === 0
+                      ? 'Loading voices from your device… tap Test voice in a few seconds.'
+                      : (() => {
+                          const v = pickAnanyaVoice(deviceVoices, selectedVoiceURI || undefined);
+                          const female = v && FEMALE_HINT.test(`${v.name} ${v.voiceURI || ''}`);
+                          return female
+                            ? `Selected voice: ${v.name} (${v.lang}). If it still sounds male, choose another female voice above and tap Test voice.`
+                            : `Selected voice: ${v ? `${v.name} (${v.lang})` : 'device default'}. This device does not list a clear female voice, so Ananya uses a higher pitch. Pick any voice above to try, or install Google Text-to-Speech Indian English female voice in phone settings.`;
+                        })()}
+                  </p>
+                </div>
+              )}
               {!sttSupported && (
                 <p className="text-sm text-amber-700 dark:text-amber-400">
                   Voice typing is not supported in this browser. Typing works. For voice, use Chrome.
@@ -984,14 +1500,16 @@ export const AiInterviewerPage: React.FC = () => {
                 </div>
               )}
               <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={5}
-                placeholder="Type your answer here, or tap Answer by Voice and speak…"
+                placeholder="Type your answer here, or tap Talk to Ananya and speak…"
                 className={inputCls} />
+              {heardText && <p className="rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900 dark:bg-sky-950/50 dark:text-sky-200">Heard: “{heardText}”</p>}
               {voiceNote && <p className="text-sm text-slate-600 dark:text-zinc-400">{voiceNote}</p>}
+              <p className="text-xs text-slate-500 dark:text-zinc-400">You can talk normally: “hello Ananya”, “I am nervous”, “give me a minute”, “repeat”, “explain”, “speak slower”, “thank you”. Chat is not scored — only your submitted answer is.</p>
               <div className="flex flex-wrap gap-2">
                 <button onClick={toggleListening}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold text-white ${listening ? 'bg-red-600' : 'bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600'}`}>
+                  className={`flex min-h-11 touch-manipulation items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm transition ${listening ? 'animate-pulse bg-red-600 hover:bg-red-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
                   {listening ? <Square size={15} /> : <Mic size={15} />}
-                  {listening ? 'Stop Listening' : 'Answer by Voice'}
+                  {listening ? 'Listening… Stop' : 'Talk to Ananya'}
                 </button>
                 <button onClick={submitAnswer} disabled={submitting || answer.trim().length < 3}
                   className="flex-1 rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-500 disabled:opacity-50">
