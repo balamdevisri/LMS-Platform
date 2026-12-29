@@ -6,7 +6,8 @@ const page = readFileSync(new URL('../src/pages/dashboard/AiInterviewerPage.tsx'
 const css = readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8');
 
 test('AI Interviewer lobby is light in light mode, dark only via dark: variants', () => {
-  assert.match(page, /bg-white text-slate-900[^"]*dark:bg-zinc-950/);
+  assert.doesNotMatch(page, /overflow-hidden rounded-3xl bg-white[^\"]*shadow-xl/); // no outer container, content on page bg
+  assert.match(page, /<div className="text-slate-900 dark:text-zinc-100">/);
   assert.match(page, /from-indigo-100 via-sky-50 to-slate-200/);
   assert.match(page, /border-amber-300 bg-amber-50[^"]*text-amber-900/);
   assert.doesNotMatch(page, /rounded-3xl bg-zinc-950/);
@@ -42,4 +43,10 @@ test('camera and mic requested separately (mic-only laptops work)', () => {
   assert.match(page, /requestOne\('video'\)/);
   assert.match(page, /requestOne\('audio'\)/);
   assert.doesNotMatch(page, /video: wantVideo \?/);
+});
+
+test('Ananya voice prefers Indian female voice with pitch lift fallback', () => {
+  assert.match(page, /heera\|veena\|priya/i);
+  assert.match(page, /femaleName\.test\(v\.name\)/);
+  assert.match(page, /utter\.pitch = .*1\.25/);
 });
