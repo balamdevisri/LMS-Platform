@@ -610,7 +610,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, isNig
 
           // ── Table ────────────────────────────────────────────────
           table: ({ children }: any) => (
-            <div className="my-6 overflow-x-auto rounded-2xl border border-slate-700/60 shadow-md bg-[#0A0E1A]/40">
+            <div className={`my-6 overflow-x-auto rounded-xl border [&>table]:!my-0 ${isNightMode ? 'border-slate-700/60 bg-[#0A0E1A]/40' : 'border-slate-200 bg-white'} dark:border-slate-700/60 dark:bg-[#0A0E1A]/40`}>
               <table className={`w-full text-xs sm:text-sm text-left border-collapse ${isNightMode ? 'text-slate-300' : 'text-slate-700'} dark:text-slate-300`}>
                 {children}
               </table>

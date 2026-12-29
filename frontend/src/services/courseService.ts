@@ -2,6 +2,7 @@ import type { ICourse, CreateCourseDTO, UpdateCourseDTO, CourseFilterOptions, Co
 import { normalizeCourseData, auditCourseData, normalizeCourseModulesForDisplay } from './courseNormalizer';
 import { sanitizeJsonPayload } from '../utils/adminDataSanitizer';
 import { processCanonicalLessonContent } from '../utils/lessonNormalizer';
+import { compareCourseContent, courseRichness, outlineModules, packModules, partDocId, splitModules, unpackModules } from './courseStorage';
 export type { ICourse };
 import { API_BASE_URL, API_CONFIGURED } from '../config/api';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, serverTimestamp } from 'firebase/firestore';
@@ -97,7 +98,26 @@ const fetchJsonCourseIndex = async (): Promise<ICourse[]> => {
   return [...bySlug.values()];
 };
 
-const courseRichness = (c:any):number=>{const mods=Array.isArray(c?.modules)?c.modules:[];let score=mods.length*1000;for(const m of mods){const ls=Array.isArray(m?.lessons)?m.lessons:[];score+=ls.length*10000;for(const l of ls){score+=String(l?.content||l?.readingContent||'').length;}}return score;};
+/** Turn a stored `courses` document back into a full course, loading its parts when it was split. */
+const readStoredCourse = async (data: any): Promise<any> => {
+  if (!data || !db) return data;
+  const store = db;
+  const parts = Number(data.content_parts) || 0;
+  if (!parts) return { ...data, modules: unpackModules(data.modules) };
+  try {
+    const snaps = await Promise.all(
+      Array.from({ length: parts }, (_, i) => getDoc(doc(store, 'courses', partDocId(String(data.id), i))))
+    );
+    // Every part must come from the same save, or lessons could be mixed up.
+    if (snaps.every((part) => part.exists() && part.data().content_key === data.content_key)) {
+      return { ...data, modules: unpackModules(snaps.flatMap((part) => part.data()?.modules || [])) };
+    }
+  } catch (e) {
+    console.warn('[CourseService] Could not load the lesson parts of', data.id, e);
+  }
+  return { ...data, content_incomplete: true };
+};
+
 const fetchJsonCourseBySlug = async (idOrSlug: string): Promise<any | null> => {
   try {
     const rawKey = resolveCourseSlug(String(idOrSlug).trim());
@@ -147,7 +167,7 @@ const fetchJsonCourseBySlug = async (idOrSlug: string): Promise<any | null> => {
       const bundledRes = await fetch(`/courses-json/${resolvedSlug}.json`, { cache: 'no-cache' });
       if (bundledRes.ok) {
         const bundled = await bundledRes.json();
-        if (courseRichness(bundled) > courseRichness(primary)) primary = bundled;
+        if (compareCourseContent(bundled, primary) > 0) primary = bundled;
         else mergeMissingQuizQuestions(primary, bundled);
       }
     } catch {}
@@ -1053,6 +1073,8 @@ function normalizeCourseToICourse(c: any): ICourse {
     modules: normalizeCourseModulesForDisplay(Array.isArray(c.modules) ? c.modules : []),
     createdAt: c.createdAt || new Date().toISOString(),
     updatedAt: c.updatedAt || new Date().toISOString(),
+    // Kept through edits, so a saved change is not mistaken for old content.
+    ...(Number(c.contentVersion ?? c.content_version) ? { contentVersion: Number(c.contentVersion ?? c.content_version) } : {}),
   };
 }
 
@@ -1623,7 +1645,7 @@ class CourseService {
               const normalized = this.normalizeCourseToICourse(entry);
               if (isRemovedMockCourse(normalized)) continue;
               if (dupIdx === -1) list.push(normalized);
-              else if (courseRichness(list[dupIdx]) <= courseRichness(normalized)) {
+              else if (compareCourseContent(list[dupIdx], normalized) <= 0) {
                 // Canonical bundled course wins over empty/stale Firestore
                 // duplicates; keep Firestore price/enrollment metadata.
                 list[dupIdx] = { ...list[dupIdx], ...normalized, price: list[dupIdx].price || normalized.price };
@@ -1746,9 +1768,10 @@ class CourseService {
         }
 
         if (foundData && foundData.is_deleted !== true) {
+          foundData = await readStoredCourse(foundData);
           try {
             const jsonCourse = await fetchJsonCourseBySlug(foundData.slug || idOrSlug);
-            if (jsonCourse && courseRichness(jsonCourse) > courseRichness(foundData)) {
+            if (jsonCourse && compareCourseContent(jsonCourse, foundData) > 0) {
               foundData = { ...foundData, ...jsonCourse, id: jsonCourse.id || foundData.id, slug: jsonCourse.slug || foundData.slug, price: foundData.price || jsonCourse.price };
             }
           } catch {}
@@ -1806,9 +1829,9 @@ class CourseService {
       try {
         let data:any=null;
         const byId=await getDoc(doc(db,'courses',courseId));
-        if(byId.exists()) data=byId.data();
-        if(!data?.modules?.length){const bySlug=await getDocs(query(collection(db,'courses'),where('slug','==',courseId),where('is_deleted','==',false))); if(!bySlug.empty) data={...data,...bySlug.docs[0].data()};}
-        if(data?.modules?.length) candidates.push(data);
+        if(byId.exists()) data={...byId.data(),id:byId.id};
+        if(!data?.modules?.length){const bySlug=await getDocs(query(collection(db,'courses'),where('slug','==',courseId),where('is_deleted','==',false))); if(!bySlug.empty) data={...data,...bySlug.docs[0].data(),id:bySlug.docs[0].id};}
+        if(data?.modules?.length) candidates.push(await readStoredCourse(data));
       } catch {}
     }
     try {
@@ -1818,7 +1841,7 @@ class CourseService {
       if(matched?.modules?.length) candidates.push(matched);
     } catch {}
     if(!candidates.length) return [];
-    candidates.sort((a,b)=>courseRichness(b)-courseRichness(a));
+    candidates.sort((a,b)=>compareCourseContent(b,a));
     const best=candidates[0];
     for(const other of candidates.slice(1)) mergeMissingQuizQuestions(best, other);
     return normalizeCourseModulesForDisplay(best.modules);
@@ -1828,10 +1851,75 @@ class CourseService {
     return this.syncCourseToFirestore(course, isDelete);
   }
 
+  /** Write one course to Cloud Firestore. Throws when Firestore refuses it. */
+  private async writeCourseDoc(course: Partial<ICourse> & { id: string }): Promise<void> {
+    if (!db) throw new Error('Firestore is not configured.');
+    const store = db;
+    const isPublished = course.status ? String(course.status).toLowerCase() === 'published' : true;
+    const modules = packModules(
+      Array.isArray((course as any).modules)
+        ? (course as any).modules
+        : Array.isArray(course.syllabus)
+        ? course.syllabus
+        : []
+    );
+    const parts = splitModules(modules);
+    const isSplit = parts.length > 1;
+    const now = new Date().toISOString();
+
+    // Parts first: the main document must never point at parts that are not there yet.
+    if (isSplit) {
+      await Promise.all(
+        parts.map((partModules, i) =>
+          setDoc(doc(store, 'courses', partDocId(course.id, i)), {
+            course_id: course.id,
+            is_course_part: true,
+            content_key: now,
+            modules: partModules,
+            updated_at: now,
+          })
+        )
+      );
+    }
+
+    await setDoc(
+      doc(store, 'courses', course.id),
+      {
+        id: course.id,
+        slug: course.slug || course.id,
+        title: course.title || 'Untitled Course',
+        description: course.description || '',
+        short_description: course.shortDescription || '',
+        category: course.category || 'Development',
+        level: course.level || 'Beginner',
+        price: Number(course.price ?? 0),
+        original_price: (course as any).originalPrice ?? null,
+        duration: course.duration || '',
+        thumbnail: course.thumbnail || '',
+        instructor_name:
+          typeof course.instructor === 'string'
+            ? course.instructor
+            : course.instructor?.name || 'KaizenQ Faculty',
+        tags: Array.isArray(course.tags) ? course.tags : [],
+        modules: isSplit ? outlineModules(modules) : modules,
+        content_parts: isSplit ? parts.length : 0,
+        content_key: now,
+        ...(course.contentVersion ? { content_version: course.contentVersion } : {}),
+        published: isPublished,
+        status: isPublished ? 'published' : 'draft',
+        is_featured: Boolean(course.featured),
+        is_deleted: false,
+        enrolled_count: Number(course.enrollmentCount ?? 0),
+        rating: Number(course.rating ?? 4.8),
+        updated_at: now,
+      },
+      { merge: true }
+    );
+  }
+
   public async syncCourseToFirestore(course: Partial<ICourse> & { id: string }, isDelete = false): Promise<void> {
     if (!db && !firebaseStorage) return;
     const slug = course.slug || course.id;
-    const isPublished = !isDelete && (course.status ? course.status === 'published' || (course.status as string) === 'Published' : true);
 
     // 1. Sync to Cloud Firestore `courses`
     if (db) {
@@ -1843,40 +1931,7 @@ class CourseService {
             updated_at: new Date().toISOString(),
           });
         } else {
-          await setDoc(
-            doc(db, 'courses', course.id),
-            {
-              id: course.id,
-              slug,
-              title: course.title || 'Untitled Course',
-              description: course.description || '',
-              short_description: course.shortDescription || '',
-              category: course.category || 'Development',
-              level: course.level || 'Beginner',
-              price: Number(course.price ?? 0),
-              original_price: (course as any).originalPrice ?? null,
-              duration: course.duration || '',
-              thumbnail: course.thumbnail || '',
-              instructor_name:
-                typeof course.instructor === 'string'
-                  ? course.instructor
-                  : course.instructor?.name || 'KaizenQ Faculty',
-              tags: Array.isArray(course.tags) ? course.tags : [],
-              modules: Array.isArray((course as any).modules)
-                ? (course as any).modules
-                : Array.isArray(course.syllabus)
-                ? course.syllabus
-                : [],
-              published: isPublished,
-              status: isPublished ? 'published' : 'draft',
-              is_featured: Boolean(course.featured),
-              is_deleted: false,
-              enrolled_count: Number(course.enrollmentCount ?? 0),
-              rating: Number(course.rating ?? 4.8),
-              updated_at: new Date().toISOString(),
-            },
-            { merge: true }
-          );
+          await this.writeCourseDoc(course);
         }
       } catch (fsErr) {
         console.warn('[CourseService] Firestore courses sync notice:', fsErr);
@@ -1922,22 +1977,51 @@ class CourseService {
     }
   }
 
-  /** Sync every bundled catalog course (full modules included) to Firestore
-   *  + Firebase Storage. Admin-only by Firestore rules; safe to re-run. */
-  async syncAllCatalogToFirebase(): Promise<{ synced: number; failed: string[] }> {
-    const index = await fetchJsonCourseIndex();
-    let synced = 0;
-    const failed: string[] = [];
-    for (const entry of index) {
+  /** Store the catalog courses, lessons included, in Cloud Firestore.
+   *  A course whose stored copy is already as good is left alone. Admin-only
+   *  by Firestore rules; safe to re-run. A course counts as stored only when
+   *  Firestore accepted it. */
+  async syncAllCatalogToFirebase(): Promise<{ synced: number; unchanged: number; failed: string[] }> {
+    if (!db) throw new Error('Firestore is not configured.');
+    const store = db;
+    const result = { synced: 0, unchanged: 0, failed: [] as string[] };
+    for (const entry of await fetchJsonCourseIndex()) {
       try {
-        const full = (await fetchJsonCourseBySlug(entry.slug || entry.id)) || entry;
-        await this.syncCourseToFirestore({ ...entry, ...full, id: full.id || entry.id });
-        synced += 1;
-      } catch {
-        failed.push(String(entry.slug || entry.id));
+        const full = await fetchJsonCourseBySlug(entry.slug || entry.id);
+        if (!full) throw new Error('Course file could not be loaded.');
+        const course = { ...entry, ...full, id: full.id || entry.id };
+        const snap = await getDoc(doc(store, 'courses', course.id));
+        const saved: any = snap.exists() ? { ...snap.data(), id: snap.id } : null;
+        // A course that an admin deleted must not come back by itself.
+        if (saved && (saved.is_deleted === true || compareCourseContent(await readStoredCourse(saved), course) >= 0)) {
+          result.unchanged += 1;
+          continue;
+        }
+        // Price, status and numbers already stored win over the bundled file.
+        await this.writeCourseDoc(
+          saved
+            ? {
+                ...course,
+                price: saved.price ?? course.price,
+                originalPrice: saved.original_price ?? course.originalPrice,
+                status: saved.status ?? course.status,
+                featured: saved.is_featured ?? course.featured,
+                enrollmentCount: saved.enrolled_count ?? course.enrollmentCount,
+                rating: saved.rating ?? course.rating,
+              }
+            : course
+        );
+        result.synced += 1;
+      } catch (e) {
+        console.warn('[CourseService] Could not store course', entry.slug || entry.id, e);
+        result.failed.push(String(entry.title || entry.slug || entry.id));
       }
     }
-    return { synced, failed };
+    if (result.synced) {
+      this.getCoursesCache.clear();
+      this.courseDetailsCache.clear();
+    }
+    return result;
   }
 
   async createCourse(dto: CreateCourseDTO): Promise<ICourse> {

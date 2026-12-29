@@ -115,20 +115,22 @@ const _inflight = new Map<string, Promise<any>>();
 
 export async function askAiTutor(
   payload: TutorPayload,
-  onSlow?: () => void
+  onSlow?: () => void,
+  signal?: AbortSignal
 ): Promise<{ answer: string; provider: string; sources: TutorSource[]; followups: string[]; cached: boolean; quotaRemaining?: number }> {
   // Dedupe identical in-flight questions (double taps / re-renders).
   const dedupeKey = JSON.stringify([payload.question, payload.course_slug, payload.lesson_title, payload.mode, payload.language_style]);
   const existing = _inflight.get(dedupeKey);
   if (existing) return existing;
-  const promise = _askAiTutorOnce(payload, onSlow).finally(() => _inflight.delete(dedupeKey));
+  const promise = _askAiTutorOnce(payload, onSlow, signal).finally(() => _inflight.delete(dedupeKey));
   _inflight.set(dedupeKey, promise);
   return promise;
 }
 
 async function _askAiTutorOnce(
   payload: TutorPayload,
-  onSlow?: () => void
+  onSlow?: () => void,
+  signal?: AbortSignal
 ): Promise<{ answer: string; provider: string; sources: TutorSource[]; followups: string[]; cached: boolean; quotaRemaining?: number }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
@@ -141,7 +143,10 @@ async function _askAiTutorOnce(
   // sleep succeeds without the student re-asking. Total wait capped ~90s
   // (45s attempt + 3s pause + 40s retry); onSlow shows waiting text.
   const attempt = async (timeoutMs: number) => {
+    if (signal?.aborted) throw new Error('stopped');
     const controller = new AbortController();
+    const onStop = () => controller.abort();
+    signal?.addEventListener('abort', onStop);
     const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(`${AI_TUTOR_API_BASE_URL}/ai/tutor`, {
@@ -166,12 +171,14 @@ async function _askAiTutorOnce(
       };
     } finally {
       window.clearTimeout(timeout);
+      signal?.removeEventListener('abort', onStop);
     }
   };
   try {
     try {
       return await attempt(45000);
     } catch (err) {
+      if (signal?.aborted) throw new Error('stopped');
       const msg = err instanceof Error ? err.message : '';
       const retryable = msg === 'ai-busy' || msg === 'empty' ||
         (err instanceof Error && err.name === 'AbortError') ||

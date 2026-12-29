@@ -15,6 +15,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { openTutor } from '@/components/tutor/openTutor';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCourses } from '@/contexts/CourseContext';
 import { API_BASE_URL } from '@/config/api';
@@ -72,7 +73,6 @@ const lazyComponent = <T extends Record<string, any>, K extends keyof T>(
 
 const CoursePlayerModal = lazyComponent(() => import('../../components/courses/CoursePlayerModal'), 'CoursePlayerModal');
 const AssignmentPortal = lazyComponent(() => import('@/components/courses/AssignmentPortal'), 'AssignmentPortal');
-const AIAssistantPanel = lazyComponent(() => import('@/components/ai/AIAssistantPanel'), 'AIAssistantPanel');
 const CertificatePreviewModal = lazyComponent(() => import('../../components/courses/CertificatePreviewModal'), 'CertificatePreviewModal');
 const ResumeBuilder = lazyComponent(() => import('../../components/courses/ResumeBuilder'), 'ResumeBuilder');
 const PortfolioBuilder = lazyComponent(() => import('../../components/portfolio/PortfolioBuilder'), 'PortfolioBuilder');
@@ -245,46 +245,7 @@ export const Dashboard: React.FC = () => {
     };
   }, [currentTab, user?.uid, selectedAssignmentForPortal]);
 
-  const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
   const [showAllCourses, setShowAllCourses] = useState(false);
-
-  const [aiLessonContext, setAiLessonContext] = useState<{
-    courseId: string;
-    courseTitle: string;
-    moduleId?: string;
-    moduleTitle?: string;
-    id: string;
-    title: string;
-    type: string;
-    content: string;
-  } | null>(null);
-
-  const defaultAiContext = React.useMemo(() => {
-    if (courses && courses.length > 0) {
-      const activeCourse = courses[0];
-      const firstModule = activeCourse.modules?.[0];
-      // Check topics or lessons depending on syllabus schema
-      const firstTopic = firstModule?.topics?.[0] || (firstModule as any)?.lessons?.[0];
-      return {
-        courseId: String(activeCourse.id),
-        courseTitle: activeCourse.title,
-        moduleId: firstModule ? '1' : undefined,
-        moduleTitle: firstModule?.title,
-        id: firstTopic ? String(firstTopic.id) : 'dashboard_overview',
-        title: firstTopic?.title || 'Course Hub Welcome Overview',
-        type: 'reading',
-        content: 'Overview of courses and dashboard metrics.'
-      };
-    }
-    return {
-      courseId: 'dashboard',
-      courseTitle: 'Dashboard Overview',
-      id: 'dashboard_overview',
-      title: 'Course Hub Welcome Overview',
-      type: 'reading',
-      content: 'Overview of courses and dashboard metrics.'
-    };
-  }, [courses]);
 
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
 
@@ -901,10 +862,7 @@ export const Dashboard: React.FC = () => {
             hasCourses={enrolledCourses.length > 0}
             streakDays={streakDays}
             overallProgress={overallProgress}
-            onAskTutor={() => {
-              if (!aiLessonContext) setAiLessonContext(defaultAiContext);
-              setIsAiPanelOpen(true);
-            }}
+            onAskTutor={openTutor}
           />
 
           {/* Remaining enrolled courses. Capped so Recommended stays within
@@ -1439,26 +1397,6 @@ export const Dashboard: React.FC = () => {
           </div>
         </div>
       )}
-
-      {isAiPanelOpen && (
-        <AIAssistantPanel
-          courseId={aiLessonContext?.courseId || defaultAiContext.courseId}
-          courseTitle={aiLessonContext?.courseTitle || defaultAiContext.courseTitle}
-          moduleId={aiLessonContext?.moduleId || defaultAiContext.moduleId}
-          moduleTitle={aiLessonContext?.moduleTitle || defaultAiContext.moduleTitle}
-          topicId={aiLessonContext?.id || defaultAiContext.id}
-          topicTitle={aiLessonContext?.title || defaultAiContext.title}
-          lessonId={aiLessonContext?.id || defaultAiContext.id}
-          lessonTitle={aiLessonContext?.title || defaultAiContext.title}
-          lessonType={aiLessonContext?.type || defaultAiContext.type}
-          lessonContent={aiLessonContext?.content || defaultAiContext.content}
-          isOpen={isAiPanelOpen}
-          onClose={() => setIsAiPanelOpen(false)}
-          isModal={true}
-        />
-      )}
-
-
 
     </div>
   );

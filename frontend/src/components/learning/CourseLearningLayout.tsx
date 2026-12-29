@@ -11,9 +11,15 @@ import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
 
 import { LearningTopBar } from './LearningTopBar';
-import { LearningProgressBar } from './LearningProgressBar';
 import { CourseSidebarOutline } from './CourseSidebarOutline';
 import { StudentLessonRenderer } from './StudentLessonRenderer';
+import { LessonToc } from './LessonToc';
+import { AskAboutSelection } from './AskAboutSelection';
+import { TutorLauncher } from '@/components/tutor/TutorLauncher';
+import type { TutorRequest } from '@/components/tutor/TutorChat';
+import { getLessonTutorContext, type TutorMode } from '@/services/tutorSuggestions';
+import { newId } from '@/services/tutorChatStore';
+import { Check, ChevronLeft, ChevronRight, ClipboardCheck } from 'lucide-react';
 
 import type { ModuleData } from './ModuleAccordion';
 
@@ -31,13 +37,13 @@ const AssignmentPortal = lazy(() =>
   import('../courses/AssignmentPortal').then((m) => ({ default: m.AssignmentPortal }))
 );
 
-const AITutorDrawer = lazy(async () => {
+const TutorChat = lazy(async () => {
   try {
-    const m = await import('./AITutorDrawer');
-    clearChunkReload('chunk_failed_AITutorDrawer');
-    return { default: m.AITutorDrawer };
+    const m = await import('@/components/tutor/TutorChat');
+    clearChunkReload('chunk_failed_TutorChat');
+    return { default: m.TutorChat };
   } catch (error: any) {
-    if (isChunkLoadError(error) && claimChunkReload('chunk_failed_AITutorDrawer')) {
+    if (isChunkLoadError(error) && claimChunkReload('chunk_failed_TutorChat')) {
       window.location.reload();
       return { default: () => null };
     }
@@ -401,7 +407,18 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
   }, [allLessons.length]);
 
   // ── Sidebar state ──────────────────────────────────────────────────────
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false); // drawer on small screens
+  const [isOutlineShown, setIsOutlineShown] = useState(() => {
+    try { return localStorage.getItem('kq_outline_hidden') !== '1'; } catch { return true; }
+  });
+  const toggleOutline = () => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+      setIsSidebarOpen((prev) => !prev);
+      return;
+    }
+    setIsOutlineShown(!isOutlineShown);
+    try { localStorage.setItem('kq_outline_hidden', isOutlineShown ? '1' : '0'); } catch { /* not remembered */ }
+  };
 
   // ── Assessment / Quiz Mode ─────────────────────────────────────────────
   const [activeViewMode, setActiveViewMode] = useState<'content' | 'quiz'>('content');
@@ -429,6 +446,14 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
 
   // ── AI Tutor state ─────────────────────────────────────────────────────
   const [isAITutorOpen, setIsAITutorOpen] = useState(false);
+  const [isTutorLoaded, setIsTutorLoaded] = useState(false);
+  const [tutorRequest, setTutorRequest] = useState<TutorRequest | null>(null);
+  const openTutor = useCallback((prompt?: string, mode?: TutorMode) => {
+    if (prompt) setTutorRequest({ id: newId(), prompt, mode });
+    setIsTutorLoaded(true);
+    setIsAITutorOpen(true);
+  }, []);
+  const closeTutor = useCallback(() => setIsAITutorOpen(false), []);
 
   // ── Certificate state ──────────────────────────────────────────────────
   const [showCongrats, setShowCongrats] = useState(false);
@@ -574,8 +599,6 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
     practiceQuestions?: any[];
     resourceLinks?: any[];
     topicImageUrl?: string | null;
-    themeColor?: string | null;
-    themeIcon?: string | null;
   } => {
     if (!effectiveLessonData) {
       return {
@@ -589,8 +612,6 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
         practiceQuestions: (allLessons[0] as any)?.practiceQuestions,
         resourceLinks: normalizeResources(allLessons[0]),
         topicImageUrl: (allLessons[0] as any)?.topicImageUrl || null,
-        themeColor: (allLessons[0] as any)?.themeColor || null,
-        themeIcon: (allLessons[0] as any)?.themeIcon || null,
       };
     }
 
@@ -609,8 +630,6 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
       practiceQuestions: currentAny.practiceQuestions,
       resourceLinks: normalizeResources(currentAny),
       topicImageUrl: currentAny.topicImageUrl || null,
-      themeColor: currentAny.themeColor || null,
-      themeIcon: currentAny.themeIcon || null,
     };
   }, [effectiveLessonData, allLessons]);
 
@@ -904,6 +923,17 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
     setSelectedLessonId(id);
   }, [isLessonUnlocked]);
 
+  const tutorContext = useMemo(
+    () => getLessonTutorContext({ lessonTitle: activeLessonFull.title, courseTitle, content: activeLessonFull.content, isCompleted }),
+    [activeLessonFull.title, activeLessonFull.content, courseTitle, isCompleted],
+  );
+  const closeDrawer = useCallback(() => setIsSidebarOpen(false), []);
+  const outlineProps = { modules, allLessons, selectedLessonId, completedLessonIds, onSelectLesson: handleSelectLesson };
+  const navButton =
+    'inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-default disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800';
+  const primaryButton =
+    'inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 sm:px-5';
+
   // ── Render ─────────────────────────────────────────────────────────────
   return (
     <div
@@ -914,93 +944,53 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
           : 'bg-white text-slate-900'
         }`}
     >
-      {/* Top bar */}
       <LearningTopBar
         courseTitle={courseTitle}
-        lessonTitle={activeLessonFull.title}
         onBackToCourseDetails={handleRequestExitCourse}
-        isNightMode={isNightMode}
-        userAvatar={userAvatar}
-        userName={userName}
-        onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-      />
-
-      {/* Progress row */}
-      <LearningProgressBar
+        onToggleSidebar={toggleOutline}
+        isSidebarOpen={isOutlineShown || isSidebarOpen}
         completedCount={validCompletedCount}
         totalCount={allLessons.length}
-        isNightMode={isNightMode}
         userId={studentUid}
         courseId={progressCourseKey}
         courseDuration={courseDuration}
+        userAvatar={userAvatar}
+        userName={userName}
       />
 
-      {/* Main body */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left sidebar — desktop */}
-        <aside
-          className={`hidden md:block w-72 lg:w-80 border-r shrink-0 overflow-hidden
-            ${isNightMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'}`}
-        >
-          <CourseSidebarOutline
-            courseTitle={courseTitle}
-            modules={modules}
-            allLessons={allLessons}
-            selectedLessonId={selectedLessonId}
-            completedLessonIds={completedLessonIds}
-            onSelectLesson={handleSelectLesson}
-            onBackToCourseDetails={handleRequestExitCourse}
-            isNightMode={isNightMode}
-          />
-        </aside>
-
-        {/* Left sidebar — mobile drawer */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {isOutlineShown && (
+          <aside className="hidden w-80 shrink-0 border-r border-slate-200 lg:block dark:border-slate-800">
+            <CourseSidebarOutline {...outlineProps} />
+          </aside>
+        )}
         {isSidebarOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs md:hidden"
-              onClick={() => setIsSidebarOpen(false)}
-            />
-            <div
-              className={`fixed inset-y-0 left-0 z-40 w-72 sm:w-80 shadow-2xl md:hidden
-                transform transition-transform duration-300 ease-out
-                ${isNightMode ? 'bg-slate-900' : 'bg-white'}`}
-              style={{ willChange: 'transform' }}
-            >
-              <CourseSidebarOutline
-                courseTitle={courseTitle}
-                modules={modules}
-                allLessons={allLessons}
-                selectedLessonId={selectedLessonId}
-                completedLessonIds={completedLessonIds}
-                onSelectLesson={handleSelectLesson}
-                onBackToCourseDetails={handleRequestExitCourse}
-                isNightMode={isNightMode}
-                isDrawer
-                onClose={() => setIsSidebarOpen(false)}
-              />
+          <div className="lg:hidden">
+            <div className="fixed inset-0 z-30 bg-slate-950/50" onClick={closeDrawer} />
+            <div className="fixed inset-y-0 left-0 z-40 w-[min(20rem,88vw)] shadow-2xl">
+              <CourseSidebarOutline {...outlineProps} onClose={closeDrawer} />
             </div>
-          </>
+          </div>
         )}
 
+        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1">
         {/* Content panel */}
         <main
           ref={mainScrollRef}
-          className={`flex-1 overflow-y-auto overscroll-contain
+          className={`min-w-0 flex-1 overflow-y-auto overscroll-contain
             ${isNightMode ? 'bg-slate-950' : 'bg-white'}`}
         >
           {activeViewMode === 'quiz' ? (
             <div className="p-6 sm:p-8 max-w-4xl mx-auto space-y-6">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Course Assessment
-                </span>
+                <h1 className="text-lg font-semibold">Module and course quiz</h1>
                 <button
                   type="button"
                   onClick={() => setActiveViewMode('content')}
-                  className="px-3 py-1.5 rounded-xl border text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  ← Back to Reading
+                  Back to lesson
                 </button>
               </div>
 
@@ -1025,15 +1015,6 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
             </div>
           ) : (
             <>
-            <div className="px-6 sm:px-8 pt-5 max-w-4xl mx-auto flex justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveViewMode('quiz')}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer"
-              >
-                📝 Module &amp; Course Assessment
-              </button>
-            </div>
             <StudentLessonRenderer
               key={String(selectedLessonId)}
               lesson={{
@@ -1050,8 +1031,6 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 shortDescription: activeLessonFull.shortDescription,
                 duration: activeLessonFull.duration,
                 topicImageUrl: activeLessonFull.topicImageUrl,
-                themeColor: activeLessonFull.themeColor,
-                themeIcon: activeLessonFull.themeIcon,
                 learningObjectives: activeLessonFull.learningObjectives,
                 codeExamples: activeLessonFull.codeExamples,
                 keyPoints: activeLessonFull.keyPoints,
@@ -1068,6 +1047,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
               onMarkComplete={handleMarkComplete}
               isNightMode={isNightMode}
               mode="student"
+              hideNavigation
             />
             {String(currentUnit?.type || '').toLowerCase() === 'assignment' && (
               <section className="px-4 sm:px-8 pb-10 max-w-5xl mx-auto" aria-label="Submit your assignment">
@@ -1100,7 +1080,7 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
                 ? 'bg-emerald-950/20 border-emerald-800/50 text-emerald-300'
                 : 'bg-emerald-50 border-emerald-200 text-emerald-800'
               }`}>
-              <h2 className="text-xl font-bold mb-2">🎉 Course Complete!</h2>
+              <h2 className="text-xl font-bold mb-2">Course complete</h2>
               <p className={`text-sm mb-4 ${isNightMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
                 You've completed all {allLessons.length} lessons in {courseTitle}.
               </p>
@@ -1132,43 +1112,81 @@ export const CourseLearningLayout: React.FC<CourseLearningLayoutProps> = ({
             </div>
           )}
         </main>
+        {activeViewMode !== 'quiz' && !isAITutorOpen && (
+          <div className="hidden w-60 shrink-0 xl:block">
+            <LessonToc scroller={mainScrollRef} lessonKey={String(selectedLessonId)} />
+          </div>
+        )}
+        </div>
+
+        {/* Always within reach, so a long lesson never has to be scrolled to move on. */}
+        <div className="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-white px-3 py-2.5 sm:px-5 dark:border-slate-800 dark:bg-slate-950">
+          <button type="button" onClick={handlePrevLesson} disabled={!hasPrevLesson} className={navButton} aria-label="Previous lesson">
+            <ChevronLeft className="h-5 w-5" />
+            <span className="hidden sm:inline">Previous</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveViewMode(activeViewMode === 'quiz' ? 'content' : 'quiz');
+              mainScrollRef.current?.scrollTo({ top: 0 });
+            }}
+            aria-pressed={activeViewMode === 'quiz'}
+            className={navButton}
+          >
+            <ClipboardCheck className="h-5 w-5" />
+            {activeViewMode === 'quiz' ? 'Lesson' : 'Quiz'}
+          </button>
+          <span className="min-w-0 flex-1 truncate text-center text-sm tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="hidden md:inline">Lesson {Math.max(activeIndex, 0) + 1} of {allLessons.length}</span>
+          </span>
+          {!isCompleted ? (
+            <button type="button" onClick={handleMarkComplete} className={primaryButton}>
+              <Check className="h-5 w-5" /> Mark complete
+            </button>
+          ) : hasNextLesson ? (
+            <button type="button" onClick={handleNextLesson} className={primaryButton}>
+              Next lesson <ChevronRight className="h-5 w-5" />
+            </button>
+          ) : (
+            <span className="inline-flex h-11 items-center gap-2 px-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              <Check className="h-5 w-5" /> Last lesson done
+            </span>
+          )}
+        </div>
+        </div>
+
+        {isTutorLoaded && (
+          <Suspense fallback={null}>
+            <TutorChat
+              docked
+              isOpen={isAITutorOpen}
+              onClose={closeTutor}
+              context={tutorContext}
+              request={tutorRequest}
+              lessonTitle={activeLessonFull.title}
+              courseTitle={courseTitle}
+              lessonContent={activeLessonFull.content}
+              courseSlug={String(courseId)}
+              onOpenLesson={(lessonId) => {
+                if (!allLessons.some((l) => String(l.id) === String(lessonId))) return false;
+                handleSelectLesson(lessonId);
+                return true;
+              }}
+            />
+          </Suspense>
+        )}
       </div>
 
-      {/* Floating AI Tutor Button */}
-      <button
-        onClick={() => setIsAITutorOpen(true)}
-        className={`fixed bottom-5 right-5 z-40 p-3 rounded-full shadow-xl
-          transition-all duration-200 cursor-pointer active:scale-95
-          flex items-center gap-2
-          ${isNightMode
-            ? 'bg-sky-600 hover:bg-sky-500 text-white shadow-sky-600/30'
-            : 'bg-sky-600 hover:bg-sky-500 text-white shadow-sky-600/20'
-          }`}
-        title="AI Learning Assistant"
-      >
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
-        </svg>
-        <span className="text-xs font-medium hidden sm:inline">AI Assistant</span>
-      </button>
-
-      {/* AI Tutor Drawer */}
-      <Suspense fallback={null}>
-        <AITutorDrawer
-          isOpen={isAITutorOpen}
-          onClose={() => setIsAITutorOpen(false)}
-          lessonTitle={activeLessonFull.title}
-          courseTitle={courseTitle}
-          lessonContent={activeLessonFull.content}
-          courseSlug={String(courseId)}
-          onOpenLesson={(lessonId) => {
-            if (allLessons.some((l) => String(l.id) === String(lessonId))) {
-              setSelectedLessonId(lessonId);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          }}
+      <AskAboutSelection scroller={mainScrollRef} onAsk={(text) => openTutor(`Explain this part of the lesson: "${text}"`, 'tutor')} />
+      {!isAITutorOpen && !isSidebarOpen && (
+        <TutorLauncher
+          context={tutorContext}
+          className="bottom-20"
+          onOpen={() => openTutor()}
+          onAsk={(s) => openTutor(s.prompt, s.mode)}
         />
-      </Suspense>
+      )}
 
       {/* Certificate Preview Modal */}
       {showCongrats && !isGeneratingCert && generatedCert && (

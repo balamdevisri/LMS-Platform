@@ -1,6 +1,7 @@
 import '../styles/app.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
+import { GlobalTutor } from '@/components/tutor/GlobalTutor';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 import {
   Atom,
@@ -716,6 +717,8 @@ export const DashboardLayout: React.FC = () => {
         />
       )}
       {!isAdmin && !isInstructor && !isPracticeLabRoute && <StudentDockMenu />}
+      {/* Above the dock on phones, beside it on wider screens. */}
+      <GlobalTutor launcherClassName="bottom-24 sm:bottom-6" />
 
       <LogoutConfirmModal
         isOpen={logoutModalOpen}

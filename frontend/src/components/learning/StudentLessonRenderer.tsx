@@ -47,6 +47,7 @@ export interface StudentLessonRendererProps {
   onMarkComplete?: () => void;
   isNightMode?: boolean;
   mode?: 'student' | 'preview';
+  hideNavigation?: boolean;
   className?: string;
 }
 
@@ -76,6 +77,7 @@ export const StudentLessonRenderer: React.FC<StudentLessonRendererProps> = ({
   onMarkComplete = () => {},
   isNightMode = false,
   mode = 'student',
+  hideNavigation = false,
   className = '',
 }) => {
   // Extract raw markdown content safely with null-object fallback
@@ -116,9 +118,8 @@ export const StudentLessonRenderer: React.FC<StudentLessonRendererProps> = ({
         onNextLesson={onNextLesson}
         onMarkComplete={onMarkComplete}
         isNightMode={isNightMode}
+        hideNavigation={hideNavigation}
         topicImageUrl={lesson.topicImageUrl || (lesson as any).conceptImage?.url || (lesson as any).flowchartUrl}
-        themeColor={lesson.themeColor}
-        themeIcon={lesson.themeIcon}
         learningObjectives={lesson.learningObjectives}
         codeExamples={lesson.codeExamples}
         keyPoints={lesson.keyPoints}
