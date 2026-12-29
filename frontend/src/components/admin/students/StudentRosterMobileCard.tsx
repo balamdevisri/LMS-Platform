@@ -46,11 +46,8 @@ const StudentRosterMobileCardComponent: React.FC<StudentRosterMobileCardProps> =
   const id = student.id || student.uid;
   const isGithub = student.provider === 'github.com' || Boolean(student.photoURL?.includes('github')) || student.githubUsername;
   const status = (student.status || (student.approved ? 'approved' : 'pending')).toLowerCase();
-  const perf = student.studentPerformanceSummary;
-
-  const score = perf?.overallScore ?? student.learningScore ?? 85;
-  const attendance = perf?.attendance ?? 92;
-  const isAtRisk = perf?.riskLevel === 'high' || score < 65;
+  const score = student.hasLearningScore ? student.learningScore : undefined;
+  const isAtRisk = score !== undefined && score < 65;
 
   return (
     <div
@@ -145,10 +142,7 @@ const StudentRosterMobileCardComponent: React.FC<StudentRosterMobileCardProps> =
         </div>
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-cyan-300 font-bold text-[11px] border border-sky-200 dark:border-sky-800">
-            {score}% Score
-          </span>
-          <span className="px-2 py-0.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[11px]">
-            {attendance}% Attn
+            {score === undefined ? 'No score yet' : `${score}% score`}
           </span>
           {isAtRisk && (
             <span className="px-1.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-300">

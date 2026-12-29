@@ -20,7 +20,9 @@ import { useCourses } from '@/contexts/CourseContext';
 import { API_BASE_URL } from '@/config/api';
 import { CertificateService, AchievementService } from '@/services/achievementService';
 import type { Certificate } from '@/services/achievementService';
-import { courseService, clampProgressPercent } from '@/services/courseService';
+import { courseService, clampProgressPercent, resolveCourseSlug } from '@/services/courseService';
+import { assignmentService, type AssignmentSubmission } from '@/services/assignmentService';
+import { StudentAssignmentList, collectAssignments } from '@/components/dashboard/StudentAssignmentList';
 import { getCourseResume } from '@/utils/courseResume';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
 import { EnrolledCourseCard } from '@/components/dashboard/EnrolledCourseCard';
@@ -223,8 +225,25 @@ export const Dashboard: React.FC = () => {
     id: string;
     title: string;
     courseId: string;
+    courseTitle?: string;
     dueDate?: string;
+    instructions?: string;
+    maxMarks?: number;
   } | null>(null);
+  const [mySubmissions, setMySubmissions] = useState<AssignmentSubmission[]>([]);
+
+  // Also refreshes when the assignment window closes, to show the new status.
+  useEffect(() => {
+    if (currentTab !== 'assignments' || !user?.uid || selectedAssignmentForPortal) return;
+    let active = true;
+    assignmentService
+      .getSubmissionsForStudent(user.uid)
+      .then((list) => active && setMySubmissions(list))
+      .catch((err) => console.warn('[Dashboard] Could not load assignments', err));
+    return () => {
+      active = false;
+    };
+  }, [currentTab, user?.uid, selectedAssignmentForPortal]);
 
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
   const [showAllCourses, setShowAllCourses] = useState(false);
@@ -777,61 +796,10 @@ export const Dashboard: React.FC = () => {
     activeLearningCourses = coursesProgress.slice(0, 2);
   }
 
-  // Collect all assignments
-  const upcomingAssignments: {
-    unit: any;
-    courseTitle: string;
-    courseId: string | number;
-  }[] = [];
-  courses.forEach((c) => {
-    (c.modules || []).forEach((m: any) => {
-      // Direct lessons
-      if (m.lessons && Array.isArray(m.lessons)) {
-        m.lessons.forEach((u: any) => {
-          if (!u) return;
-          if (u.type === 'Assignment') {
-            let completedIds: Record<string, boolean> = {};
-            try {
-              const stored = localStorage.getItem(`lms_completed_units_${c.id}`);
-              if (stored) completedIds = JSON.parse(stored);
-            } catch {}
-            if (!completedIds[u.id]) {
-              upcomingAssignments.push({
-                unit: u,
-                courseTitle: c.title,
-                courseId: c.id
-              });
-            }
-          }
-        });
-      }
-      // Nested topics
-      if (m.topics && Array.isArray(m.topics)) {
-        m.topics.forEach((t: any) => {
-          const rawUnits = t.learningUnits || t.units || t.lessons;
-          if (rawUnits && Array.isArray(rawUnits)) {
-            rawUnits.forEach((u: any) => {
-              if (!u) return;
-              if (u.type === 'Assignment') {
-                let completedIds: Record<string, boolean> = {};
-                try {
-                  const stored = localStorage.getItem(`lms_completed_units_${c.id}`);
-                  if (stored) completedIds = JSON.parse(stored);
-                } catch {}
-                if (!completedIds[u.id]) {
-                  upcomingAssignments.push({
-                    unit: u,
-                    courseTitle: c.title,
-                    courseId: c.id
-                  });
-                }
-              }
-            });
-          }
-        });
-      }
-    });
-  });
+  const enrolledKeys = new Set(enrolledCourses.map((c: any) => resolveCourseSlug(String(c.slug || c.id))));
+  const enrolledAssignments = collectAssignments(
+    courses.filter((c: any) => enrolledKeys.has(resolveCourseSlug(String(c.slug || c.id))))
+  );
 
   // Collect Quiz Grades
   const gradedQuizzes: {
@@ -1163,6 +1131,20 @@ export const Dashboard: React.FC = () => {
       {/* ------------------- 2. QUIZZES & GRADEBOOK TAB ------------------- */}
       {currentTab === 'assignments' && (
         <div className="space-y-6 animate-in fade-in duration-300">
+          <StudentAssignmentList
+            assignments={enrolledAssignments}
+            submissions={mySubmissions}
+            onOpen={(a) => setSelectedAssignmentForPortal({
+              id: String(a.unit.id),
+              title: a.unit.title,
+              courseId: String(a.courseId),
+              courseTitle: a.courseTitle,
+              dueDate: a.unit.assignmentDeadline || undefined,
+              instructions: a.unit.assignmentInstructions || undefined,
+              maxMarks: a.unit.assignmentMaxMarks || undefined,
+            })}
+          />
+
           {/* Graded Quizzes Log */}
           <div className="p-6 rounded-3xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-slate-900/90 space-y-4 shadow-3xs transition-colors">
             <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
@@ -1446,7 +1428,11 @@ export const Dashboard: React.FC = () => {
                 assignmentId={selectedAssignmentForPortal.id}
                 assignmentTitle={selectedAssignmentForPortal.title}
                 courseId={selectedAssignmentForPortal.courseId}
+                courseTitle={selectedAssignmentForPortal.courseTitle}
                 dueDate={selectedAssignmentForPortal.dueDate}
+                instructions={selectedAssignmentForPortal.instructions}
+                maxMarks={selectedAssignmentForPortal.maxMarks}
+                passingMarks={Math.round((selectedAssignmentForPortal.maxMarks || 100) * 0.7)}
                 onClose={() => setSelectedAssignmentForPortal(null)}
               />
             </div>

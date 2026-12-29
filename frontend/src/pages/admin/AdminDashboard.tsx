@@ -28,6 +28,8 @@ import {
   type InternshipApplication,
 } from '@/services/internshipService';
 
+import { TodayActivity } from '@/components/admin/students/TodayActivity';
+
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { courses, toggleCourseStatus, refreshCourses } = useCourses();
@@ -324,6 +326,8 @@ export const AdminDashboard: React.FC = () => {
         applications={applications}
         onOpenVisitors={() => setVisitorsModalOpen(true)}
       />
+
+      <TodayActivity />
 
       {/* Main Two-Column Management Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Briefcase,
   BookOpen,
+  ClipboardList,
   Terminal,
   HelpCircle,
   FileText,
@@ -80,6 +81,13 @@ const MAIN_ITEMS: DockItem[] = [
 
 /** Everything else, one tap away under More. */
 const MORE_ITEMS: DockItem[] = [
+  {
+    name: 'Assignments',
+    shortName: 'Assignments',
+    href: '/dashboard?tab=assignments',
+    icon: ClipboardList,
+    tileStyle: { background: 'linear-gradient(160deg, #818cf8 0%, #4f46e5 58%, #3730a3 100%)' },
+  },
   {
     name: 'Quantum Lab',
     shortName: 'Quantum',

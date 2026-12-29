@@ -16,19 +16,16 @@ export const PracticeHub: React.FC = () => {
     {
       title: 'Git Branch Graph Parser',
       desc: 'Build a frontend visualizer representing Git commit history DAG (Directed Acyclic Graph) models.',
-      xp: 150,
       diff: 'Medium',
     },
     {
       title: 'Linux Cron-scheduler Simulator',
       desc: 'Configure cron formats and implement an in-memory interval loop executing periodic task schedules.',
-      xp: 200,
       diff: 'Hard',
     },
     {
       title: 'SQL Normalizer & Index Audit',
       desc: 'Analyze un-normalized database schemas and suggest foreign key indices for performance boosts.',
-      xp: 100,
       diff: 'Easy',
     },
   ];

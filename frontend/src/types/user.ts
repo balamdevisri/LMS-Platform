@@ -96,7 +96,6 @@ export interface UserProfile {
   approvedAt?: string;
   rejectedAt?: string;
   rejectionReason?: string;
-  xp?: number;
   badgesCount?: number;
   badges?: any[];
 }

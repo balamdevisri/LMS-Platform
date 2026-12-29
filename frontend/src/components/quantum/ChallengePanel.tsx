@@ -9,7 +9,6 @@ export interface ParChallenge {
   title: string;
   targetLabel: string;
   par: number;
-  pts: number;
   bits: number[];
   targetSteps: Step[];
   hint: string;
@@ -21,7 +20,6 @@ export const PAR_CHALLENGES: ParChallenge[] = [
     title: 'Reach |−⟩ State',
     targetLabel: '(|0⟩ − |1⟩)/√2',
     par: 2,
-    pts: 20,
     bits: [0],
     targetSteps: [
       { label: 'H q0', gate: 'H', q: 0 },
@@ -34,7 +32,6 @@ export const PAR_CHALLENGES: ParChallenge[] = [
     title: 'Reach |+i⟩ State',
     targetLabel: '(|0⟩ + i|1⟩)/√2',
     par: 2,
-    pts: 25,
     bits: [0],
     targetSteps: [
       { label: 'H q0', gate: 'H', q: 0 },
@@ -47,7 +44,6 @@ export const PAR_CHALLENGES: ParChallenge[] = [
     title: 'Bell Pair |Φ+⟩',
     targetLabel: '(|00⟩ + |11⟩)/√2',
     par: 2,
-    pts: 35,
     bits: [0, 0],
     targetSteps: [
       { label: 'H q0', gate: 'H', q: 0 },
@@ -115,7 +111,7 @@ export const ChallengePanel: React.FC<ChallengePanelProps> = ({
           <div className="text-xs font-heading font-bold flex flex-wrap items-center gap-2">
             <span>Target: <code className="font-mono text-amber-600 dark:text-amber-300">{active.targetLabel}</code></span>
             <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
-              Par: {active.par} gates • +{active.pts} XP
+              Par: {active.par} gates
             </span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">{active.hint}</p>

@@ -40,6 +40,8 @@ class StudentService {
       id === 'st_101' ||
       id === 'st_102' ||
       id === 'st_103' ||
+      // Sample cohort that older versions stored in the browser.
+      (/^st_(0[1-9]|10)$/.test(id) && email.endsWith('@shaivika.ai')) ||
       email === 'priya.sharma@shaivika.ai' ||
       email === 'alex.chen@shaivika.ai'
     );
@@ -90,25 +92,6 @@ class StudentService {
       console.warn('Failed to parse admin users cache:', e);
     }
 
-    // 3. Fallback default student cohort if storage is empty
-    if (combinedMap.size === 0) {
-      const defaultScholars = [
-        { id: 'st_01', name: 'Bhanu Prakash', email: 'bhanu.prakash@shaivika.ai', xp: 2850, track: 'React & Full-Stack Web', branch: 'Computer Science & AI', college: 'Shaivika AI Foundation', currentCourse: 'React JS Complete Course', learningScore: 96, courses: 4, completedCourses: 3 },
-        { id: 'st_02', name: 'Aarav Sharma', email: 'aarav.sharma@shaivika.ai', xp: 2420, track: 'Python & AI Engineering', branch: 'AI & Data Engineering', college: 'Shaivika AI Foundation', currentCourse: 'Python Machine Learning & AI', learningScore: 92, courses: 3, completedCourses: 2 },
-        { id: 'st_03', name: 'Ananya Reddy', email: 'ananya.reddy@shaivika.ai', xp: 2180, track: 'Cloud Architecture & DevOps', branch: 'Cloud & Systems Engineering', college: 'Shaivika AI Foundation', currentCourse: 'Cloud Architecture & DevOps', learningScore: 89, courses: 3, completedCourses: 2 },
-        { id: 'st_04', name: 'Vikram Verma', email: 'vikram.verma@shaivika.ai', xp: 1940, track: 'Cybersecurity & Ethical Hacking', branch: 'Information Security', college: 'Shaivika AI Foundation', currentCourse: 'Cybersecurity & Ethical Hacking', learningScore: 87, courses: 2, completedCourses: 1 },
-        { id: 'st_05', name: 'Sneha Patel', email: 'sneha.patel@shaivika.ai', xp: 1720, track: 'Linux Kernel & Systems', branch: 'Systems & OS Engineering', college: 'Shaivika AI Foundation', currentCourse: 'Linux Systems Mastery', learningScore: 85, courses: 2, completedCourses: 1 },
-        { id: 'st_06', name: 'Rohan Gupta', email: 'rohan.gupta@shaivika.ai', xp: 1560, track: 'SQL & Database Engineering', branch: 'Database & Backend', college: 'Shaivika AI Foundation', currentCourse: 'SQL & Database Engineering', learningScore: 83, courses: 2, completedCourses: 1 },
-        { id: 'st_07', name: 'Kavya Nair', email: 'kavya.nair@shaivika.ai', xp: 1380, track: 'Data Science & Analytics', branch: 'Data Science', college: 'Shaivika AI Foundation', currentCourse: 'Data Science Foundation', learningScore: 81, courses: 1, completedCourses: 1 },
-        { id: 'st_08', name: 'Aditya Rao', email: 'aditya.rao@shaivika.ai', xp: 1190, track: 'Distributed Backend Systems', branch: 'Distributed Systems', college: 'Shaivika AI Foundation', currentCourse: 'Distributed Backend Engineering', learningScore: 78, courses: 1, completedCourses: 0 },
-        { id: 'st_09', name: 'Meera Iyer', email: 'meera.iyer@shaivika.ai', xp: 980, track: 'React & Full-Stack Web', branch: 'Web Technologies', college: 'Shaivika AI Foundation', currentCourse: 'Frontend Web Engineering', learningScore: 76, courses: 1, completedCourses: 0 },
-        { id: 'st_10', name: 'Kiran Kumar', email: 'kiran.kumar@shaivika.ai', xp: 820, track: 'Python & AI Engineering', branch: 'Machine Learning', college: 'Shaivika AI Foundation', currentCourse: 'Python for Beginners', learningScore: 74, courses: 1, completedCourses: 0 }
-      ];
-      defaultScholars.forEach((st) => {
-        combinedMap.set(st.email.toLowerCase(), this.normalizeStudentData(st));
-      });
-    }
-
     const result = Array.from(combinedMap.values());
     return result.sort((a, b) => {
       const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -153,11 +136,9 @@ class StudentService {
 
     const statusVal = data.status || (data.isActive === false ? 'Suspended' : 'Active');
 
-    const calculatedXp = typeof data.xp === 'number'
-      ? data.xp
-      : (typeof data.points === 'number'
-          ? data.points
-          : (typeof data.learningScore === 'number' ? data.learningScore * 20 : 350));
+    // Cached rows were normalised before, so trust the flag they carry.
+    const hasLearningScore: boolean =
+      data.hasLearningScore ?? Boolean(data.learningScore || data.learningProgressPercent);
 
     return {
       id,
@@ -174,14 +155,12 @@ class StudentService {
         ? new Date(data.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
         : 'Recently'),
       joinedAt: data.joinedAt || data.createdAt || new Date().toISOString(),
-      courses: data.courses || data.courseCount || data.enrolledCoursesCount || 1,
-      courseCount: data.courseCount || data.courses || 1,
+      courses: data.courses || data.courseCount || data.enrolledCoursesCount || 0,
+      courseCount: data.courseCount || data.courses || 0,
       completedCourses: data.completedCourses || data.completedCoursesCount || 0,
-      currentCourse: data.currentCourse || 'Linux Systems & Administration Mastery',
-      learningScore: data.learningScore || data.learningProgressPercent || 85,
-      // Cached rows were normalised before, so trust the flag they carry.
-      hasLearningScore: data.hasLearningScore ?? Boolean(data.learningScore || data.learningProgressPercent),
-      xp: calculatedXp,
+      currentCourse: data.currentCourse || '',
+      learningScore: hasLearningScore ? data.learningScore || data.learningProgressPercent : undefined,
+      hasLearningScore,
       provider: isGithub ? 'github.com' : (data.provider || 'password'),
       githubUsername: calculatedUsername,
       githubConnected: Boolean(data.githubConnected),
@@ -193,41 +172,18 @@ class StudentService {
       githubUrl: data.githubUrl || (calculatedUsername ? `https://github.com/${calculatedUsername}` : undefined),
       linkedin: data.linkedin || '',
       portfolio: data.portfolio || '',
-      bio: data.bio || 'Enthusiastic KaizenQ learner mastering Linux, AI, and DevOps.',
-      skills: data.skills || ['Linux', 'Git', 'Python', 'AI Foundation'],
+      bio: data.bio || '',
+      skills: data.skills || [],
       emailVerified: data.emailVerified ?? data.isVerified ?? true,
       isVerified: data.isVerified ?? data.emailVerified ?? true,
       createdAt: data.createdAt || new Date().toISOString(),
       lastLogin: data.lastLogin || new Date().toISOString(),
       updatedAt: data.updatedAt || new Date().toISOString(),
-      quizScores: data.quizScores || [
-        { id: 'q1', title: 'Linux Command Line Fundamentals', score: 90, maxScore: 100, date: '2026-07-25' }
-      ],
-      assignmentScores: data.assignmentScores || [
-        { id: 'a1', title: 'Interactive CLI Sandbox Assignment', score: 95, maxScore: 100, date: '2026-07-26' }
-      ],
       certificates: data.certificates || [],
-      linuxLabProgress: data.linuxLabProgress || {
-        completedModules: 10,
-        totalModules: 18,
-        terminalCommandsRun: 210,
-        score: 88,
-        lastAccess: 'Just now',
-        activeLabTitle: 'Linux File System & CLI Security',
-      },
-      recentActivity: data.recentActivity || [
-        { id: 'act1', action: 'Joined KaizenQ Learning Platform', timestamp: 'Recently', type: 'login' }
-      ],
-      studentPerformanceSummary: data.studentPerformanceSummary || {
-        overallScore: typeof data.learningScore === 'number' ? data.learningScore : 85,
-        attendance: typeof data.attendance === 'number' ? data.attendance : 90,
-        quizAverage: typeof data.quizAverage === 'number' ? data.quizAverage : 82,
-        completion: typeof data.completionRate === 'number' ? data.completionRate : 75,
-        engagement: typeof data.engagement === 'number' ? data.engagement : 88,
-        trend: (data.learningScore || 85) >= 85 ? 'improving' : 'stable',
-        riskLevel: (data.learningScore || 85) < 65 ? 'high' : (data.learningScore || 85) < 80 ? 'medium' : 'low',
-        lastCalculatedAt: data.updatedAt || new Date().toISOString(),
-      },
+      // Results are only shown when they exist; nothing is filled in here.
+      quizScores: data.quizScores,
+      assignmentScores: data.assignmentScores,
+      recentActivity: data.recentActivity,
     };
   }
 
@@ -252,16 +208,20 @@ class StudentService {
     let enrolledStudents = 0;
     let completedCourses = 0;
     let totalProgressSum = 0;
+    let scoredStudents = 0;
 
     students.forEach((st) => {
       if (st.status === 'Active' || st.isActive) activeStudents++;
       if (st.isVerified || st.emailVerified) verifiedStudents++;
       if ((st.courses || st.courseCount || 0) > 0) enrolledStudents++;
       completedCourses += st.completedCourses || 0;
-      totalProgressSum += st.learningScore || 80;
+      if (st.hasLearningScore) {
+        totalProgressSum += st.learningScore || 0;
+        scoredStudents++;
+      }
     });
 
-    const avgProgress = totalStudents > 0 ? Math.round(totalProgressSum / totalStudents) : 0;
+    const avgProgress = scoredStudents > 0 ? Math.round(totalProgressSum / scoredStudents) : 0;
 
     return {
       totalStudents,
@@ -311,7 +271,7 @@ class StudentService {
       }
     });
 
-    return unique.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+    return unique.sort((a, b) => String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')));
   }
 
   /**
@@ -894,7 +854,7 @@ class StudentService {
       else if (status === 'rejected') filtered = filtered.filter((s) => s.status === 'rejected');
       else if (status === 'suspended') filtered = filtered.filter((s) => s.status === 'Suspended');
       else if (status === 'at_risk') filtered = filtered.filter((s) => (s.learningScore || 80) < 65);
-      else if (status === 'high_performers') filtered = filtered.filter((s) => (s.learningScore || 80) >= 90 || (s.xp || 0) >= 2000);
+      else if (status === 'high_performers') filtered = filtered.filter((s) => (s.learningScore || 80) >= 90);
     }
 
     if (search.trim()) {

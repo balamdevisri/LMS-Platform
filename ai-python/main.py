@@ -89,8 +89,6 @@ class TutorHistoryTurn(BaseModel):
 
 
 class StudentContext(BaseModel):
-    xp: int | None = None
-    level: int | None = None
     streak_days: int | None = None
     weak_topics: list[str] = Field(default_factory=list, max_length=8)
     recent_quiz_summary: str = Field(default="", max_length=500)

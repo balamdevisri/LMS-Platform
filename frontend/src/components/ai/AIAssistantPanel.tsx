@@ -34,6 +34,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { mockAIProvider, type AIChatMessage, type LessonSummary, type PracticeQuestion, type InterviewPrepQuestion, type SmartRecommendations, type AIFlashcard, type WeakTopicItem } from '@/services/aiProvider';
 import { ChallengeProvider } from '@/services/practice/practiceEngine';
 import { courseTimeService } from '@/services/courseTimeService';
+import { recordActivity } from '@/services/studentActivityService';
 
 interface AIAssistantPanelProps {
   courseId: string;
@@ -308,6 +309,8 @@ export const AIAssistantPanel: React.FC<AIAssistantPanelProps> = ({
     try {
       courseTimeService.trackAIPrompt(user?.uid || 'default_student');
     } catch {}
+    // Only the topic is recorded, never what the student typed.
+    recordActivity({ type: 'ai_chat', ref: topicTitle || 'general', title: topicTitle || 'AI tutor', course: courseTitle });
 
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsg: AIChatMessage = {

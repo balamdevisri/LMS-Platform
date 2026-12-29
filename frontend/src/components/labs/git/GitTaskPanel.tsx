@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Terminal, ShieldCheck, Sparkles } from 'lucide-react';
+import { CheckCircle2, Terminal, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import type { GitRepositoryState } from '@/services/sandboxService';
 
@@ -10,20 +10,17 @@ export interface GitLabTask {
   hint: string;
   expectedCommand: string;
   isCompleted: boolean;
-  xpReward: number;
 }
 
 interface GitTaskPanelProps {
   repoState: GitRepositoryState;
   onExecuteSuggestedCommand: (cmd: string) => void;
-  onClaimXP: (xp: number, taskTitle: string) => void;
   isNightMode?: boolean;
 }
 
 export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
   repoState,
   onExecuteSuggestedCommand,
-  onClaimXP,
   isNightMode = true,
 }) => {
   const [tasks, setTasks] = useState<GitLabTask[]>([
@@ -34,7 +31,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       hint: 'Type: git init',
       expectedCommand: 'git init',
       isCompleted: repoState.isGitRepo,
-      xpReward: 50,
     },
     {
       id: 'task_2',
@@ -43,7 +39,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       hint: 'Type: git add . && git commit -m "feat: initial commit"',
       expectedCommand: 'git commit -m "feat: initial commit"',
       isCompleted: repoState.commits.length > 0,
-      xpReward: 100,
     },
     {
       id: 'task_3',
@@ -52,7 +47,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       hint: 'Type: git checkout -b feature/login-module',
       expectedCommand: 'git checkout -b feature/login-module',
       isCompleted: repoState.branches.some((b: string) => b.includes('feature/login-module')),
-      xpReward: 100,
     },
     {
       id: 'task_4',
@@ -61,7 +55,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       hint: 'Type: git stash',
       expectedCommand: 'git stash',
       isCompleted: repoState.stashes.length > 0,
-      xpReward: 100,
     },
     {
       id: 'task_5',
@@ -70,12 +63,10 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       hint: 'Type: git checkout main && git merge feature/login-module',
       expectedCommand: 'git merge feature/login-module',
       isCompleted: repoState.commits.length >= 2,
-      xpReward: 150,
     },
   ]);
 
   const completedCount = tasks.filter((t) => t.isCompleted).length;
-  const totalXP = tasks.reduce((sum, t) => sum + (t.isCompleted ? t.xpReward : 0), 0);
 
   const handleVerifyTask = (task: GitLabTask) => {
     let verified = false;
@@ -90,8 +81,7 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
       setTasks((prev) =>
         prev.map((t) => (t.id === task.id ? { ...t, isCompleted: true } : t))
       );
-      toast.success(`🎉 Task Verified! +${task.xpReward} XP awarded!`);
-      onClaimXP(task.xpReward, task.title);
+      toast.success('Task complete.');
     } else {
       toast.error(`❌ Requirements not met. Try hint: ${task.hint}`);
     }
@@ -108,10 +98,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
             <ShieldCheck className="w-4 h-4 text-cyan-400" />
             <h3 className="font-heading font-extrabold text-sm text-cyan-300">Git Lab Telemetry & Tasks</h3>
           </div>
-          <span className="font-bold text-amber-400 flex items-center gap-1 bg-amber-950/80 px-2 py-0.5 rounded-full border border-amber-800">
-            <Sparkles className="w-3 h-3 text-amber-400" />
-            <span>+{totalXP} XP</span>
-          </span>
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-slate-400 font-bold">
@@ -151,9 +137,6 @@ export const GitTaskPanel: React.FC<GitTaskPanelProps> = ({
                   {task.title}
                 </span>
               </div>
-              <span className="text-[10px] font-bold text-amber-400 bg-amber-950/60 px-1.5 py-0.5 rounded-md border border-amber-800 shrink-0">
-                +{task.xpReward} XP
-              </span>
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed font-normal">

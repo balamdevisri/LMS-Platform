@@ -336,8 +336,7 @@ export const GitHubPortfolioDrawer: React.FC<Props> = ({ student, onClose, onUse
         </div>
 
         <div className="p-4 border-t border-sky-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex items-center justify-between shrink-0">
-          <span className="text-xs text-slate-500">XP: <strong className="text-sky-700 dark:text-cyan-400">{student.xp ?? 0}</strong>
-            {' · '}Courses: <strong className="text-sky-700 dark:text-cyan-400">{student.courses ?? 0}</strong>
+          <span className="text-xs text-slate-500">Courses: <strong className="text-sky-700 dark:text-cyan-400">{student.courses ?? 0}</strong>
             {' · '}Status: <strong className="uppercase text-sky-700 dark:text-cyan-400">{student.status || 'pending'}</strong></span>
           <button onClick={onClose} className="py-2 px-5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer">Close</button>
         </div>

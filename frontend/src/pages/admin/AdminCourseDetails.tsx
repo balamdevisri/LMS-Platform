@@ -76,14 +76,11 @@ export const AdminCourseDetails: React.FC = () => {
   const [activeUnit, setActiveUnit] = useState<LearningUnitItem | null>(null);
   const [drawerModuleId, setDrawerModuleId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'preview' | 'grading'>('edit');
-  const [selectedGradingAssignmentId, setSelectedGradingAssignmentId] = useState<string>('1.1.3');
+  const [pickedAssignmentId, setSelectedGradingAssignmentId] = useState<string>('');
 
   // Extract all assignments in this course dynamically
   const courseAssignments = React.useMemo(() => {
     const list: Array<{ id: string; title: string }> = [];
-    // Always include Linux assignment 1.1.3 for testing
-    list.push({ id: '1.1.3', title: '1.3 Practical Core Assignment: concentric Linux layers' });
-    
     (course?.modules || []).forEach((m) => {
       (m.topics || []).forEach((t) => {
         (t.learningUnits || []).forEach((u) => {
@@ -101,6 +98,7 @@ export const AdminCourseDetails: React.FC = () => {
       return true;
     });
   }, [course]);
+  const selectedGradingAssignmentId = pickedAssignmentId || courseAssignments[0]?.id || '';
 
   // Student Preview Mode Toggle
   const [isStudentPreviewMode, setIsStudentPreviewMode] = useState(false);
@@ -1631,6 +1629,11 @@ export const AdminCourseDetails: React.FC = () => {
             </div>
           </div>
 
+          {!selectedGradingAssignmentId ? (
+            <p className="p-6 text-sm text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+              This course has no assignments yet. Add a lesson of type Assignment to collect work from students.
+            </p>
+          ) : (
           <AssignmentPortal
             assignmentId={selectedGradingAssignmentId}
             assignmentTitle={
@@ -1639,6 +1642,7 @@ export const AdminCourseDetails: React.FC = () => {
             }
             courseId={String(courseId)}
           />
+          )}
         </div>
       )}
 

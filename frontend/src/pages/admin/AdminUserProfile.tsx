@@ -4,9 +4,7 @@ import {
   ArrowLeft,
   User,
   Mail,
-  BookOpen,
   Award,
-  FileCheck,
   Globe,
   Loader2,
   Shield,
@@ -20,6 +18,7 @@ import { RoleBadge } from '@/components/admin/users/RoleBadge';
 import { StatusBadge } from '@/components/admin/users/StatusBadge';
 import { ProviderBadge } from '@/components/admin/users/ProviderBadge';
 import { EditUserModal } from '@/components/admin/users/EditUserModal';
+import { StudentActivityPanel } from '@/components/admin/students/StudentActivityPanel';
 import { ChangeRoleModal } from '@/components/admin/users/ChangeRoleModal';
 
 export const AdminUserProfile: React.FC = () => {
@@ -177,26 +176,11 @@ export const AdminUserProfile: React.FC = () => {
             </p>
 
             <p className="text-xs text-slate-600 dark:text-slate-300 font-medium pt-1 max-w-xl">
-              {user.bio || 'AI Learner pursuing intelligent agents, deep learning & fullstack system architectures.'}
+              {user.bio}
             </p>
           </div>
         </div>
 
-        {/* Overall Progress Meter */}
-        <div className="bg-sky-50/80 dark:bg-slate-950/80 border border-sky-200/80 dark:border-slate-800 p-4 rounded-2xl shrink-0 text-center w-full md:w-56 space-y-2">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-            Learning Progress
-          </span>
-          <div className="text-3xl font-heading font-extrabold text-sky-600 dark:text-cyan-400">
-            {user.learningProgressPercent || 65}%
-          </div>
-          <div className="w-full bg-sky-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-            <div
-              className="bg-linear-to-r from-sky-500 to-indigo-600 h-2 rounded-full transition-all duration-500"
-              style={{ width: `${user.learningProgressPercent || 65}%` }}
-            />
-          </div>
-        </div>
       </div>
 
       {/* Grid Content Layout */}
@@ -224,12 +208,12 @@ export const AdminUserProfile: React.FC = () => {
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-400 dark:text-slate-500">Academic Branch</span>
-                <span className="font-bold text-slate-900 dark:text-white">{user.branch || 'AI & Computer Science'}</span>
+                <span className="font-bold text-slate-900 dark:text-white">{user.branch || 'Not provided'}</span>
               </div>
 
               <div className="flex items-center justify-between">
                 <span className="text-slate-400 dark:text-slate-500">Academic Year</span>
-                <span className="font-bold text-slate-900 dark:text-white">{user.year || '4th Year'}</span>
+                <span className="font-bold text-slate-900 dark:text-white">{user.year || 'Not provided'}</span>
               </div>
 
               <div className="flex items-center justify-between">
@@ -244,7 +228,7 @@ export const AdminUserProfile: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-slate-400 dark:text-slate-500">Last Login Activity</span>
                 <span className="text-slate-700 dark:text-slate-300">
-                  {user.lastLogin ? new Date(user.lastLogin).toLocaleString() : 'Active Now'}
+                  {user.lastLogin ? new Date(user.lastLogin).toLocaleString() : 'Not recorded'}
                 </span>
               </div>
             </div>
@@ -256,7 +240,8 @@ export const AdminUserProfile: React.FC = () => {
               Technical Skills & Competencies
             </h3>
             <div className="flex flex-wrap gap-2">
-              {(user.skills || ['Python', 'Machine Learning', 'PyTorch', 'React', 'TypeScript']).map((skill) => (
+              {!user.skills?.length && <p className="text-sm text-slate-500 dark:text-slate-400">No skills added.</p>}
+              {(user.skills || []).map((skill) => (
                 <span
                   key={skill}
                   className="px-3 py-1 rounded-xl bg-sky-50 dark:bg-slate-950 text-sky-700 dark:text-cyan-300 border border-sky-200 dark:border-slate-800 text-xs font-bold"
@@ -320,61 +305,7 @@ export const AdminUserProfile: React.FC = () => {
         {/* Right Column: Academic Progress, Quizzes & Assignments */}
         <div className="lg:col-span-2 space-y-6">
           
-          {/* Enrolled Courses & Completed Tracks */}
-          <div className="bg-white/90 dark:bg-slate-900 border border-sky-200/80 dark:border-slate-800 p-6 rounded-3xl shadow-xs space-y-4">
-            <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white border-b border-sky-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-sky-600 dark:text-cyan-400" /> Enrolled Course Tracks ({user.enrolledCoursesCount || 2})
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 bg-sky-50/70 dark:bg-slate-950 border border-sky-200 dark:border-slate-800 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white">AI Foundation & Deep Learning</span>
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">In Progress</span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Neural Networks, Vector Search & LLM Fine-Tuning</p>
-                <div className="w-full bg-sky-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-sky-600 h-1.5 rounded-full w-[75%]" />
-                </div>
-              </div>
-
-              <div className="p-4 bg-purple-50/70 dark:bg-slate-950 border border-purple-200 dark:border-slate-800 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white">Fullstack Systems Engineering</span>
-                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">In Progress</span>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">React, TypeScript, GraphQL & Distributed Caching</p>
-                <div className="w-full bg-purple-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-purple-600 h-1.5 rounded-full w-[50%]" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quiz Scores & Evaluations */}
-          <div className="bg-white/90 dark:bg-slate-900 border border-sky-200/80 dark:border-slate-800 p-6 rounded-3xl shadow-xs space-y-4">
-            <h3 className="font-heading font-bold text-base text-slate-900 dark:text-white border-b border-sky-100 dark:border-slate-800 pb-3 flex items-center gap-2">
-              <FileCheck className="w-4 h-4 text-sky-600 dark:text-cyan-400" /> Quiz & Assessment Scores
-            </h3>
-
-            <div className="divide-y divide-sky-100 dark:divide-slate-800 text-xs">
-              {(user.quizScores || [
-                { id: 'q1', title: 'Neural Networks 101', score: 95, maxScore: 100, date: '2026-03-01' },
-                { id: 'q2', title: 'Transformer Architectures', score: 88, maxScore: 100, date: '2026-03-15' },
-              ]).map((q) => (
-                <div key={q.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <h4 className="font-bold text-slate-900 dark:text-white">{q.title}</h4>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">{q.date}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-heading font-extrabold text-sky-600 dark:text-cyan-400 text-sm">{q.score} / {q.maxScore}</span>
-                    <span className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400">PASSED</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <StudentActivityPanel studentId={user.uid} />
 
           {/* Certificates & Rewards */}
           <div className="bg-white/90 dark:bg-slate-900 border border-sky-200/80 dark:border-slate-800 p-6 rounded-3xl shadow-xs space-y-4">

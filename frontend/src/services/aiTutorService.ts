@@ -1,6 +1,6 @@
 import { AI_TUTOR_API_BASE_URL } from '@/config/api';
 import { db, firebaseAuth } from '@/lib/firebase';
-import { XPService, AchievementService, getLevelForXP } from '@/services/achievementService';
+import { AchievementService } from '@/services/achievementService';
 
 export interface TutorPayload {
   question: string;
@@ -17,18 +17,16 @@ export interface TutorPayload {
 }
 
 export interface StudentContext {
-  xp?: number; level?: number; streak_days?: number;
+  streak_days?: number;
   weak_topics?: string[]; recent_quiz_summary?: string;
   current_lesson?: string; progress_summary?: string;
 }
 
-/** Phase 4: own-student memory only (local XP/streak + own quiz attempts). */
+/** Phase 4: own-student memory only (local streak + own quiz attempts). */
 export async function collectStudentContext(currentLesson?: string): Promise<StudentContext> {
   const uid = firebaseAuth?.currentUser?.uid;
   const ctx: StudentContext = { current_lesson: currentLesson || '' };
   try {
-    const xp = new XPService().getXPPoints(uid || 'default_student');
-    ctx.xp = xp; ctx.level = getLevelForXP(xp);
     ctx.streak_days = new AchievementService().getStreaks(uid || 'default_student')?.dailyStreak || 0;
   } catch {}
   try {

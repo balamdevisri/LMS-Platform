@@ -508,134 +508,6 @@ html.dark .premium-glass-card:hover {
   transform: rotateY(180deg);
 }
 
-/* ==========================================================================
-   RIBBON HOVER CSS LEADERBOARD WIDGET
-   ========================================================================== */
-
-/* Outer floating container fixed on right edge */
-.ribbon-leaderboard-widget {
-  position: fixed;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%) translateX(calc(100% - 46px));
-  z-index: 45;
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), filter 0.3s ease;
-  display: flex;
-  align-items: stretch;
-  filter: drop-shadow(-4px 8px 24px rgba(0, 0, 0, 0.22));
-  will-change: transform;
-}
-
-/* Pure CSS Hover & Focus-Within Slide Expansion */
-.ribbon-leaderboard-widget:hover,
-.ribbon-leaderboard-widget:focus-within,
-.ribbon-leaderboard-widget.is-open {
-  transform: translateY(-50%) translateX(0);
-  filter: drop-shadow(-8px 12px 36px rgba(0, 0, 0, 0.35));
-}
-
-/* 3D Folded Ribbon Tab Handle */
-.ribbon-tab-handle {
-  width: 46px;
-  min-height: 165px;
-  background: linear-gradient(180deg, #F59E0B 0%, #D97706 45%, #B45309 100%);
-  border-top-left-radius: 14px;
-  border-bottom-left-radius: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 14px 4px;
-  cursor: pointer;
-  position: relative;
-  box-shadow: -4px 0 16px rgba(217, 119, 6, 0.35);
-  border: 1.5px solid rgba(254, 243, 199, 0.45);
-  border-right: none;
-  user-select: none;
-  transition: background 0.3s ease;
-}
-
-.ribbon-tab-handle:hover {
-  background: linear-gradient(180deg, #FBBF24 0%, #F59E0B 45%, #D97706 100%);
-}
-
-/* Authentic 3D Ribbon Corner Folds */
-.ribbon-tab-handle::before {
-  content: '';
-  position: absolute;
-  top: -8px;
-  right: 0;
-  width: 0;
-  height: 0;
-  border-bottom: 8px solid #78350F;
-  border-right: 8px solid transparent;
-}
-
-.ribbon-tab-handle::after {
-  content: '';
-  position: absolute;
-  bottom: -8px;
-  right: 0;
-  width: 0;
-  height: 0;
-  border-top: 8px solid #78350F;
-  border-right: 8px solid transparent;
-}
-
-/* Vertical Rotated Text on Ribbon */
-.ribbon-text-vertical {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-family: 'Sora', var(--font-heading), sans-serif;
-  font-weight: 900;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #1E293B;
-  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.6);
-  white-space: nowrap;
-}
-
-/* Expanded Card Flyout Drawer */
-.ribbon-drawer-card {
-  width: 340px;
-  max-width: calc(100vw - 60px);
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border-top-left-radius: 22px;
-  border-bottom-left-radius: 22px;
-  border: 1.5px solid var(--kq-border, rgba(226, 232, 240, 0.8));
-  border-right: none;
-  box-shadow: -12px 12px 40px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-html.dark .ribbon-drawer-card {
-  background: rgba(10, 14, 26, 0.96);
-  border-color: rgba(37, 50, 74, 0.8);
-  box-shadow: -15px 15px 50px rgba(0, 0, 0, 0.6);
-}
-
-@media (max-width: 640px) {
-  .ribbon-leaderboard-widget {
-    top: auto;
-    bottom: 24px;
-    transform: translateY(0) translateX(calc(100% - 46px));
-  }
-  .ribbon-leaderboard-widget:hover,
-  .ribbon-leaderboard-widget:focus-within,
-  .ribbon-leaderboard-widget.is-open {
-    transform: translateY(0) translateX(0);
-  }
-  .ribbon-drawer-card {
-    width: 300px;
-  }
-}
-
 /* â”€â”€â”€ 3D Depth Parallax Pop-Out Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .perspective-container {
   perspective: 1200px;
@@ -2680,129 +2552,20 @@ html.dark .kq-dock-more {
   }
 }
 
-/* Animated Pictorial Code Flow (.kq-flow-*) */
-@keyframes kq-flow-dash {
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-@keyframes kq-flow-node-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.kq-flow-node {
-  animation: kq-flow-node-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.kq-flow-node.is-active-step {
-  transform: translateY(-3px) scale(1.04);
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
-}
-
-.kq-flow-line {
-  stroke-dasharray: 5 5;
-  animation: kq-flow-dash 0.85s linear infinite;
-}
-
-/* KaizenQ Student-Friendly IDE Design Tokens (.kq-ide-root) */
-.kq-ide-root {
-  --ide-primary: #0284c7;
-  --ide-primary-hover: #0369a1;
-  --ide-accent: #38bdf8;
-  --ide-radius: 12px;
-  --ide-bg: #f1f5f9;
-  --ide-surface: rgba(255, 255, 255, 0.84);
-  --ide-surface-elevated: rgba(255, 255, 255, 0.96);
-  --ide-border: rgba(148, 163, 184, 0.35);
-  --ide-text: #0f172a;
-  --ide-muted: #475569;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: var(--ide-bg);
-  color: var(--ide-text);
-}
-
-.kq-ide-root.is-dark {
-  --ide-bg: #070b14;
-  --ide-surface: rgba(15, 23, 42, 0.72);
-  --ide-surface-elevated: rgba(15, 23, 42, 0.92);
-  --ide-border: rgba(255, 255, 255, 0.11);
-  --ide-text: #f1f5f9;
-  --ide-muted: #94a3b8;
-}
-
-/* Isolate IDE Light Mode from global html.dark overrides */
-html.dark .kq-ide-root:not(.is-dark) {
-  color: #0f172a;
-  background-color: #f1f5f9;
-}
-html.dark .kq-ide-root:not(.is-dark) .text-slate-900 { color: #0f172a; }
-html.dark .kq-ide-root:not(.is-dark) .text-slate-800 { color: #1e293b; }
-html.dark .kq-ide-root:not(.is-dark) .text-slate-700 { color: #334155; }
-html.dark .kq-ide-root:not(.is-dark) .text-slate-600 { color: #475569; }
-html.dark .kq-ide-root:not(.is-dark) .text-slate-500 { color: #64748b; }
-html.dark .kq-ide-root:not(.is-dark) .bg-white { background-color: #ffffff; }
-html.dark .kq-ide-root:not(.is-dark) .bg-slate-50 { background-color: #f8fafc; }
-html.dark .kq-ide-root:not(.is-dark) .border-slate-200 { border-color: #e2e8f0; }
-html.dark .kq-ide-root:not(.is-dark) .border-slate-100 { border-color: #f1f5f9; }
-
+/* Practice editor */
 .kq-ide-error-line {
-  background: rgba(244, 63, 94, 0.18) !important;
-  border-left: 3px solid #f43f5e;
+  background: rgba(244, 63, 94, 0.18);
 }
 
-.kq-ide-resizer-x {
-  width: 5px;
-  cursor: col-resize;
-  transition: background-color 150ms ease;
+.kq-ide-handle {
+  touch-action: none;
+  border-radius: 4px;
 }
 
-.kq-ide-resizer-x:hover,
-.kq-ide-resizer-x.is-dragging {
-  background-color: var(--ide-accent);
-}
-
-.kq-ide-resizer-y {
-  height: 5px;
-  cursor: row-resize;
-  transition: background-color 150ms ease;
-}
-
-.kq-ide-resizer-y:hover,
-.kq-ide-resizer-y.is-dragging {
-  background-color: var(--ide-accent);
-}
-
-/* KaizenQ Monaco Autocomplete Popup Polish */
-.kq-ide-root .monaco-editor .suggest-widget {
-  border-radius: 12px !important;
-  overflow: hidden !important;
-  border: 1px solid rgba(2, 132, 199, 0.28) !important;
-  box-shadow: 0 14px 36px -8px rgba(2, 6, 23, 0.35) !important;
-  font-family: 'Inter', system-ui, sans-serif !important;
-}
-
-.kq-ide-root.is-dark .monaco-editor .suggest-widget {
-  background-color: #0f172a !important;
-  border-color: rgba(56, 189, 248, 0.28) !important;
-}
-
-.kq-ide-root .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused {
-  background-color: #0284c7 !important;
-  color: #ffffff !important;
-}
-
-.kq-ide-root .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .monaco-icon-label,
-.kq-ide-root .monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused .suggest-details-label {
-  color: #ffffff !important;
+.kq-ide-handle:hover,
+.kq-ide-handle:focus-visible {
+  background-color: rgba(99, 102, 241, 0.45);
+  outline: none;
 }
 
 /* Admin Rotary Knob Selector Menu (GPU-accelerated, lag-free) */

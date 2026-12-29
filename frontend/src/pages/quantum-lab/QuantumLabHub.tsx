@@ -180,9 +180,6 @@ export function QuantumLabHub() {
                 className="ql-focus py-2.5 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="font-semibold text-slate-800 dark:text-slate-100">{m.title}</div>
-                <span className="font-mono text-[11px] text-amber-600 dark:text-amber-300 font-semibold">
-                  +{m.pts} XP
-                </span>
               </Link>
             ))}
           </div>
