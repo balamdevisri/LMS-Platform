@@ -3,7 +3,9 @@ import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import { MicMeter } from './MicMeter';
 
 interface LobbyPreviewProps {
-  videoRef: React.RefObject<HTMLVideoElement | null>;
+  videoRef: React.Ref<HTMLVideoElement>;
+  /** Shown over the picture while the camera starts or when it gives no picture. */
+  overlay?: React.ReactNode;
   name: string;
   cameraOn: boolean;
   micOn: boolean;
@@ -21,11 +23,14 @@ const off = 'bg-red-600 ring-red-500 hover:bg-red-500';
 
 /** The student's own camera, with mic and camera buttons on it. */
 export const LobbyPreview: React.FC<LobbyPreviewProps> = ({
-  videoRef, name, cameraOn, micOn, cameraBusy, micBusy, micTrack, onHeard, onToggleCamera, onToggleMic,
+  videoRef, overlay, name, cameraOn, micOn, cameraBusy, micBusy, micTrack, onHeard, onToggleCamera, onToggleMic,
 }) => (
   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-linear-to-br from-indigo-700 via-blue-700 to-sky-600 shadow-xl shadow-indigo-950/10 sm:aspect-video">
     {cameraOn ? (
-      <video ref={videoRef} autoPlay muted playsInline aria-label="Your camera preview" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+      <>
+        <video ref={videoRef} autoPlay muted playsInline aria-label="Your camera preview" className="absolute inset-0 h-full w-full -scale-x-100 object-cover" />
+        {overlay}
+      </>
     ) : (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 pb-16 text-white">
         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/15 text-3xl font-extrabold ring-1 ring-white/30">

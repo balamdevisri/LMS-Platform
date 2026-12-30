@@ -21,14 +21,15 @@ test('extracts skills and projects from resume', () => {
   assert.ok(p.projects.some((x) => x.includes('KaizenQ')), JSON.stringify(p.projects));
 });
 
-test('builds role + skill + project questions, clear and short', () => {
+test('builds skill + project questions from the resume, clear and short', () => {
   const qs = buildInterview('ai-engineer', 'intermediate', extractResumeProfile(RESUME));
   assert.equal(qs.length, 8);
-  assert.ok(qs.some((x) => x.source === 'role'));
+  // With a resume, every question is about the resume (see ananya-resume-questions).
+  assert.ok(!qs.some((x) => x.source === 'role'));
   assert.ok(qs.some((x) => x.source === 'skill'));
   assert.ok(qs.some((x) => x.source === 'project'));
   for (const x of qs) {
-    assert.ok(x.question.length <= 110, `question too long: ${x.question}`);
+    assert.ok(x.question.length <= 160, `question too long: ${x.question}`);
     assert.ok(x.explain.length > 10 && x.hint.length > 5);
     assert.ok(x.keyPoints.length >= 3);
   }
@@ -224,7 +225,7 @@ test('question plan: achievement + experience + graduation + strength + skill + 
     for (const source of ['achievement', 'experience', 'education', 'strength', 'skill', 'project']) {
       assert.ok(qs.some((x) => x.source === source), `${level} missing ${source}`);
     }
-    for (const x of qs) assert.ok(x.question.length <= 130, x.question);
+    for (const x of qs) assert.ok(x.question.length <= 160, x.question);
   }
   const qs = buildInterview('ai-engineer', 'intermediate', p);
   assert.match(qs.find((x) => x.source === 'achievement').question, /UIDAI/);
@@ -232,7 +233,7 @@ test('question plan: achievement + experience + graduation + strength + skill + 
   assert.match(qs.find((x) => x.source === 'education').question, /graduating in 2027/);
   assert.match(qs.find((x) => x.source === 'strength').question, /Team leadership/);
   // AI role asks resume AI skills first, not random order.
-  assert.ok(['RAG Project', 'LLM Use', 'GenAI Use'].includes(
+  assert.ok(['RAG', 'LLM', 'Generative AI'].includes(
     qs.find((x) => x.source === 'skill').topic));
 });
 

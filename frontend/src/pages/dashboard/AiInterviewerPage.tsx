@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import {
   AdaptiveEngine, ROLES, buildInterview, extractPdfText, extractResumeProfile,
-  courseForTopic, questionDifficulty, scoreAnswer, summarise,
+  courseForTopic, isResumeQuestionsCommand, questionDifficulty, resumeFollowUp, scoreAnswer, summarise,
   type AnswerScore, type InterviewLevel, type InterviewQuestion, type InterviewRole,
 } from '@/services/aiInterviewer';
 import { stopAzureSpeak, tryAzureSpeak } from '@/services/azureVoice';
@@ -312,6 +312,8 @@ export const AiInterviewerPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   // Camera / mic / location (local only)
   const [cameraOn, setCameraOn] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [camStuck, setCamStuck] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [camPerm, setCamPerm] = useState<PermState>('idle');
   const [micPerm, setMicPerm] = useState<PermState>('idle');
@@ -524,13 +526,59 @@ export const AiInterviewerPage: React.FC = () => {
     return () => { window.removeEventListener('focus', recheck); document.removeEventListener('visibilitychange', recheck); };
   }, []);
 
-  // Attach stream to self-view whenever camera turns on / stage changes.
-  useEffect(() => {
-    if (videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      void videoRef.current.play().catch(() => undefined);
+  // Attach self-view: VIDEO TRACK ONLY. The combined stream also carries
+  // the mic audio track, and React's muted attribute does not reliably
+  // set the muted property — Android Chrome then blocks play() as
+  // autoplay-with-sound and the PiP stays black even though camera
+  // permission was granted. Force muted/playsInline as properties and
+  // retry play on loadedmetadata/canplay.
+  const attachSelfView = useCallback((el?: HTMLVideoElement | null) => {
+    const video = el || videoRef.current;
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!video || !track) return;
+    track.enabled = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    const currentStream = video.srcObject as MediaStream | null;
+    if (!currentStream || currentStream.getVideoTracks()[0] !== track
+      || currentStream.getAudioTracks().length) {
+      video.srcObject = new MediaStream([track]);
     }
-  }, [cameraOn, stage]);
+    const tryPlay = () => { void video.play().catch(() => undefined); };
+    video.onloadedmetadata = tryPlay;
+    video.oncanplay = tryPlay;
+    video.onplaying = () => { setVideoReady(true); setCamStuck(false); };
+    tryPlay();
+  }, []);
+  const selfVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    if (el) attachSelfView(el);
+  }, [attachSelfView]);
+  useEffect(() => { attachSelfView(); }, [cameraOn, stage, sharing, attachSelfView]);
+  // Frame check: granted camera but no frames in 3s = stuck black PiP.
+  // Show a clear retry instead of silent black (site bug, not the phone).
+  useEffect(() => {
+    if (!cameraOn) { setVideoReady(false); setCamStuck(false); return; }
+    const t = window.setTimeout(() => {
+      const v = videoRef.current;
+      if (!v || v.videoWidth === 0 || v.readyState < 2) {
+        attachSelfView();
+        window.setTimeout(() => {
+          const v2 = videoRef.current;
+          if (!v2 || v2.videoWidth === 0) setCamStuck(true);
+        }, 1500);
+      }
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [cameraOn, stage, attachSelfView]);
+  const retryCamera = async () => {
+    setCamStuck(false); setVideoReady(false);
+    streamRef.current?.getVideoTracks().forEach((t) => { t.stop(); streamRef.current?.removeTrack(t); });
+    if (videoRef.current) videoRef.current.srcObject = null;
+    const ok = await requestOneRef.current('video');
+    if (ok) window.setTimeout(() => attachSelfView(), 100);
+  };
   useEffect(() => {
     if (sharing && screenVideoRef.current && screenStreamRef.current) {
       screenVideoRef.current.srcObject = screenStreamRef.current;
@@ -684,10 +732,7 @@ export const AiInterviewerPage: React.FC = () => {
     if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); setCamNote(''); setCameraId(usedId); }
     else { setMicPerm('granted'); setMicOn(true); setMicNote(''); setMicId(usedId); setMicHeard(false); setMicTrack(track); }
     void refreshDevices();
-    if (videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      void videoRef.current.play().catch(() => undefined);
-    }
+    window.setTimeout(() => attachSelfView(), 50);
     if (kind === 'video') watchCameraTrack(stream);
     return true;
   };
@@ -894,8 +939,43 @@ export const AiInterviewerPage: React.FC = () => {
     setStage(scores.length ? 'result' : 'lobby');
   };
 
+  // "Ask questions based on my resume" is a command, never a scored
+  // answer: skip the current (generic/follow-up) question and move to the
+  // next resume-cited question, rebuilding from the resume if needed.
+  const switchToResumeQuestion = () => {
+    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+    setAnswer(''); answerRef.current = '';
+    setHeardText(''); setShowExplain(false);
+    let qs = questions;
+    let next = qs.findIndex((item, i) => i > index && item.source !== 'role'
+      && !item.id.endsWith('-followup'));
+    if (next === -1) {
+      const rebuilt = buildInterview(role, level, profile)
+        .filter((item) => item.source !== 'role' && !questions.slice(0, index + 1).some((done) => done.id === item.id));
+      if (rebuilt.length) {
+        qs = [...questions.slice(0, index + 1), ...rebuilt];
+        setQuestions(qs);
+        next = index + 1;
+      }
+    }
+    autoListenRef.current = voiceOn && micOnRef.current;
+    if (next === -1 || !qs[next]) {
+      const text = resumeText.trim()
+        ? 'I have covered the questions from your resume. Let us continue with this one.'
+        : 'I do not have your resume in this interview. Let us continue with this one.';
+      setVoiceNote(`Ananya: ${text} ${current?.question || ''}`);
+      if (voiceOn) say(`${text} ${current?.question || ''}`, 'feedback');
+      return;
+    }
+    setIndex(next);
+    const text = `Sure${candidateName ? `, ${candidateName}` : ''}. I will ask from your resume only. ${qs[next].question}`;
+    setVoiceNote(`Ananya: ${text}`);
+    if (voiceOn) say(text, 'feedback');
+  };
+
   const submitAnswer = () => {
     if (!current || submitting) return;
+    if (isResumeQuestionsCommand(answer.trim())) { switchToResumeQuestion(); return; }
     // Typed normal conversation ("bagunnava", "my village...") is chat with
     // Ananya, never a scored answer.
     const typed = answer.trim();
@@ -939,15 +1019,7 @@ export const AiInterviewerPage: React.FC = () => {
       setScores(nextScores);
       if (canFollowUp) {
         followUpsDoneRef.current.add(current.id);
-        const followUp: InterviewQuestion = {
-          ...current,
-          id: `${current.id}-followup`,
-          topic: `${current.topic} (follow-up)`,
-          question: 'Good. Can you add one more point about this, with a simple example?',
-          explain: 'Add one more point in simple words, with one real example.',
-          hint: 'Give one simple example.',
-          keyPoints: current.keyPoints.filter((k) => result.missing.includes(k.label)),
-        };
+        const followUp = resumeFollowUp(current, result.missing);
         const nextQuestions = [
           ...questions.slice(0, index + 1), followUp, ...questions.slice(index + 1),
         ];
@@ -957,9 +1029,9 @@ export const AiInterviewerPage: React.FC = () => {
         setShowExplain(false);
         autoListenRef.current = voiceOn && micOnRef.current;
         setSubmitting(false);
-        const followUpText = `${commText} Thank you${candidateName ? `, ${candidateName}` : ''}. Your score for this answer is ${result.score} out of 10. That is helpful. Can you add one more point about this, with a simple example?`;
+        const followUpText = `${commText} Thank you${candidateName ? `, ${candidateName}` : ''}. Your score for this answer is ${result.score} out of 10. ${followUp.question}`;
         setVoiceNote(`Ananya: ${followUpText}`);
-        if (voiceOn) say(followUpText, 'feedback');
+        if (voiceOn) say(followUpText, 'feedback'); else setAiState('listening');
         return;
       }
       if (index + 1 >= questions.length) {
@@ -996,13 +1068,15 @@ export const AiInterviewerPage: React.FC = () => {
         autoListenRef.current = voiceOn && micOnRef.current;
         const ackText = `${commText} Your score for this answer is ${result.score} out of 10. ${result.score >= 7 ? `That is a clear answer, thank you${candidateName ? `, ${candidateName}` : ''}.` : result.score >= 4 ? `Thank you${candidateName ? `, ${candidateName}` : ''}, that gives me a good picture.` : `Thank you${candidateName ? `, ${candidateName}` : ''}. Let us move to the next one.`} ${ordered[next].question}`;
         setVoiceNote(`Ananya: ${ackText}`);
-        if (voiceOn) say(ackText, 'feedback');
+        if (voiceOn) say(ackText, 'feedback'); else setAiState('listening');
       }
       setSubmitting(false);
     }, 900); // brief thinking pause, like a real interviewer
   };
 
   submitAnswerRef.current = submitAnswer;
+  const switchToResumeQuestionRef = useRef(switchToResumeQuestion);
+  switchToResumeQuestionRef.current = switchToResumeQuestion;
   // Silence detection: after a real spoken answer, if the candidate stops
   // talking for 5 seconds Ananya acknowledges out loud and asks the next
   // question herself — she must never sit calm/silent waiting for a tap.
@@ -1147,6 +1221,14 @@ export const AiInterviewerPage: React.FC = () => {
           const alt = (result[a]?.transcript || '').trim();
           if (alt) alternatives.push(alt);
         }
+        if (alternatives.some((t) => isResumeQuestionsCommand(t)) && !answerRef.current.trim()) {
+          try { rec.stop(); } catch { /* noop */ }
+          listeningRef.current = false;
+          setListening(false);
+          setHeardText('');
+          switchToResumeQuestionRef.current();
+          return;
+        }
         const chatText = alternatives.find((t) => detectConversationIntent(t)
           || dailyChatReply(t, {}, 0) || isGeneralChat(t) || looksLikeChat(t)) || transcript;
         const intent = detectConversationIntent(chatText);
@@ -1254,7 +1336,7 @@ export const AiInterviewerPage: React.FC = () => {
       setListening(true);
       setMicOn(true);
       setAiState('listening');
-      setVoiceNote('Listening… speak now. Say “hello Ananya”, “repeat”, “explain”, or just answer. Tap Stop when done, then Submit Answer.');
+      setVoiceNote('Listening… speak now. Say “hello Ananya”, “ask from my resume”, “repeat”, or just answer. Tap Stop when done, then Submit Answer.');
     } catch {
       // InvalidStateError if a previous session is still closing: retry once.
       window.setTimeout(() => {
@@ -1331,10 +1413,27 @@ export const AiInterviewerPage: React.FC = () => {
   const lobbyHeading = 'text-xl font-bold text-slate-950 dark:text-white';
   const summaryLine = 'flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-slate-900 dark:text-white';
 
+  const cameraOverlay = !videoReady && (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-900/85 p-2 text-center">
+      <span className="text-xs font-bold text-white">
+        {camStuck ? 'Camera is on but picture is not coming. Tap retry.' : 'Camera starting…'}
+      </span>
+      {camStuck && (
+        <button type="button" onClick={() => void retryCamera()}
+          className="min-h-11 touch-manipulation rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white">
+          Retry camera
+        </button>
+      )}
+    </div>
+  );
+
   const selfTile = (small: boolean) => (
     <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-100 via-sky-50 to-slate-200 ring-1 ring-slate-200 dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-900 dark:ring-zinc-700 ${small ? 'h-full w-full' : 'aspect-video w-full'}`}>
       {cameraOn ? (
-        <video ref={videoRef} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
+        <>
+          <video ref={selfVideoRef} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
+          {cameraOverlay}
+        </>
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-600 text-2xl font-extrabold text-white">You</div>
@@ -1415,7 +1514,7 @@ export const AiInterviewerPage: React.FC = () => {
           <div className="grid items-start gap-5 px-1 py-5 lg:grid-cols-2 xl:grid-cols-[1.1fr_1fr]">
             <div className="space-y-5 lg:sticky lg:top-20">
               <LobbyPreview
-                videoRef={videoRef} name={candidateName} cameraOn={cameraOn} micOn={micOn}
+                videoRef={selfVideoRef} overlay={cameraOverlay} name={candidateName} cameraOn={cameraOn} micOn={micOn}
                 cameraBusy={camPerm === 'requesting'} micBusy={micPerm === 'requesting'}
                 micTrack={micTrack} onHeard={() => setMicHeard(true)}
                 onToggleCamera={toggleCamera} onToggleMic={toggleMic} />
