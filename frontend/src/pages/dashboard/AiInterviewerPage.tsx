@@ -18,6 +18,7 @@ import { MicMeter } from '@/components/interviewer/MicMeter';
 import { ResumeStep, type ResumeField } from '@/components/interviewer/ResumeStep';
 import {
   appendTranscript, conversationReply, dailyChatReply, detectConversationIntent,
+  communicationFeedback, extractTrailingAnanyaChat,
   extractResumeName, extractStatedName, recognitionErrorMessage, resolveCandidateName,
   spokenFirstName,
 } from '@/services/ananyaConversation';
@@ -354,6 +355,18 @@ export const AiInterviewerPage: React.FC = () => {
   const memoryRef = useRef<AnanyaMemory>(emptyMemory());
   const llmConfiguredRef = useRef(false);
   const lastReplyRef = useRef<{ category: string; variant: number }>({ category: '', variant: 0 });
+  const trailingChatTimerRef = useRef<number | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
+  const answerStartRef = useRef<number | null>(null);
+  const submitAnswerRef = useRef<() => void>(() => undefined);
+  const lastChatHandledRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
+  // Waiting voice actions must not fire after a mute, a pause or the end.
+  const clearVoiceTimers = useCallback(() => {
+    for (const timer of [trailingChatTimerRef, silenceTimerRef, restartTimerRef]) {
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
   const handleConversationRef = useRef<(intent: any, transcript: string) => Promise<void>>(
     async () => undefined);
   React.useEffect(() => {
@@ -451,11 +464,12 @@ export const AiInterviewerPage: React.FC = () => {
 
   useEffect(() => { unmountedRef.current = false; return () => {
     unmountedRef.current = true;
+    clearVoiceTimers();
     stopSpeaking();
     recognitionRef.current?.stop();
     stopStream();
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-  }; }, [stopStream]);
+  }; }, [stopStream, clearVoiceTimers]);
 
   // Load device voices (async on Android) and keep list fresh.
   useEffect(() => {
@@ -547,11 +561,12 @@ export const AiInterviewerPage: React.FC = () => {
     if (stageRef.current !== 'interview' || warningRef.current) return;
     setViolations((v) => v + 1);
     setWarning({ reason, secondsLeft: 240 });
+    clearVoiceTimers();
     stopSpeaking();
     setAiSpeaking(false);
     recognitionRef.current?.stop();
     setListening(false);
-  }, []);
+  }, [clearVoiceTimers]);
 
   const clearWarning = useCallback(() => setWarning(null), []);
 
@@ -739,7 +754,7 @@ export const AiInterviewerPage: React.FC = () => {
       // Muted means muted: voice typing has its own mic access, so stop it too.
       autoListenRef.current = false;
       micSuspendedRef.current = false;
-      if (restartTimerRef.current) window.clearTimeout(restartTimerRef.current);
+      clearVoiceTimers();
       try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
       listeningRef.current = false;
       setListening(false);
@@ -845,6 +860,8 @@ export const AiInterviewerPage: React.FC = () => {
     fatalVoiceRef.current = false;
     setVoiceNote(''); setHeardText(''); setSubmitting(false);
     chatHistoryRef.current = [];
+    answerStartRef.current = null;
+    lastChatHandledRef.current = { text: '', at: 0 };
     followUpsDoneRef.current = new Set();
     // ML + RL adaptive engine (contextual bandit). Q-values persist locally.
     let savedQ = {};
@@ -867,6 +884,7 @@ export const AiInterviewerPage: React.FC = () => {
 
   const endInterview = () => {
     autoListenRef.current = false;
+    clearVoiceTimers();
     stopSpeaking();
     speakingRef.current = false;
     setAiSpeaking(false);
@@ -881,6 +899,12 @@ export const AiInterviewerPage: React.FC = () => {
     // Typed normal conversation ("bagunnava", "my village...") is chat with
     // Ananya, never a scored answer.
     const typed = answer.trim();
+    const trailingTyped = extractTrailingAnanyaChat(typed);
+    if (trailingTyped) {
+      setAnswer(trailingTyped.answerText); answerRef.current = trailingTyped.answerText;
+      void handleConversationRef.current(trailingTyped.intent, trailingTyped.chatText);
+      return;
+    }
     if (typed.split(/\s+/).filter(Boolean).length <= 18
       && scoreAnswer(current, typed).matched.length === 0
       && (detectConversationIntent(typed) || dailyChatReply(typed, {}, 0)
@@ -889,6 +913,7 @@ export const AiInterviewerPage: React.FC = () => {
       void handleConversationRef.current(detectConversationIntent(typed), typed);
       return;
     }
+    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
     setSubmitting(true);
     autoListenRef.current = false;
     stopSpeaking();
@@ -898,7 +923,11 @@ export const AiInterviewerPage: React.FC = () => {
     setListening(false);
     setHeardText('');
     setAiState('thinking');
-    const result = scoreAnswer(current, answer);
+    const submittedAnswer = answerRef.current || answer;
+    const answerDurationSec = answerStartRef.current ? (Date.now() - answerStartRef.current) / 1000 : undefined;
+    answerStartRef.current = null;
+    const commText = communicationFeedback(submittedAnswer, answerDurationSec);
+    const result = scoreAnswer(current, submittedAnswer);
     // Realistic follow-up: one gentle follow-up when a key point is missing.
     const missingPoint = result.missing[0];
     const canFollowUp = missingPoint
@@ -924,13 +953,13 @@ export const AiInterviewerPage: React.FC = () => {
         ];
         setQuestions(nextQuestions);
         setIndex(index + 1);
-        setAnswer('');
+        setAnswer(''); answerRef.current = '';
         setShowExplain(false);
-        autoListenRef.current = voiceOn && micOn;
+        autoListenRef.current = voiceOn && micOnRef.current;
         setSubmitting(false);
-        if (voiceOn) {
-          say('Thank you, that is helpful. Can you add one more point about this, with a simple example?', 'feedback');
-        }
+        const followUpText = `${commText} Thank you${candidateName ? `, ${candidateName}` : ''}. Your score for this answer is ${result.score} out of 10. That is helpful. Can you add one more point about this, with a simple example?`;
+        setVoiceNote(`Ananya: ${followUpText}`);
+        if (voiceOn) say(followUpText, 'feedback');
         return;
       }
       if (index + 1 >= questions.length) {
@@ -947,7 +976,7 @@ export const AiInterviewerPage: React.FC = () => {
           const avg = nextScores.reduce((sum, x) => sum + x.score, 0) / nextScores.length;
           const state = engine.stateFor(current.topic, avg);
           const action = engine.chooseAction(state);
-          engine.update(state, action, engine.rewardFor(result.score, answer.length));
+          engine.update(state, action, engine.rewardFor(result.score, submittedAnswer.length));
           try {
             localStorage.setItem(`kaizenq_interviewer_qtable_${memoryUserKey}`, JSON.stringify(engine.qTable));
           } catch { /* storage optional */ }
@@ -962,18 +991,31 @@ export const AiInterviewerPage: React.FC = () => {
         }
         const next = index + 1;
         setIndex(next);
-        setAnswer('');
+        setAnswer(''); answerRef.current = '';
         setShowExplain(false);
-        autoListenRef.current = voiceOn && micOn;
-        if (voiceOn) {
-          say(
-            `${result.score >= 7 ? 'That is a clear answer, thank you.' : result.score >= 4 ? 'Thank you, that gives me a good picture.' : 'Thank you. Let us move to the next one.'} ${ordered[next].question}`,
-            'feedback',
-          );
-        }
+        autoListenRef.current = voiceOn && micOnRef.current;
+        const ackText = `${commText} Your score for this answer is ${result.score} out of 10. ${result.score >= 7 ? `That is a clear answer, thank you${candidateName ? `, ${candidateName}` : ''}.` : result.score >= 4 ? `Thank you${candidateName ? `, ${candidateName}` : ''}, that gives me a good picture.` : `Thank you${candidateName ? `, ${candidateName}` : ''}. Let us move to the next one.`} ${ordered[next].question}`;
+        setVoiceNote(`Ananya: ${ackText}`);
+        if (voiceOn) say(ackText, 'feedback');
       }
       setSubmitting(false);
     }, 900); // brief thinking pause, like a real interviewer
+  };
+
+  submitAnswerRef.current = submitAnswer;
+  // Silence detection: after a real spoken answer, if the candidate stops
+  // talking for 5 seconds Ananya acknowledges out loud and asks the next
+  // question herself — she must never sit calm/silent waiting for a tap.
+  const armSilenceTimer = () => {
+    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = window.setTimeout(() => {
+      const words = answerRef.current.trim().split(/\s+/).filter(Boolean).length;
+      if (stageRef.current === 'interview' && listeningRef.current
+        && !speakingRef.current && words >= 8) {
+        setVoiceNote('Ananya: Thank you, I heard your answer.');
+        submitAnswerRef.current();
+      }
+    }, 5000);
   };
 
   // Android Chrome: holding a getUserMedia audio track can make
@@ -996,6 +1038,7 @@ export const AiInterviewerPage: React.FC = () => {
   const handleConversation = async (
     intent: ReturnType<typeof detectConversationIntent>, transcript: string,
   ) => {
+    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
     setHeardText('');
     if (intent === 'explain' || intent === 'dont-understand') setShowExplain(true);
     if (intent === 'slower') { setSpeechRateScale(0.78); rateScaleRef.current = 0.78; }
@@ -1110,7 +1153,33 @@ export const AiInterviewerPage: React.FC = () => {
         const generalChat = !intent && (!!dailyChatReply(chatText, {}, 0)
           || isGeneralChat(chatText) || looksLikeChat(chatText));
         const answerSoFar = answerRef.current.trim();
-        if ((intent || generalChat) && answerSoFar.split(/\s+/).filter(Boolean).length <= 9) {
+        // "...long answer... hello Ananya": split the trailing call to
+        // Ananya from the answer, keep the answer, and reply out loud.
+        const trailing = extractTrailingAnanyaChat(transcript);
+        const nowMs = Date.now();
+        const duplicateChat = lastChatHandledRef.current.text === (trailing?.chatText || chatText)
+          && nowMs - lastChatHandledRef.current.at < 4000;
+        if (trailing && !duplicateChat) {
+          if (trailingChatTimerRef.current) window.clearTimeout(trailingChatTimerRef.current);
+          lastChatHandledRef.current = { text: trailing.chatText, at: nowMs };
+          try { rec.stop(); } catch { /* noop */ }
+          listeningRef.current = false;
+          setListening(false);
+          const kept = appendTranscript(answerRef.current, trailing.answerText);
+          answerRef.current = kept;
+          setAnswer(kept);
+          setHeardText('');
+          void handleConversation(trailing.intent, trailing.chatText);
+          return;
+        }
+        // Explicit commands (hello Ananya / repeat / explain...) always get
+        // a spoken reply, even after a long answer already in the box;
+        // only fuzzy general chat keeps the short-answer guard so real
+        // answers are never stolen from scoring.
+        if ((intent || (generalChat
+          && answerSoFar.split(/\s+/).filter(Boolean).length <= 9)) && !duplicateChat) {
+          if (trailingChatTimerRef.current) window.clearTimeout(trailingChatTimerRef.current);
+          lastChatHandledRef.current = { text: chatText, at: nowMs };
           try { rec.stop(); } catch { /* noop */ }
           listeningRef.current = false;
           setListening(false);
@@ -1120,12 +1189,40 @@ export const AiInterviewerPage: React.FC = () => {
           void handleConversation(intent, chatText);
           return;
         }
+        if (!answerStartRef.current) answerStartRef.current = Date.now();
         const next = appendTranscript(answerRef.current, transcript);
         answerRef.current = next;
         setAnswer(next);
         setHeardText('');
+        armSilenceTimer();
       }
-      if (interim.trim()) setHeardText(interim.trim());
+      if (interim.trim()) {
+        setHeardText(interim.trim());
+        armSilenceTimer();
+        // Android may keep a long utterance interim for a while; if it ends
+        // with a call to Ananya and nothing more is said for 800ms, answer
+        // her name instead of leaving her silent.
+        const trailingInterim = extractTrailingAnanyaChat(interim.trim());
+        if (trailingChatTimerRef.current) window.clearTimeout(trailingChatTimerRef.current);
+        if (trailingInterim) {
+          const heard = interim.trim();
+          trailingChatTimerRef.current = window.setTimeout(() => {
+            const nowMs = Date.now();
+            if (lastChatHandledRef.current.text === trailingInterim.chatText
+              && nowMs - lastChatHandledRef.current.at < 4000) return;
+            lastChatHandledRef.current = { text: trailingInterim.chatText, at: nowMs };
+            try { rec.stop(); } catch { /* noop */ }
+            listeningRef.current = false;
+            setListening(false);
+            const kept = appendTranscript(answerRef.current, trailingInterim.answerText);
+            answerRef.current = kept;
+            setAnswer(kept);
+            setHeardText('');
+            void handleConversation(trailingInterim.intent, trailingInterim.chatText);
+            void heard;
+          }, 800);
+        }
+      }
     };
     rec.onerror = (e: any) => {
       const { message, fatal } = recognitionErrorMessage(e?.error || '');
