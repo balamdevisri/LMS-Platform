@@ -9,7 +9,7 @@ test('AI Interviewer lobby is light in light mode, dark only via dark: variants'
   assert.doesNotMatch(page, /overflow-hidden rounded-3xl bg-white[^\"]*shadow-xl/); // no outer container, content on page bg
   assert.match(page, /<div className="text-slate-900 dark:text-zinc-100">/);
   assert.match(page, /from-indigo-100 via-sky-50 to-slate-200/);
-  assert.match(page, /border-amber-300 bg-amber-50[^"]*text-amber-900/);
+  assert.doesNotMatch(page, /border-amber-300 bg-amber-50/); // no yellow warning boxes in the lobby
   assert.doesNotMatch(page, /rounded-3xl bg-zinc-950/);
 });
 
@@ -50,7 +50,8 @@ test('Ananya voice: async voices, Indian female scoring, picker + test', () => {
   assert.match(page, /loadVoices/);
   assert.match(page, /pickAnanyaVoice/);
   assert.match(page, /heera\|veena\|priya/i);
-  assert.match(page, /utter\.pitch = isFemale \? 1\.05 : 1\.25/);
+  assert.match(page, /utter\.pitch = isFemale \? ANANYA_PITCH_FEMALE : ANANYA_PITCH_FALLBACK/);
+  assert.match(page, /ANANYA_PITCH_FEMALE = 1\.08/);
   assert.match(page, /Test voice/);
   assert.match(page, /Choose Ananya voice/);
   assert.match(page, /kaizenq-ananya-voice/);

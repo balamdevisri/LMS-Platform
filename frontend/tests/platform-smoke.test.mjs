@@ -45,11 +45,16 @@ test('vercel.json includes production HTTP security headers and SPA rewrite', ()
     'CSP report-only header missing'
   );
 
-  // SPA fallback must exclude /api/* and dotfiles so they return real 404s
-  // instead of the HTML shell with HTTP 200 (audit H3/C1).
+  // SPA fallback is an allowlist of real app routes, so /api/* and unknown
+  // paths return real 404s instead of the HTML shell with HTTP 200.
   const spaRewrite = (vercel.rewrites || []).find((r) => r.destination === '/index.html');
   assert.ok(spaRewrite, 'SPA rewrite missing');
-  assert.match(spaRewrite.source, /\(\?!api\//);
+  assert.doesNotMatch(spaRewrite.source, /\bapi\b/);
+  // Public routes that exist in the router must survive a direct load /
+  // refresh even if their prerendered file is ever missing.
+  for (const route of ['ai-interviewer', 'pricing', 'courses?', 'dashboard', 'admin', 'auth']) {
+    assert.ok(spaRewrite.source.includes(route), `SPA rewrite missing ${route}`);
+  }
 });
 
 test('audit fixes: no localStorage certificate registry, admin-only money/credential writes', () => {
@@ -67,11 +72,19 @@ test('audit fixes: no localStorage certificate registry, admin-only money/creden
   assert.doesNotMatch(modalSrc, /certificates\/register/);
 
   const rules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
-  for (const coll of ['certificates', 'enrollments']) {
-    const block = rules.match(new RegExp(`match /${coll}/\\{[^}]+\\} \\{([\\s\\S]*?)\\n    \\}`));
-    assert.ok(block, `${coll} rules block missing`);
-    assert.match(block[1], /allow create: if isAdmin\(\);/, `${coll} create must be admin/server only`);
-  }
+  const certBlock = rules.match(/match \/certificates\/\{[^}]+\} \{([\s\S]*?)\n    \}/);
+  assert.ok(certBlock, 'certificates rules block missing');
+  assert.match(certBlock[1], /allow create: if isAdmin\(\);/, 'certificates create must be admin/server only');
+  // Enrollments: checkout writes from the browser, so a student may create
+  // ONLY their own fresh enrollment -- never someone else's, never with
+  // progress/completion pre-filled, never with an unbounded amount.
+  const enrollBlock = rules.match(/match \/enrollments\/\{[^}]+\} \{([\s\S]*?)\n    \}/);
+  assert.ok(enrollBlock, 'enrollments rules block missing');
+  assert.match(enrollBlock[1], /request\.resource\.data\.user_id == request\.auth\.uid/);
+  assert.match(enrollBlock[1], /enrollmentId == request\.auth\.uid \+ '_' \+ request\.resource\.data\.course_id/);
+  assert.match(enrollBlock[1], /request\.resource\.data\.get\('progress', -1\) == 0/);
+  assert.match(enrollBlock[1], /request\.resource\.data\.get\('completed', true\) == false/);
+  assert.match(enrollBlock[1], /request\.resource\.data\.amount <= 100000/);
   // Payments: client may only create its own client_unverified claim
   // (no server-verified record) until a backend webhook exists.
   const payBlock = rules.match(/match \/payments\/\{[^}]+\} \{([\s\S]*?)\n    \}/);

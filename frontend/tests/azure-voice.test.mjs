@@ -12,8 +12,10 @@ test('azure voice goes through backend proxy, no key in frontend', () => {
 
 test('fallback to browser female voice on azure failure', () => {
   assert.ok(svc.includes('azureUnavailable'));
-  assert.ok(page.includes('tryAzureSpeak(text)'));
-  assert.ok(page.includes('speakBrowser(text, onDone, preferredURI)'));
+  // Slower-repeat requests use the browser voice so rate can change;
+  // normal lines try Azure first, then fall back to browser female voice.
+  assert.ok(page.includes("tryAzureSpeak(rateScale < 0.9 ? '' : text)"));
+  assert.ok(page.includes('speakBrowser(text, onDone, preferredURI, rateScale)'));
   assert.ok(page.includes('stopAzureSpeak()'));
 });
 

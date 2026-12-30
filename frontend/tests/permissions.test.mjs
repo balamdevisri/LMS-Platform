@@ -6,7 +6,7 @@ const mapError = (name) => (name === 'NotFoundError' || name === 'Overconstraine
 test('denied vs no-device simulation', () => {
   assert.equal(mapError('NotAllowedError'), 'denied');
   assert.equal(mapError('NotFoundError'), 'unsupported');
-  assert.match(page, /NotAllowedError = user\/Chrome blocked/);
+  assert.match(page, /Chrome blocked this site\. Tap tune\/lock icon beside address bar/);
   assert.match(page, /micOnlyMode = !cameraOn && camPerm === 'unsupported'/);
 });
 test('one compact card: 3 rows Camera/Mic/Location with Allow/Retry', () => {
