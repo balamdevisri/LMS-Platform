@@ -650,7 +650,7 @@ export const CourseView: React.FC = () => {
       duration: effectiveCourse.duration || '20 hrs',
       category: effectiveCourse.category || 'Technical Training',
       level: effectiveCourse.level || 'Beginner to Advanced',
-      thumbnail: effectiveCourse.thumbnail || '/assets/images/linux_course_thumbnail.webp',
+      thumbnail: effectiveCourse.thumbnail || '',
       introText: meta.introText,
       outcomes: meta.outcomes,
       price: coursePrice,

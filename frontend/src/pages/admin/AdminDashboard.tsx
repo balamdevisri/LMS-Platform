@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { CourseCover } from '@/components/courses/CourseCover';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -392,9 +393,7 @@ export const AdminDashboard: React.FC = () => {
                 to={`/course/${course.slug || course.id}`}
                 className="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 overflow-hidden hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-md hover:-translate-y-0.5 transition-all"
               >
-                {(course.thumbnail || course.image || course.banner) && (
-                  <img loading="lazy" decoding="async" src={course.thumbnail || course.image || course.banner} alt={course.title} className="w-full h-32 object-cover group-hover:scale-[1.03] transition-transform" />
-                )}
+                <CourseCover course={course} compact className="aspect-video w-full" />
                 <div className="p-4 space-y-2">
                   <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-0.5 rounded-full">
                     {course.category || 'Course'}

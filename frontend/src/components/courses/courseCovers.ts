@@ -14,8 +14,8 @@ export interface CourseLike {
 /**
  * Curated cover for every catalogue course, audited course by course.
  * A photo id means that exact picture was checked and matches the subject;
- * null means a designed KaizenQ cover (public/assets/course-covers/<slug>.svg),
- * used where the old stock photo was wrong, duplicated or a literal metaphor
+ * null means a KaizenQ drawing of the subject (public/assets/course-art/<slug>.svg,
+ * made by scripts/generate-course-art.mjs), used where the old stock photo was wrong, duplicated or a literal metaphor
  * (cargo ship for Docker, resort pool for Microbiology, iPhone for Android).
  * No two courses share a picture.
  */
@@ -28,12 +28,12 @@ export const COURSE_COVERS: Record<string, string | null> = {
   'c-programming': null,
   'python-through-oops': null,
   'java-through-oops': null,
-  'javascript': '1579468118864-1b9ea3c0db4a',
-  'nodejs': '1627398242454-45a1465c2479',
+  'javascript': null,
+  'nodejs': null,
   'data-structures-and-algorithms': null,
-  'web-development': '1547658719-da2b51169166',
-  'typescript': '1516116216624-53e697fedbea',
-  'nextjs': '1555066931-4365d14bab8c',
+  'web-development': null,
+  'typescript': null,
+  'nextjs': null,
   'docker': null,
   'aws': null,
   'ui-ux-design': '1581291518857-4e27b48ff24e',
@@ -48,7 +48,7 @@ export const COURSE_COVERS: Record<string, string | null> = {
   'human-resource-management': '1521737604893-d14cc237f11d',
   'supply-chain-management': '1586528116311-ad8dd3c8310d',
   'stock-market-and-trading': '1611974789855-9c2a0a7236a3',
-  'digital-marketing': '1432888622747-4eb9a8efeb07',
+  'digital-marketing': null,
   'finance-fundamentals': '1554224155-6726b3ff858f',
   'embedded-systems': '1558346490-a72e53ae2d4f',
   'vlsi-design': null,
@@ -75,7 +75,7 @@ export const COURSE_COVERS: Record<string, string | null> = {
   'artificial-intelligence': '1677442136019-21780ecad995',
   'generative-ai-agentic-ai': null,
   'python-full-stack-development': null,
-  'java-full-stack-development': '1587620962725-abab7fe55159',
+  'java-full-stack-development': null,
   'android-app-development': null,
   'web3-development': '1639762681485-074b7f938ba0',
   'metaverse-development': '1617802690992-15d93263d3a9',
@@ -221,7 +221,7 @@ export function getCourseCover(course: CourseLike): string | null {
   const slug = String(course.slug || '').toLowerCase();
   if (slug in COURSE_COVERS) {
     const curated = COURSE_COVERS[slug];
-    return curated ? stockPhoto(curated) : `/assets/course-covers/${slug}.svg`;
+    return curated ? stockPhoto(curated) : `/assets/course-art/${slug}.svg`;
   }
 
   const catalogue = urls.find(isStock)?.match(/photo-([\w-]+)/)?.[1];

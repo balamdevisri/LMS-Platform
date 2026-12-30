@@ -11,7 +11,12 @@ test('every catalogue course has a picture, and local ones exist', () => {
   for (const course of courses) {
     const cover = getCourseCover(course);
     assert.ok(cover, `${course.slug} has no picture`);
-    if (cover.startsWith('/')) assert.ok(existsSync(new URL(`.${cover}`, root)), `${cover} is missing`);
+    if (!cover.startsWith('/')) continue;
+    const file = new URL(`.${cover}`, root);
+    assert.ok(existsSync(file), `${cover} is missing`);
+    // Browsers show nothing for an SVG with an HTML entity such as &AMP; in it.
+    const bad = readFileSync(file, 'utf8').match(/&(?!(?:amp|lt|gt|quot|apos|#\d+);)[^\s;]*;?/);
+    assert.equal(bad, null, `${cover} is not valid SVG: ${bad?.[0]}`);
   }
 });
 
@@ -36,7 +41,7 @@ test('every catalogue course has a curated cover and label; no picture is shared
     // Catalogue data agrees with the curated cover, so raw-thumbnail
     // surfaces (dashboard, details, OG) show the same right picture.
     if (COURSE_COVERS[course.slug] === null) {
-      assert.equal(cover, `/assets/course-covers/${course.slug}.svg`);
+      assert.equal(cover, `/assets/course-art/${course.slug}.svg`);
       assert.equal(course.thumbnail, cover, `${course.slug} catalogue thumbnail is not its designed cover`);
     } else {
       assert.ok(cover.includes(COURSE_COVERS[course.slug]), `${course.slug} cover photo mismatch`);
