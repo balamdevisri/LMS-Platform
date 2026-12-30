@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Captions, CaptionsOff, MapPin, Mic, MicOff, MonitorUp, PhoneOff, Play, Repeat,
-  Square, Upload, Video, VideoOff, Volume2, VolumeX,
+  ArrowRight, Captions, CaptionsOff, ChevronDown, Info, MapPin, Mic, MicOff, MonitorUp, PhoneOff, Repeat,
+  ShieldCheck, Square, Video, VideoOff, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   AdaptiveEngine, ROLES, buildInterview, extractPdfText, extractResumeProfile,
@@ -10,6 +10,12 @@ import {
 } from '@/services/aiInterviewer';
 import { stopAzureSpeak, tryAzureSpeak } from '@/services/azureVoice';
 import { requestMediaWithFallback } from '@/services/mediaPermissions';
+import { joinNotes, questionMix } from '@/services/interviewLobby';
+import { ChoiceGroup } from '@/components/interviewer/ChoiceGroup';
+import { DeviceCheck, type PermState } from '@/components/interviewer/DeviceCheck';
+import { LobbyPreview } from '@/components/interviewer/LobbyPreview';
+import { MicMeter } from '@/components/interviewer/MicMeter';
+import { ResumeStep, type ResumeField } from '@/components/interviewer/ResumeStep';
 import {
   appendTranscript, conversationReply, dailyChatReply, detectConversationIntent,
   communicationFeedback, extractTrailingAnanyaChat,
@@ -196,14 +202,14 @@ const parseEducation = (text: string) => {
 // listening = calm ring, thinking = soft dots.
 export const INTERVIEWER_NAME = 'Ananya';
 export const INTERVIEWER_TITLE = 'KaizenQ Interviewer';
-const InterviewerAvatar: React.FC<{ speaking: boolean; listening: boolean; thinking: boolean }> =
-  ({ speaking, listening, thinking }) => (
-    <div className="relative mx-auto h-28 w-28">
+const InterviewerAvatar: React.FC<{ speaking: boolean; listening: boolean; thinking: boolean; className?: string }> =
+  ({ speaking, listening, thinking, className = 'mx-auto h-28 w-28' }) => (
+    <div className={`relative shrink-0 ${className}`}>
       <div className={`absolute inset-0 rounded-full transition-all duration-500 ${
         speaking ? 'animate-ping bg-emerald-400/25'
           : listening ? 'bg-sky-400/20 ring-4 ring-sky-400/40'
             : 'bg-indigo-400/15'}`} />
-      <svg viewBox="0 0 120 120" className={`relative h-28 w-28 rounded-full bg-gradient-to-b from-indigo-100 to-sky-200 ring-4 ${speaking ? 'ring-emerald-400' : 'ring-white/70'}`} role="img" aria-label={`${INTERVIEWER_NAME}, ${INTERVIEWER_TITLE}`}>
+      <svg viewBox="0 0 120 120" className={`relative h-full w-full rounded-full bg-gradient-to-b from-indigo-100 to-sky-200 ring-4 ${speaking ? 'ring-emerald-400' : 'ring-white/70'}`} role="img" aria-label={`${INTERVIEWER_NAME}, ${INTERVIEWER_TITLE}`}>
         {/* hair */}
         <path d="M28 62c-3-26 12-42 32-42s35 16 32 42c-1 10-4 18-8 24H36c-4-6-7-14-8-24z" fill="#2b2118" />
         {/* face */}
@@ -236,7 +242,16 @@ const InterviewerAvatar: React.FC<{ speaking: boolean; listening: boolean; think
   );
 
 type Stage = 'lobby' | 'interview' | 'result';
-type PermState = 'idle' | 'prompt' | 'requesting' | 'granted' | 'denied' | 'unsupported';
+
+const LEVELS: { value: InterviewLevel; label: string }[] = [
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
+];
+const ROLE_OPTIONS = ROLES.map((r) => ({ value: r.id, label: r.label }));
+const readChoice = (key: string) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
+const saveChoice = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* storage optional */ } };
+type MediaOption = { id: string; label: string };
 
 export const AiInterviewerPage: React.FC = () => {
   const { user, userProfile } = useAuth() as any;
@@ -268,8 +283,10 @@ export const AiInterviewerPage: React.FC = () => {
   };
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState('');
-  const [role, setRole] = useState<InterviewRole>('ai-engineer');
-  const [level, setLevel] = useState<InterviewLevel>('beginner');
+  const [readingFile, setReadingFile] = useState(false);
+  const fileTokenRef = useRef(0);
+  const [role, setRole] = useState<InterviewRole>(() => ROLES.find((r) => r.id === readChoice('kaizenq-interview-role'))?.id || 'ai-engineer');
+  const [level, setLevel] = useState<InterviewLevel>(() => LEVELS.find((l) => l.value === readChoice('kaizenq-interview-level'))?.value || 'beginner');
   const [questions, setQuestions] = useState<InterviewQuestion[]>([]);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
@@ -300,7 +317,15 @@ export const AiInterviewerPage: React.FC = () => {
   const [micOn, setMicOn] = useState(false);
   const [camPerm, setCamPerm] = useState<PermState>('idle');
   const [micPerm, setMicPerm] = useState<PermState>('idle');
-  const [micLevel, setMicLevel] = useState(0);
+  const [micTrack, setMicTrack] = useState<MediaStreamTrack | null>(null);
+  const [micHeard, setMicHeard] = useState(false);
+  const [cameras, setCameras] = useState<MediaOption[]>([]);
+  const [mics, setMics] = useState<MediaOption[]>([]);
+  const [cameraId, setCameraId] = useState('');
+  const [micId, setMicId] = useState('');
+  const requestingRef = useRef<Set<'video' | 'audio'>>(new Set());
+  const [testingVoice, setTestingVoice] = useState(false);
+  const [voiceTested, setVoiceTested] = useState(false);
   const [locationText, setLocationText] = useState('');
   const [locPerm, setLocPerm] = useState<PermState>('idle');
   const [camNote, setCamNote] = useState('');
@@ -322,6 +347,7 @@ export const AiInterviewerPage: React.FC = () => {
   const startListeningRef = useRef<() => void>(() => undefined);
   const answerRef = useRef('');
   const voiceOnRef = useRef(true);
+  const micOnRef = useRef(false);
   const rateScaleRef = useRef(1);
   const chatHistoryRef = useRef<ChatTurn[]>([]);
   // Safe local learning/memory: this browser only, per logged-in user.
@@ -336,6 +362,13 @@ export const AiInterviewerPage: React.FC = () => {
   const answerStartRef = useRef<number | null>(null);
   const submitAnswerRef = useRef<() => void>(() => undefined);
   const lastChatHandledRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
+  // Waiting voice actions must not fire after a mute, a pause or the end.
+  const clearVoiceTimers = useCallback(() => {
+    for (const timer of [trailingChatTimerRef, silenceTimerRef, restartTimerRef]) {
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
   const handleConversationRef = useRef<(intent: any, transcript: string) => Promise<void>>(
     async () => undefined);
   React.useEffect(() => {
@@ -350,10 +383,9 @@ export const AiInterviewerPage: React.FC = () => {
   }, []);
   const answerBaseRef = useRef('');
   const streamRef = useRef<MediaStream | null>(null);
+  const unmountedRef = useRef(false);
   const requestOneRef = useRef<(kind: 'video' | 'audio') => Promise<boolean>>(async () => false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const levelTimerRef = useRef<number | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const screenVideoRef = useRef<HTMLVideoElement | null>(null);
   const pickerOpenRef = useRef(false);
@@ -362,6 +394,7 @@ export const AiInterviewerPage: React.FC = () => {
   stageRef.current = stage;
   answerRef.current = answer;
   voiceOnRef.current = voiceOn;
+  micOnRef.current = micOn;
   rateScaleRef.current = speechRateScale;
   warningRef.current = warning;
 
@@ -426,19 +459,19 @@ export const AiInterviewerPage: React.FC = () => {
   const stopStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    if (levelTimerRef.current) window.clearInterval(levelTimerRef.current);
-    levelTimerRef.current = null;
-    audioCtxRef.current?.close().catch(() => undefined);
-    audioCtxRef.current = null;
-    setMicLevel(0);
+    setMicTrack(null);
+    setCameraOn(false);
+    setMicOn(false);
   }, []);
 
-  useEffect(() => () => {
+  useEffect(() => { unmountedRef.current = false; return () => {
+    unmountedRef.current = true;
+    clearVoiceTimers();
     stopSpeaking();
     recognitionRef.current?.stop();
     stopStream();
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-  }, [stopStream]);
+  }; }, [stopStream, clearVoiceTimers]);
 
   // Load device voices (async on Android) and keep list fresh.
   useEffect(() => {
@@ -464,7 +497,7 @@ export const AiInterviewerPage: React.FC = () => {
             // Query is only a hint (Permissions-Policy/header or stale
             // state can report denied). Never stick UI at Blocked from
             // query alone; a user tap always tries getUserMedia.
-            if (status.state === 'granted') { apply('granted'); retry?.(); }
+            if (status.state === 'granted') { if (retry) retry(); else apply('granted'); }
             else apply('prompt');
           };
           status.onchange = sync;
@@ -553,33 +586,35 @@ export const AiInterviewerPage: React.FC = () => {
     }
   }, [sharing]);
 
-  const startMicLevel = (stream: MediaStream) => {
+  // Names of cameras and mics are only readable after the user allows one.
+  const refreshDevices = useCallback(async () => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      audioCtxRef.current = ctx;
-      void ctx.resume().catch(() => undefined);
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      levelTimerRef.current = window.setInterval(() => {
-        analyser.getByteFrequencyData(data);
-        const avg = data.reduce((s, v) => s + v, 0) / data.length;
-        setMicLevel(Math.min(100, Math.round(avg * 1.6)));
-      }, 120);
-    } catch { /* level meter is best-effort */ }
-  };
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const pick = (kind: MediaDeviceKind, name: string) => all
+        .filter((d) => d.kind === kind && d.deviceId)
+        .map((d, i) => ({ id: d.deviceId, label: d.label || `${name} ${i + 1}` }));
+      setCameras(pick('videoinput', 'Camera'));
+      setMics(pick('audioinput', 'Microphone'));
+    } catch { /* the default devices still work */ }
+  }, []);
+  useEffect(() => {
+    const md = navigator.mediaDevices;
+    if (!md?.addEventListener) return;
+    const onChange = () => { void refreshDevices(); };
+    md.addEventListener('devicechange', onChange);
+    return () => md.removeEventListener('devicechange', onChange);
+  }, [refreshDevices]);
 
   const startWarning = useCallback((reason: string) => {
     if (stageRef.current !== 'interview' || warningRef.current) return;
     setViolations((v) => v + 1);
     setWarning({ reason, secondsLeft: 240 });
+    clearVoiceTimers();
     stopSpeaking();
     setAiSpeaking(false);
     recognitionRef.current?.stop();
     setListening(false);
-  }, []);
+  }, [clearVoiceTimers]);
 
   const clearWarning = useCallback(() => setWarning(null), []);
 
@@ -601,6 +636,22 @@ export const AiInterviewerPage: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [warning]);
 
+  // The question was cut off when the interview paused, so ask it again.
+  const wasPausedRef = useRef(false);
+  useEffect(() => {
+    if (warning) { wasPausedRef.current = true; return; }
+    if (!wasPausedRef.current) return;
+    wasPausedRef.current = false;
+    if (stageRef.current === 'interview' && voiceOnRef.current && questions[index]) {
+      autoListenRef.current = micOnRef.current;
+      say(`Welcome back. ${questions[index].question}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warning]);
+
+  // The camera and mic have no use once the interview is over.
+  useEffect(() => { if (stage === 'result') { stopStream(); stopSharing(); } }, [stage, stopStream]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Tab switch detection (screenshare picker must not false-trigger).
   useEffect(() => {
     const onVis = () => {
@@ -618,7 +669,10 @@ export const AiInterviewerPage: React.FC = () => {
   const watchCameraTrack = useCallback((stream: MediaStream) => {
     stream.getVideoTracks().forEach((track) => {
       track.onmute = () => startWarning('Camera turned off / blocked');
-      track.onended = () => startWarning('Camera turned off / blocked');
+      track.onended = () => {
+        setCameraOn(false); setCamPerm('prompt');
+        startWarning('Camera turned off / blocked');
+      };
       track.onunmute = () => {
         if (warningRef.current?.reason.startsWith('Camera')) clearWarning();
       };
@@ -628,7 +682,8 @@ export const AiInterviewerPage: React.FC = () => {
   // Request camera and mic SEPARATELY: a camera-less laptop must still
   // get mic (mic-only mode), and a blocked mic must not kill the camera.
   // Combined getUserMedia({video,audio}) fails as a whole if either fails.
-  const requestOne = async (kind: 'video' | 'audio'): Promise<boolean> => {
+  const requestOne = async (kind: 'video' | 'audio', deviceId?: string): Promise<boolean> => {
+    if (requestingRef.current.has(kind)) return false; // one browser popup at a time
     if (!window.isSecureContext) {
       const msg = 'Camera/mic need HTTPS. Open https://www.kaizenq.in/dashboard/ai-interviewer';
       if (kind === 'video') { setCamPerm('denied'); setCamNote(msg); } else { setMicPerm('denied'); setMicNote(msg); }
@@ -640,16 +695,24 @@ export const AiInterviewerPage: React.FC = () => {
       return false;
     }
     if (kind === 'video') { setCamPerm('requesting'); setCamNote(''); } else { setMicPerm('requesting'); setMicNote(''); }
+    const storageKey = kind === 'video' ? 'kaizenq-camera' : 'kaizenq-mic';
+    requestingRef.current.add(kind);
+    // A person needs time to read the popup; an allowed device should start fast.
+    const allowed = await navigator.permissions?.query({ name: (kind === 'video' ? 'camera' : 'microphone') as PermissionName })
+      .then((status) => status.state === 'granted').catch(() => false);
     const { stream, failure } = await requestMediaWithFallback(
       kind,
       (c) => navigator.mediaDevices.getUserMedia(c),
       window.isSecureContext,
+      { deviceId: deviceId || readChoice(storageKey) || undefined, timeoutMs: allowed ? 10000 : 120000 },
     );
+    requestingRef.current.delete(kind);
+    if (unmountedRef.current) { stream?.getTracks().forEach((t) => t.stop()); return false; }
     if (!stream) {
       const state: PermState = failure?.kind === 'no-device' || failure?.kind === 'unsupported' ? 'unsupported' : 'denied';
       const note = failure?.kind === 'denied'
-        ? 'Chrome blocked this site. Tap tune/lock icon beside address bar → Permissions → Camera/Microphone → Allow, then tap Retry.'
-        : failure?.message || 'Could not start device. Tap Retry.';
+        ? 'Chrome blocked this site. Tap tune/lock icon beside address bar → Permissions → Camera/Microphone → Allow, then tap Try again.'
+        : failure?.message || 'Could not start the device. Tap Try again.';
       if (kind === 'video') { setCamPerm(state); setCameraOn(false); setCamNote(note); }
       else { setMicPerm(state); setMicOn(false); setMicNote(note); }
       return false;
@@ -661,16 +724,23 @@ export const AiInterviewerPage: React.FC = () => {
       streamRef.current!.addTrack(track);
       track.onended = () => {
         if (track.kind === 'video') { setCameraOn(false); setCamPerm('prompt'); }
-        else { setMicOn(false); setMicPerm('prompt'); }
+        else { setMicOn(false); setMicPerm('prompt'); setMicTrack(null); }
       };
     });
-    if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); setCamNote(''); }
-    else { setMicPerm('granted'); setMicOn(true); setMicNote(''); startMicLevel(streamRef.current); }
+    const track = kind === 'video' ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
+    const usedId = track.getSettings?.().deviceId || '';
+    if (kind === 'video') { setCamPerm('granted'); setCameraOn(true); setCamNote(''); setCameraId(usedId); }
+    else { setMicPerm('granted'); setMicOn(true); setMicNote(''); setMicId(usedId); setMicHeard(false); setMicTrack(track); }
+    void refreshDevices();
     window.setTimeout(() => attachSelfView(), 50);
-    watchCameraTrack(streamRef.current);
+    if (kind === 'video') watchCameraTrack(stream);
     return true;
   };
   requestOneRef.current = requestOne;
+  const selectDevice = (kind: 'video' | 'audio', id: string) => {
+    saveChoice(kind === 'video' ? 'kaizenq-camera' : 'kaizenq-mic', id);
+    void requestOne(kind, id);
+  };
   const requestMedia = async (wantVideo: boolean, wantAudio: boolean) => {
     if (wantVideo) await requestOne('video');
     if (wantAudio) await requestOne('audio');
@@ -726,11 +796,21 @@ export const AiInterviewerPage: React.FC = () => {
   const toggleMic = () => {
     if (micOn) {
       streamRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
+      // Muted means muted: voice typing has its own mic access, so stop it too.
+      autoListenRef.current = false;
+      micSuspendedRef.current = false;
+      clearVoiceTimers();
+      try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
+      listeningRef.current = false;
+      setListening(false);
+      setHeardText('');
       setMicOn(false);
     } else if (streamRef.current?.getAudioTracks().length) {
       streamRef.current.getAudioTracks().forEach((t) => { t.enabled = true; });
       setMicOn(true);
+      autoListenRef.current = stage === 'interview' && voiceOn;
     } else {
+      autoListenRef.current = stage === 'interview' && voiceOn;
       void requestMedia(false, true);
     }
   };
@@ -753,7 +833,7 @@ export const AiInterviewerPage: React.FC = () => {
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
-    setFileName(file.name);
+    const token = ++fileTokenRef.current; // a newer file wins over a slow older one
     setFileError('');
     if (file.size > 5 * 1024 * 1024) {
       setFileError('Resume file is too large (max 5 MB). Please upload a smaller PDF or paste the text below.');
@@ -767,22 +847,48 @@ export const AiInterviewerPage: React.FC = () => {
       setFileError('Please upload a PDF or text (.txt/.md) resume, or paste the text below.');
       return;
     }
+    setFileName(file.name);
+    setReadingFile(true);
     try {
       const text = file.name.toLowerCase().endsWith('.pdf')
         ? await extractPdfText(file)
         : await file.text();
+      if (token !== fileTokenRef.current) return;
       if (text.trim().length < 40) {
-        setFileError('Could not read text from this file. Please paste your resume text below.');
+        setResumeText(''); setFileName('');
+        setFileError('We could not find text in this file. It may be a scanned picture. Please paste your resume text below.');
       } else {
         setResumeText(text);
         resetProfileEdits();
       }
     } catch {
+      if (token !== fileTokenRef.current) return;
+      setResumeText(''); setFileName('');
       setFileError('Could not read this file. Please paste your resume text below.');
+    } finally {
+      if (token === fileTokenRef.current) setReadingFile(false);
     }
   };
 
+  const removeResume = () => {
+    fileTokenRef.current += 1;
+    setResumeText(''); setFileName(''); setFileError(''); setReadingFile(false);
+    resetProfileEdits();
+  };
+
+  const testVoice = () => {
+    if (testingVoice) { stopSpeaking(); setTestingVoice(false); return; }
+    setTestingVoice(true);
+    speak(
+      `Hello${candidateName ? ` ${candidateName}` : ''}. I am ${INTERVIEWER_NAME}, your KaizenQ interviewer. If you can hear me clearly, we are ready to begin.`,
+      () => { setTestingVoice(false); setVoiceTested(true); },
+      selectedVoiceURI || undefined,
+    );
+  };
+
   const joinInterview = () => {
+    stopSpeaking();
+    setTestingVoice(false);
     const qs = buildInterview(role, level, profile);
     setQuestions(qs);
     setScores([]);
@@ -794,8 +900,13 @@ export const AiInterviewerPage: React.FC = () => {
     setIncomplete('');
     setStage('interview');
     stageRef.current = 'interview';
-    autoListenRef.current = voiceOn;
+    // Someone who joins muted answers by typing until they turn the mic on.
+    autoListenRef.current = voiceOn && micOn;
     fatalVoiceRef.current = false;
+    setVoiceNote(''); setHeardText(''); setSubmitting(false);
+    chatHistoryRef.current = [];
+    answerStartRef.current = null;
+    lastChatHandledRef.current = { text: '', at: 0 };
     followUpsDoneRef.current = new Set();
     // ML + RL adaptive engine (contextual bandit). Q-values persist locally.
     let savedQ = {};
@@ -818,6 +929,7 @@ export const AiInterviewerPage: React.FC = () => {
 
   const endInterview = () => {
     autoListenRef.current = false;
+    clearVoiceTimers();
     stopSpeaking();
     speakingRef.current = false;
     setAiSpeaking(false);
@@ -839,16 +951,18 @@ export const AiInterviewerPage: React.FC = () => {
       && !item.id.endsWith('-followup'));
     if (next === -1) {
       const rebuilt = buildInterview(role, level, profile)
-        .filter((item) => !questions.slice(0, index + 1).some((done) => done.id === item.id));
+        .filter((item) => item.source !== 'role' && !questions.slice(0, index + 1).some((done) => done.id === item.id));
       if (rebuilt.length) {
         qs = [...questions.slice(0, index + 1), ...rebuilt];
         setQuestions(qs);
         next = index + 1;
       }
     }
-    autoListenRef.current = voiceOn;
+    autoListenRef.current = voiceOn && micOnRef.current;
     if (next === -1 || !qs[next]) {
-      const text = 'I have covered the questions from your resume. Let us continue with this one.';
+      const text = resumeText.trim()
+        ? 'I have covered the questions from your resume. Let us continue with this one.'
+        : 'I do not have your resume in this interview. Let us continue with this one.';
       setVoiceNote(`Ananya: ${text} ${current?.question || ''}`);
       if (voiceOn) say(`${text} ${current?.question || ''}`, 'feedback');
       return;
@@ -913,11 +1027,11 @@ export const AiInterviewerPage: React.FC = () => {
         setIndex(index + 1);
         setAnswer(''); answerRef.current = '';
         setShowExplain(false);
-        autoListenRef.current = voiceOn;
+        autoListenRef.current = voiceOn && micOnRef.current;
         setSubmitting(false);
         const followUpText = `${commText} Thank you${candidateName ? `, ${candidateName}` : ''}. Your score for this answer is ${result.score} out of 10. ${followUp.question}`;
         setVoiceNote(`Ananya: ${followUpText}`);
-        if (voiceOn) say(followUpText, 'feedback');
+        if (voiceOn) say(followUpText, 'feedback'); else setAiState('listening');
         return;
       }
       if (index + 1 >= questions.length) {
@@ -951,10 +1065,10 @@ export const AiInterviewerPage: React.FC = () => {
         setIndex(next);
         setAnswer(''); answerRef.current = '';
         setShowExplain(false);
-        autoListenRef.current = voiceOn;
+        autoListenRef.current = voiceOn && micOnRef.current;
         const ackText = `${commText} Your score for this answer is ${result.score} out of 10. ${result.score >= 7 ? `That is a clear answer, thank you${candidateName ? `, ${candidateName}` : ''}.` : result.score >= 4 ? `Thank you${candidateName ? `, ${candidateName}` : ''}, that gives me a good picture.` : `Thank you${candidateName ? `, ${candidateName}` : ''}. Let us move to the next one.`} ${ordered[next].question}`;
         setVoiceNote(`Ananya: ${ackText}`);
-        if (voiceOn) say(ackText, 'feedback');
+        if (voiceOn) say(ackText, 'feedback'); else setAiState('listening');
       }
       setSubmitting(false);
     }, 900); // brief thinking pause, like a real interviewer
@@ -985,6 +1099,7 @@ export const AiInterviewerPage: React.FC = () => {
     const tracks = streamRef.current?.getAudioTracks() || [];
     if (tracks.length) {
       tracks.forEach((t) => { t.stop(); streamRef.current?.removeTrack(t); });
+      setMicTrack(null);
       micSuspendedRef.current = true;
     }
   };
@@ -1028,7 +1143,7 @@ export const AiInterviewerPage: React.FC = () => {
       : dailyChatReply(transcript, {
         question: current?.question, candidateName: effectiveName,
       }, turn);
-    autoListenRef.current = voiceOnRef.current;
+    autoListenRef.current = voiceOnRef.current && micOnRef.current;
     // Known daily chat / intents: instant local reply. Unknown common
     // conversation: general brain by meaning, instantly, in the user's
     // language style. Only when a real LLM is configured on the free
@@ -1269,50 +1384,55 @@ export const AiInterviewerPage: React.FC = () => {
   const ctrlOff = 'bg-red-600 text-white hover:bg-red-500';
   const card = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900';
   const label = 'text-sm font-bold text-slate-800 dark:text-zinc-200';
-  const inputCls = 'mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-slate-600 dark:text-zinc-500 dark:focus:ring-indigo-950';
+  const inputCls = 'mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:ring-indigo-950';
 
-  const permStatus = (state: PermState) =>
-    state === 'granted' ? 'Allowed' : state === 'denied' ? 'Blocked'
-    : state === 'requesting' ? 'Asking…' : state === 'unsupported' ? 'No device'
-    : 'Not allowed yet';
-  const permRow = (icon: React.ReactNode, label: string, state: PermState, action: () => void, optional = false) => (
-    <div className="flex items-center gap-3 py-2">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-slate-800 dark:text-zinc-100">{label}{optional && <span className="font-medium text-slate-500 dark:text-zinc-400"> (optional)</span>}</span>
-        <span className={`flex items-center gap-1.5 text-xs font-semibold ${state === 'granted' ? 'text-emerald-600 dark:text-emerald-400' : state === 'denied' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-zinc-400'}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${state === 'granted' ? 'bg-emerald-500' : state === 'denied' ? 'bg-red-500' : 'bg-slate-300 dark:bg-zinc-600'}`} />
-          {permStatus(state)}
-        </span>
+  const resumeFields: ResumeField[] = [
+    { key: 'skills', label: 'Skills, separated by commas', placeholder: 'Python, React, RAG',
+      value: skillsEdit ?? parsedProfile.skills.join(', '), onChange: setSkillsEdit },
+    { key: 'projects', label: 'Projects, separated by commas', placeholder: 'KaizenQ LMS, CampusRAG Tutor',
+      value: projectsEdit ?? parsedProfile.projects.join(', '), onChange: setProjectsEdit },
+    { key: 'achievements', label: 'Achievements, separated by semicolons', placeholder: 'Hackathon finalist',
+      value: achievementsEdit ?? (parsedProfile.achievements || []).join('; '), onChange: setAchievementsEdit },
+    { key: 'experience', label: 'Experience: role — company (years)', placeholder: 'AI Engineer — Company (2 years)',
+      value: experienceEdit ?? formatExperience(parsedProfile.experience?.[0]), onChange: setExperienceEdit },
+    { key: 'education', label: 'Education: degree — college (year)', placeholder: 'B.Tech CSE — College (Expected 2027)',
+      value: educationEdit ?? formatEducation(parsedProfile.education?.[0]), onChange: setEducationEdit },
+    { key: 'strengths', label: 'Strengths, separated by commas', placeholder: 'Team leadership, Mentoring',
+      value: strengthsEdit ?? (parsedProfile.strengths || []).join(', '), onChange: setStrengthsEdit },
+  ];
+  const mix = useMemo(() => questionMix(buildInterview(role, level, profile)), [role, level, profile]);
+  const levelOptions = useMemo(() => LEVELS.map((l) => ({
+    ...l, detail: `${buildInterview(role, l.value, profile).length} questions`,
+  })), [role, profile]);
+  const totalQuestions = mix.reduce((sum, m) => sum + m.count, 0);
+  const notes = joinNotes({
+    cameraOn, micOn, voiceOn, canTranscribe: sttSupported, hasResume: resumeText.trim().length >= 40,
+  });
+  const lobbyCard = 'rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900';
+  const lobbyInput = 'mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-500 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:ring-indigo-950';
+  const lobbyHeading = 'text-xl font-bold text-slate-950 dark:text-white';
+  const summaryLine = 'flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold text-slate-900 dark:text-white';
+
+  const cameraOverlay = !videoReady && (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-900/85 p-2 text-center">
+      <span className="text-xs font-bold text-white">
+        {camStuck ? 'Camera is on but picture is not coming. Tap retry.' : 'Camera starting…'}
       </span>
-      {state !== 'unsupported' && (
-        <button type="button" onClick={action} disabled={state === 'granted' || state === 'requesting'}
-          className={`min-h-11 shrink-0 touch-manipulation rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-100 ${state === 'granted' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-60'}`}>
-          {state === 'granted' ? 'Allowed ✓' : state === 'denied' ? 'Retry' : state === 'requesting' ? 'Asking…' : 'Allow'}
+      {camStuck && (
+        <button type="button" onClick={() => void retryCamera()}
+          className="min-h-11 touch-manipulation rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white">
+          Retry camera
         </button>
       )}
     </div>
   );
-  const anyPermDenied = camPerm === 'denied' || micPerm === 'denied';
 
   const selfTile = (small: boolean) => (
     <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-100 via-sky-50 to-slate-200 ring-1 ring-slate-200 dark:from-zinc-800 dark:via-zinc-800 dark:to-zinc-900 dark:ring-zinc-700 ${small ? 'h-full w-full' : 'aspect-video w-full'}`}>
       {cameraOn ? (
         <>
           <video ref={selfVideoRef} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
-          {!videoReady && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-900/85 p-2 text-center">
-              <span className="text-xs font-bold text-white">
-                {camStuck ? 'Camera is on but picture is not coming. Tap retry.' : 'Camera starting…'}
-              </span>
-              {camStuck && (
-                <button type="button" onClick={() => void retryCamera()}
-                  className="min-h-11 touch-manipulation rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white">
-                  Retry camera
-                </button>
-              )}
-            </div>
-          )}
+          {cameraOverlay}
         </>
       ) : (
         <div className="flex h-full w-full items-center justify-center">
@@ -1323,8 +1443,8 @@ export const AiInterviewerPage: React.FC = () => {
         {micOn ? <Mic size={12} /> : <MicOff size={12} className="text-red-600 dark:text-red-400" />} You
       </span>
       {micOn && (
-        <span className="absolute bottom-2 right-2 h-1.5 w-14 overflow-hidden rounded-full bg-slate-300 dark:bg-zinc-700">
-          <span className="block h-full bg-emerald-500 transition-all" style={{ width: `${micLevel}%` }} />
+        <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5">
+          <MicMeter track={micTrack} bars={4} className="!h-3.5" />
         </span>
       )}
     </div>
@@ -1341,7 +1461,7 @@ export const AiInterviewerPage: React.FC = () => {
         {cameraOn ? <Video size={20} /> : <VideoOff size={20} />}
       </button>
       <button onClick={() => setCaptionsOn(!captionsOn)} aria-label="Toggle captions"
-        className={`${ctrlBtn} ${captionsOn ? 'bg-indigo-600 hover:bg-indigo-500' : ctrlOn}`}>
+        className={`${ctrlBtn} ${captionsOn ? 'bg-indigo-600 text-white hover:bg-indigo-500' : ctrlOn}`}>
         {captionsOn ? <Captions size={20} /> : <CaptionsOff size={20} />}
       </button>
       {stage === 'interview' && current && (
@@ -1357,7 +1477,7 @@ export const AiInterviewerPage: React.FC = () => {
       </button>
       {stage === 'interview' && (
         <button onClick={() => void toggleSharing()} aria-label={sharing ? 'Stop sharing screen' : 'Share screen'}
-          className={`${ctrlBtn} ${sharing ? 'bg-indigo-600 hover:bg-indigo-500' : ctrlOn}`}>
+          className={`${ctrlBtn} ${sharing ? 'bg-indigo-600 text-white hover:bg-indigo-500' : ctrlOn}`}>
           <MonitorUp size={20} />
         </button>
       )}
@@ -1376,236 +1496,158 @@ export const AiInterviewerPage: React.FC = () => {
         {/* Meeting header */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2">
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">KaizenQ AI Interviewer</h1>
-            <p className="text-xs text-slate-600 dark:text-zinc-400 sm:text-sm">
-              {stage === 'lobby' ? 'Lobby — check camera, mic and resume, then join.'
+            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl dark:text-white">KaizenQ AI Interviewer</h1>
+            <p className="mt-1 text-base text-slate-600 dark:text-slate-400">
+              {stage === 'lobby' ? 'Check your camera, mic and resume, then join.'
                 : stage === 'interview' ? `Interview in progress · Question ${index + 1} of ${questions.length}`
                 : 'Interview complete'}
             </p>
           </div>
-          {locationText && (
-            <span className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-slate-700 dark:text-zinc-300">
+          {locationText && stage !== 'lobby' && (
+            <span className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
               <MapPin size={13} /> {locationText}
             </span>
           )}
         </div>
 
         {stage === 'lobby' && (
-          <div className="grid gap-4 px-1 py-4 lg:grid-cols-2">
-            <div>
-              {selfTile(false)}
-              {controlBar}
-              <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-                {(camPerm !== 'granted' || micPerm !== 'granted') && (
-                  <button type="button" onClick={() => void requestMedia(camPerm !== 'granted', micPerm !== 'granted')}
-                    className="my-3 min-h-12 w-full touch-manipulation rounded-full bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-indigo-500">
-                    Enable camera &amp; mic
-                  </button>
-                )}
-                <div className="divide-y divide-slate-100 dark:divide-zinc-800">
-                  {permRow(<Video size={17} />, 'Camera', camPerm, () => void requestOne('video'))}
-                  {camNote && <p className="py-2 text-xs leading-relaxed text-red-600 dark:text-red-400">{camNote}</p>}
-                  {permRow(<Mic size={17} />, 'Microphone', micPerm, () => void requestOne('audio'))}
-                  {micNote && <p className="py-2 text-xs leading-relaxed text-red-600 dark:text-red-400">{micNote}</p>}
-                  {permRow(<MapPin size={17} />, 'Location', locPerm, requestLocation, true)}
+          <div className="grid items-start gap-5 px-1 py-5 lg:grid-cols-2 xl:grid-cols-[1.1fr_1fr]">
+            <div className="space-y-5 lg:sticky lg:top-20">
+              <LobbyPreview
+                videoRef={selfVideoRef} overlay={cameraOverlay} name={candidateName} cameraOn={cameraOn} micOn={micOn}
+                cameraBusy={camPerm === 'requesting'} micBusy={micPerm === 'requesting'}
+                micTrack={micTrack} onHeard={() => setMicHeard(true)}
+                onToggleCamera={toggleCamera} onToggleMic={toggleMic} />
+              <section className={lobbyCard} aria-label="Device check">
+                <h2 className={lobbyHeading}>Device check</h2>
+                <div className="mt-3">
+                  <DeviceCheck
+                    camera={{ state: camPerm, on: cameraOn, note: camNote, options: cameras, selected: cameraId,
+                      onSelect: (id) => selectDevice('video', id), onRequest: () => void requestOne('video') }}
+                    mic={{ state: micPerm, on: micOn, note: micNote, options: mics, selected: micId, heard: micHeard,
+                      onSelect: (id) => selectDevice('audio', id), onRequest: () => void requestOne('audio') }}
+                    speaker={{ testing: testingVoice, tested: voiceTested, onTest: testVoice }}
+                    location={{ state: locPerm, text: locationText, onRequest: requestLocation }}
+                    onEnableBoth={() => void requestMedia(true, true)} />
                 </div>
-                <p className="py-2 text-xs text-slate-500 dark:text-zinc-400">Location optional — interview works without it.</p>
-                {anyPermDenied && (
-                  <p className="border-t border-slate-100 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
-                    Blocked in Chrome? Tap the tune/lock icon beside the address bar → <b>Permissions</b> → set to <b>Allow</b>, then tap Retry.{' '}
-                    <button type="button" onClick={() => window.location.reload()} className="font-bold text-indigo-600 underline dark:text-indigo-300">Reload page</button>
-                  </p>
-                )}
-                {micOnlyMode && (
-                  <p className="border-t border-slate-100 py-2.5 text-xs text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
-                    <b>Mic-only mode:</b> no camera on this device — interview continues with voice + typing, noted in your result.
-                  </p>
-                )}
-              </div>
-              <p className="mt-2 px-1 text-xs text-slate-500 dark:text-zinc-500">
-                Camera and location stay on your device and are not recorded. Voice typing uses your browser's speech service, and Ananya's spoken replies may use our voice server — only the question/chat text is sent for that, never your video or resume.
-              </p>
-              <p className="mt-1 px-1 text-xs text-slate-500 dark:text-zinc-500">
-                <b className="text-slate-600 dark:text-zinc-400">Rules:</b> tab switch or camera off pauses the interview with a 4:00 countdown; return in time to continue, else it auto-quits incomplete.
-              </p>
+              </section>
             </div>
 
-            <div className={`${card} space-y-4`}>
-              <div>
-                <label className={label}>Ananya will call you</label>
-                <input value={callNameEdit ?? suggestedCallName}
-                  onChange={(e) => setCallNameEdit(e.target.value)}
-                  className={inputCls} placeholder="Your name (optional)"
-                  aria-label="Name Ananya should call you" autoComplete="given-name" />
-                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                  Taken from your KaizenQ profile or resume. Change it if this is
-                  not your name — Ananya will use exactly this name. Leave it
-                  empty and she will not use any name.
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                  Ananya learns your language style (Telugish / English), name and
-                  likes while talking, and remembers them on this device only.
-                  Chat text may be sent to our AI server for a reply; your
-                  resume and video are not.
-                  {ananyaMemory.chatCount > 0 && (
-                    <> Remembered from {ananyaMemory.chatCount} chats
-                      {ananyaMemory.languageStyle
-                        ? ` · your style: ${ananyaMemory.languageStyle}` : ''}.{' '}
-                      <button type="button"
-                        onClick={() => {
-                          clearAnanyaMemory(memoryUserKey);
-                          const fresh = emptyMemory();
-                          memoryRef.current = fresh; setAnanyaMemory(fresh);
-                        }}
-                        className="font-bold text-indigo-600 underline dark:text-indigo-300">
-                        Forget me
-                      </button>
-                    </>
-                  )}
-                </p>
-              </div>
-              <div>
-                <label className={label}>1. Your resume (PDF or text file, max 5 MB — Word/DOCX not supported)</label>
-                <label className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/60 dark:bg-indigo-950/40 dark:text-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-950/60">
-                  <Upload size={16} /> {fileName || 'Upload resume'}
-                  <input type="file" accept=".pdf,.txt,.md" className="hidden"
-                    onChange={(e) => void onFile(e.target.files?.[0])} />
-                </label>
-                {fileError && <p className="mt-2 text-sm text-amber-700 dark:text-amber-400">{fileError}</p>}
-                <textarea value={resumeText} onChange={(e) => { setResumeText(e.target.value); resetProfileEdits(); }} rows={5}
-                  placeholder="…or paste your resume text here (skills and projects)"
-                  className={inputCls} />
-                {resumeText.trim().length >= 40 && (
-                  <div className="mt-3 space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-500/40 dark:bg-emerald-950/30">
-                    <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-                      Resume read correct ga. Check chesi, tappu unte edit cheyi:
-                    </p>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Skills (comma tho separate cheyi)
-                      <input value={skillsEdit ?? parsedProfile.skills.join(', ')}
-                        onChange={(e) => setSkillsEdit(e.target.value)}
-                        className={inputCls} placeholder="Python, React, RAG" />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Projects (comma tho separate cheyi)
-                      <input value={projectsEdit ?? parsedProfile.projects.join(', ')}
-                        onChange={(e) => setProjectsEdit(e.target.value)}
-                        className={inputCls} placeholder="KaizenQ LMS, CampusRAG Tutor" />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Achievement (semicolon tho separate cheyi)
-                      <input value={achievementsEdit ?? (parsedProfile.achievements || []).join('; ')}
-                        onChange={(e) => setAchievementsEdit(e.target.value)}
-                        className={inputCls} placeholder="Finalist — UIDAI Data Science Hackathon" />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Experience (Role — Company (years))
-                      <input value={experienceEdit ?? formatExperience(parsedProfile.experience?.[0])}
-                        onChange={(e) => setExperienceEdit(e.target.value)}
-                        className={inputCls} placeholder="AI Engineer — Shaivika Groups (2 years)" />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Education / Graduation
-                      <input value={educationEdit ?? formatEducation(parsedProfile.education?.[0])}
-                        onChange={(e) => setEducationEdit(e.target.value)}
-                        className={inputCls} placeholder="B.Tech CSE — College (Expected 2027)" />
-                    </label>
-                    <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                      Strengths (comma tho separate cheyi)
-                      <input value={strengthsEdit ?? (parsedProfile.strengths || []).join(', ')}
-                        onChange={(e) => setStrengthsEdit(e.target.value)}
-                        className={inputCls} placeholder="Team leadership, Mentoring" />
-                    </label>
-                    <p className="text-xs text-slate-600 dark:text-zinc-400">
-                      Questions skills, projects, achievement, experience,
-                      graduation mariyu strengths meeda adugutundi.
-                    </p>
+            <div className="space-y-5">
+              <section className={`${lobbyCard} space-y-4`}>
+                <div className="flex items-center gap-4">
+                  <InterviewerAvatar speaking={testingVoice} listening={false} thinking={false} className="h-16 w-16" />
+                  <div className="min-w-0">
+                    <p className={lobbyHeading}>{candidateName ? `Hi ${candidateName}, I am ${INTERVIEWER_NAME}` : `Hi, I am ${INTERVIEWER_NAME}`}</p>
+                    <p className="text-slate-600 dark:text-slate-400">I will ask you {totalQuestions} questions, one by one.</p>
                   </div>
-                )}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className={label}>2. Target role</label>
-                  <select value={role} onChange={(e) => setRole(e.target.value as InterviewRole)} className={inputCls}>
-                    {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                  </select>
                 </div>
+                <label className="block font-semibold text-slate-900 dark:text-white">
+                  Ananya will call you
+                  <input value={callNameEdit ?? suggestedCallName} onChange={(e) => setCallNameEdit(e.target.value)}
+                    className={`${lobbyInput} font-normal`} placeholder="Your name (optional)" autoComplete="given-name" />
+                </label>
+              </section>
+
+              <section className={`${lobbyCard} space-y-4`}>
+                <h2 className={lobbyHeading}>Your resume</h2>
+                <ResumeStep
+                  fileName={fileName} reading={readingFile} error={fileError} text={resumeText}
+                  skills={profile.skills} projectCount={profile.projects.length} fields={resumeFields} inputClass={lobbyInput}
+                  onFile={(file) => void onFile(file)} onRemove={removeResume}
+                  onText={(text) => { setResumeText(text); setFileName(''); if (text.trim().length >= 40) setFileError(''); resetProfileEdits(); }} />
+              </section>
+
+              <section className={`${lobbyCard} space-y-5`}>
+                <h2 className={lobbyHeading}>Your interview</h2>
+                <ChoiceGroup legend="Role" name="interview-role" value={role} options={ROLE_OPTIONS}
+                  onChange={(v) => { setRole(v); saveChoice('kaizenq-interview-role', v); }} />
+                <ChoiceGroup legend="Level" name="interview-level" value={level} options={levelOptions} className="grid grid-cols-3 gap-2"
+                  onChange={(v) => { setLevel(v); saveChoice('kaizenq-interview-level', v); }} />
                 <div>
-                  <label className={label}>3. Your level</label>
-                  <select value={level} onChange={(e) => setLevel(e.target.value as InterviewLevel)} className={inputCls}>
-                    <option value="beginner">Beginner (6 questions)</option>
-                    <option value="intermediate">Intermediate (8 questions)</option>
-                    <option value="advanced">Advanced (10 questions)</option>
-                  </select>
+                  <p className="font-semibold text-slate-900 dark:text-white">What you will be asked about</p>
+                  <div className="mt-2 flex h-2.5 gap-1" aria-hidden>
+                    {mix.map((m, i) => <span key={m.label} style={{ flexGrow: m.count }} className={`rounded-full transition-all duration-500 ${['bg-indigo-600', 'bg-sky-500', 'bg-emerald-500', 'bg-amber-500', 'bg-violet-500', 'bg-rose-500', 'bg-teal-500'][i % 7]}`} />)}
+                  </div>
+                  <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700 dark:text-slate-300">
+                    {mix.map((m, i) => (
+                      <li key={m.label} className="flex items-center gap-1.5">
+                        <span aria-hidden className={`h-2 w-2 rounded-full ${['bg-indigo-600', 'bg-sky-500', 'bg-emerald-500', 'bg-amber-500', 'bg-violet-500', 'bg-rose-500', 'bg-teal-500'][i % 7]}`} />
+                        {m.label}: {m.count}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
-                <input type="checkbox" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} />
-                Voice ON — AI speaks questions, I answer by voice or typing
-              </label>
-              {voiceOn && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
-                  <label className={label}>Ananya voice — Azure Indian female if configured, else device voice below</label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={selectedVoiceURI}
-                      onChange={(e) => {
-                        setSelectedVoiceURI(e.target.value);
-                        try { localStorage.setItem('kaizenq-ananya-voice', e.target.value); } catch { /* ignore */ }
-                      }}
-                      className={`${inputCls} min-w-0 flex-1`}
-                      aria-label="Choose Ananya voice"
-                    >
-                      <option value="">
-                        Auto — best Indian female{(() => { const v = pickAnanyaVoice(deviceVoices); return v ? `: ${v.name} (${v.lang})` : ' (loading voices…)'; })()}
-                      </option>
-                      {[...deviceVoices]
-                        .sort((a, b) => voiceScore(b) - voiceScore(a))
-                        .map((v) => (
+              </section>
+
+              <section className={lobbyCard}>
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+                  <span>
+                    <span className="block font-semibold text-slate-900 dark:text-white">Ananya speaks the questions</span>
+                    <span className="block text-sm text-slate-600 dark:text-slate-400">You can answer by voice or by typing.</span>
+                  </span>
+                  <input type="checkbox" role="switch" checked={voiceOn} onChange={(e) => setVoiceOn(e.target.checked)} className="peer sr-only" />
+                  <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-[#ffffff] after:shadow after:transition-transform peer-checked:bg-indigo-600 peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo-600 dark:bg-slate-600" />
+                </label>
+                {voiceOn && (
+                  <details className="group mt-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <summary className={summaryLine}>Change the voice <ChevronDown size={18} className="transition-transform group-open:rotate-180" /></summary>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select value={selectedVoiceURI} aria-label="Choose Ananya voice"
+                        onChange={(e) => { setSelectedVoiceURI(e.target.value); saveChoice('kaizenq-ananya-voice', e.target.value); }}
+                        className={`${lobbyInput} min-w-0 flex-1`}>
+                        <option value="">Best Indian English voice</option>
+                        {[...deviceVoices].sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => (
                           <option key={`${v.voiceURI}-${v.lang}`} value={v.voiceURI}>
                             {v.name} ({v.lang}){FEMALE_HINT.test(`${v.name} ${v.voiceURI}`) ? ' — female' : ''}
                           </option>
                         ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => speak(
-                        'Hello, and a very warm welcome. I am Ananya, your KaizenQ interviewer. Please relax. Let us begin.',
-                        undefined,
-                        selectedVoiceURI || undefined,
+                      </select>
+                      <button type="button" onClick={testVoice}
+                        className="mt-1.5 min-h-11 rounded-xl bg-indigo-50 px-4 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25">
+                        {testingVoice ? 'Stop' : 'Test voice'}
+                      </button>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">Our own voice is used when it is available. Otherwise Ananya uses the voice you choose here from your device.</p>
+                  </details>
+                )}
+                <details className="group mt-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+                  <summary className={summaryLine}><span className="flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-600 dark:text-emerald-400" />Privacy</span><ChevronDown size={18} className="transition-transform group-open:rotate-180" /></summary>
+                  <ul className="space-y-2 pb-1 text-sm text-slate-700 dark:text-slate-300">
+                    <li>Your video and location stay on this device and are not recorded.</li>
+                    <li>Your resume is read on this device and is not uploaded. Questions that Ananya speaks can name a project or company from it, and that text may go to our voice server.</li>
+                    <li>Voice typing uses your browser’s speech service. Chat with Ananya may be sent to our AI server for a reply.</li>
+                    <li>
+                      Ananya remembers your name, language and likes on this device only.
+                      {ananyaMemory.chatCount > 0 && (
+                        <> {ananyaMemory.chatCount} chats remembered.{' '}
+                          <button type="button" className="font-semibold text-indigo-700 underline dark:text-indigo-300"
+                            onClick={() => {
+                              clearAnanyaMemory(memoryUserKey);
+                              const fresh = emptyMemory();
+                              memoryRef.current = fresh; setAnanyaMemory(fresh);
+                            }}>Forget me</button>
+                        </>
                       )}
-                      className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-500"
-                    >
-                      Test voice
-                    </button>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
-                    {deviceVoices.length === 0
-                      ? 'Loading voices from your device… tap Test voice in a few seconds.'
-                      : (() => {
-                          const v = pickAnanyaVoice(deviceVoices, selectedVoiceURI || undefined);
-                          const female = v && FEMALE_HINT.test(`${v.name} ${v.voiceURI || ''}`);
-                          return female
-                            ? `Selected voice: ${v.name} (${v.lang}). If it still sounds male, choose another female voice above and tap Test voice.`
-                            : `Selected voice: ${v ? `${v.name} (${v.lang})` : 'device default'}. This device does not list a clear female voice, so Ananya uses a higher pitch. Pick any voice above to try, or install Google Text-to-Speech Indian English female voice in phone settings.`;
-                        })()}
-                  </p>
-                </div>
-              )}
-              {!sttSupported && (
-                <p className="text-sm text-amber-700 dark:text-amber-400">
-                  Voice typing is not supported in this browser. Typing works. For voice, use Chrome.
+                    </li>
+                  </ul>
+                </details>
+              </section>
+
+              <section className="space-y-3">
+                <p className="rounded-2xl bg-indigo-50 px-4 py-3 text-sm text-indigo-950 dark:bg-indigo-500/10 dark:text-indigo-100">
+                  <b>Stay on this tab.</b> If you switch tabs or your camera goes off during the interview, it pauses. You have 4 minutes to come back.
                 </p>
-              )}
-              <p className="text-xs text-slate-600 dark:text-zinc-500">
-                Adaptive engine: ML extracts skills and scores answers; reinforcement
-                learning (contextual bandit) chooses easier or harder next questions
-                from your scores. It learns on this device only.
-              </p>
-              <button onClick={joinInterview}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-3 text-base font-extrabold text-white shadow-lg shadow-indigo-200 transition hover:from-indigo-500 hover:to-blue-500 dark:shadow-none">
-                <Play size={18} /> Join Interview
-              </button>
+                {notes.length > 0 && (
+                  <ul className="space-y-1.5 px-1 text-sm text-slate-700 dark:text-slate-300">
+                    {notes.map((n) => <li key={n} className="flex gap-2"><Info size={16} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-300" aria-hidden />{n}</li>)}
+                  </ul>
+                )}
+                <button type="button" onClick={joinInterview} disabled={readingFile || camPerm === 'requesting' || micPerm === 'requesting'}
+                  className="group flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-indigo-600 to-blue-600 px-4 text-lg font-bold text-white shadow-lg shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 active:scale-[0.99] disabled:opacity-60 dark:shadow-none">
+                  {readingFile ? 'Reading your resume' : 'Join interview'} <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                </button>
+              </section>
             </div>
           </div>
         )}
@@ -1734,9 +1776,13 @@ export const AiInterviewerPage: React.FC = () => {
                   <p className="font-semibold text-indigo-200">Interview complete</p>
                   <p className="text-sm text-zinc-300">Thank you. See your result panel.</p>
                 </div>
-                <div className="absolute bottom-3 right-3 h-24 w-32 sm:h-28 sm:w-40">{selfTile(true)}</div>
               </div>
-              {controlBar}
+              {aiSpeaking && (
+                <button type="button" onClick={() => { stopSpeaking(); speakingRef.current = false; setAiSpeaking(false); }}
+                  className="mt-3 flex min-h-11 items-center gap-2 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100">
+                  <VolumeX size={18} /> Stop Ananya’s voice
+                </button>
+              )}
             </div>
             <div className={`${card} space-y-4 self-start`}>
               <h2 className="text-xl font-extrabold">

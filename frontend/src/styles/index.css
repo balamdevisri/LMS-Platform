@@ -8,6 +8,7 @@
 @source not "../pages/dashboard";
 @source not "../components/admin";
 @source not "../components/dashboard";
+@source not "../components/interviewer";
 @source not "../layouts/DashboardLayout.tsx";
 @theme {
   --color-primary: var(--color-primary);

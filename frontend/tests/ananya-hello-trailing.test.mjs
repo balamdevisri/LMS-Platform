@@ -48,7 +48,7 @@ test('silence after answer auto-acknowledges and asks next question', () => {
   assert.match(page, /const ackText =/);
   assert.match(page, /setVoiceNote\(`Ananya: \$\{ackText\}`\)/);
   // Follow-up branch must not leave submitting stuck true.
-  assert.match(page, /autoListenRef\.current = voiceOn;\n        setSubmitting\(false\);/);
+  assert.match(page, /autoListenRef\.current = voiceOn && micOnRef\.current;\r?\n {8}setSubmitting\(false\);/);
 });
 
 test('spoken deterministic score feedback, no hint leak', () => {

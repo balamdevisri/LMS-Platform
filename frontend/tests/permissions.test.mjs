@@ -9,19 +9,17 @@ test('denied vs no-device simulation', () => {
   assert.match(page, /Chrome blocked this site\. Tap tune\/lock icon beside address bar/);
   assert.match(page, /micOnlyMode = !cameraOn && camPerm === 'unsupported'/);
 });
-test('one compact card: 3 rows Camera/Mic/Location with Allow/Retry', () => {
-  assert.match(page, /permRow\(<Video size=\{17\} \/>, 'Camera', camPerm/);
-  assert.match(page, /permRow\(<Mic size=\{17\} \/>, 'Microphone', micPerm/);
-  assert.match(page, /permRow\(<MapPin size=\{17\} \/>, 'Location', locPerm, requestLocation, true\)/);
-  assert.match(page, /state === 'denied' \? 'Retry'/);
-  assert.match(page, /min-h-11 shrink-0 touch-manipulation/);
-  assert.doesNotMatch(page, /permHelp|permChip/);
+const check = readFileSync(new URL('../src/components/interviewer/DeviceCheck.tsx', import.meta.url), 'utf8');
+test('one device card: camera, mic, speaker and optional location, each can be retried', () => {
+  for (const label of ['Camera', 'Microphone', 'Speaker', 'Location \\(optional\\)']) {
+    assert.match(check, new RegExp(`label="${label}"`));
+  }
+  assert.match(check, /device\.state === 'denied' \|\| device\.state === 'unsupported' \? 'Try again'/);
+  assert.match(check, /min-h-11 shrink-0 touch-manipulation/);
 });
-test('blocked steps shown once, not repeated per permission', () => {
-  assert.equal((page.match(/Blocked in Chrome\?/g) || []).length, 1);
-  assert.match(page, /anyPermDenied &&/);
-  assert.match(page, /tune\/lock icon beside the address bar/);
-  assert.doesNotMatch(page, /is blocked in Chrome<\/b>/);
+test('steps for a blocked device are written once', () => {
+  assert.equal((page.match(/Chrome blocked this site/g) || []).length, 1);
+  assert.doesNotMatch(check, /address bar/);
 });
 test('permissions.query listener auto-updates and retries on grant', () => {
   assert.match(page, /navigator\.permissions\.query/);

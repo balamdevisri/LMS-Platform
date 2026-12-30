@@ -162,7 +162,7 @@ function extractEducation(lines: string[], text: string): ResumeEducation[] {
     const line = stripBullet(pool[i]);
     if (!degreeRe.test(line)) continue;
     const [degreePart, institutionPart] = line.split(/\s[-–—]\s/);
-    const degree = degreePart.trim().slice(0, 90);
+    const degree = degreePart.replace(/^\s*education\s*[:–-]\s*/i, '').trim().slice(0, 90);
     const institution = (institutionPart || '').trim().slice(0, 90);
     const nearby = [line, pool[i + 1] || '', pool[i + 2] || ''].join(' ');
     const yearMatch = nearby.match(/\b(?:expected|graduating|graduation|passing\s+out|class\s+of)?\s*(20[2-9]\d)\b/i)
@@ -609,6 +609,17 @@ function personalQuestions(profile: ResumeProfile): InterviewQuestion[] {
   return out;
 }
 
+/** Nearby topics for a role, used after its main ones when there is no resume. */
+const EXTRA_TOPICS: Record<InterviewRole, string[]> = {
+  'ai-engineer': ['SQL', 'REST API', 'Git', 'Data Structures'],
+  frontend: ['Git', 'REST API', 'Firebase', 'Node.js'],
+  backend: ['DBMS', 'Git', 'Data Structures'],
+  'full-stack': ['Git', 'HTML', 'CSS', 'Firebase', 'TypeScript'],
+  'data-science': ['Data Structures', 'Git', 'DBMS'],
+  java: ['REST API', 'Git'],
+  python: ['Pandas', 'REST API', 'Git', 'DBMS'],
+};
+
 export function isResumeQuestionsCommand(text: string): boolean {
   const t = ` ${text.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ')} `;
   return /\b(ask|give|start|switch|change|move|next)\b[^.]{0,40}\b(resume|cv)\b/.test(t)
@@ -630,7 +641,7 @@ export function resumeFollowUp(current: InterviewQuestion, missingLabels: string
     education: `From ${ref}, give one subject you actually used in a project or job, with that example.`,
     strength: `You mentioned ${ref} in your resume. Tell one difficult situation where you used it, and the result.`,
     skill: `Your resume lists ${ref}. Where exactly did you use ${ref} in your work or project? Give that example.`,
-    role: `Give one real example from your resume for ${ref}, and the result.`,
+    role: `Give one real example of ${ref} from your studies or work, and the result.`,
   };
   return {
     ...current,
@@ -652,11 +663,6 @@ export function buildInterview(
   const hasResume = Boolean(profile.skills.length || profile.projects.length
     || profile.achievements?.length || profile.experience?.length
     || profile.education?.length || profile.strengths?.length);
-  if (!hasResume) {
-    return ROLE_QUESTIONS[role].map((item, i) => q('role', i, item)).slice(0, count);
-  }
-  // Resume present: EVERY question cites an exact resume item. No generic
-  // role-bank filler. Deeper variants of the same item fill longer plans.
   const skillPriority: Record<InterviewRole, string[]> = {
     'ai-engineer': ['RAG', 'LLM', 'Generative AI', 'Machine Learning', 'Python'],
     frontend: ['React', 'JavaScript', 'TypeScript', 'CSS', 'HTML'],
@@ -666,6 +672,18 @@ export function buildInterview(
     java: ['Java', 'SQL', 'DBMS', 'Data Structures'],
     python: ['Python', 'SQL', 'Data Structures', 'Machine Learning'],
   };
+  if (!hasResume) {
+    // Each role has four questions of its own. Its main topics fill the rest,
+    // so every level has the number of questions it promises.
+    const items = [...ROLE_QUESTIONS[role]];
+    for (const topic of [...skillPriority[role], ...EXTRA_TOPICS[role]]) {
+      const item = SKILL_QUESTIONS[topic];
+      if (item && !items.some((x) => x[1] === item[1])) items.push(item);
+    }
+    return items.slice(0, count).map((item, i) => q('role', i, item));
+  }
+  // Resume present: EVERY question cites an exact resume item. No generic
+  // role-bank filler. Deeper variants of the same item fill longer plans.
   const skills = [...profile.skills].sort((a, b) => {
     const rank = (x: string) => { const i = skillPriority[role].indexOf(x); return i === -1 ? 99 : i; };
     return rank(a) - rank(b);

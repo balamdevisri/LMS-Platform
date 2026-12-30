@@ -7,14 +7,16 @@ export type MediaErrorKind = 'denied' | 'no-device' | 'busy' | 'overconstrained'
 export interface MediaFailure { kind: MediaErrorKind; name: string; message: string }
 export type GetUserMedia = (c: MediaStreamConstraints) => Promise<MediaStream>;
 
-export function constraintAttempts(kind: MediaKind): MediaStreamConstraints[] {
+/** A chosen device is a wish, not a demand: if it is unplugged, another one is used. */
+export function constraintAttempts(kind: MediaKind, deviceId?: string): MediaStreamConstraints[] {
+  const chosen = deviceId ? { deviceId: { ideal: deviceId } } : {};
   if (kind === 'video') return [
-    { video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+    { video: { ...(deviceId ? chosen : { facingMode: { ideal: 'user' } }), width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
     { video: { facingMode: { ideal: 'user' } }, audio: false },
     { video: true, audio: false },
   ];
   return [
-    { video: false, audio: { echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true } } },
+    { video: false, audio: { ...chosen, echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true } } },
     { video: false, audio: true },
   ];
 }
@@ -40,10 +42,11 @@ export async function requestMediaWithFallback(
   kind: MediaKind,
   gum: GetUserMedia,
   secureContext = true,
+  { deviceId, timeoutMs = 10000 }: { deviceId?: string; timeoutMs?: number } = {},
 ): Promise<{ stream?: MediaStream; failure?: MediaFailure }> {
   if (!secureContext) return { failure: classifyMediaError(null, false) };
   let last: unknown = null;
-  for (const constraints of constraintAttempts(kind)) {
+  for (const constraints of constraintAttempts(kind, deviceId)) {
     try {
       const pending = gum(constraints);
       const stream = await Promise.race([
@@ -52,7 +55,7 @@ export async function requestMediaWithFallback(
           // If the device arrives after the timeout, stop it immediately.
           pending.then((late) => late.getTracks().forEach((t) => t.stop())).catch(() => undefined);
           reject(Object.assign(new Error('device timeout'), { name: 'AbortError' }));
-        }, 10000)),
+        }, timeoutMs)),
       ]);
       const tracks = kind === 'video' ? stream.getVideoTracks() : stream.getAudioTracks();
       if (tracks.length) return { stream };

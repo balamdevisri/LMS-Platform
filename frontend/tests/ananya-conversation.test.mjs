@@ -313,5 +313,5 @@ test('page wiring: general brain, memory, language, typed chat', () => {
   assert.ok(s.includes('replyLanguageStyle(transcript, mem)'));
   assert.ok(s.includes('checkAnanyaLlmConfigured()'));
   assert.ok(s.includes('Forget me'));
-  assert.ok(s.includes('nothing is uploaded'));
+  assert.ok(s.includes('on this device only'));
 });
