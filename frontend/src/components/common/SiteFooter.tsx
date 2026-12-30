@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUp, ArrowUpRight, BadgeCheck, Sparkles } from 'lucide-react';
+import { FooterWordmark } from './FooterWordmark';
 
 const COLUMNS: { heading: string; links: { label: string; to: string }[] }[] = [
   {
@@ -30,162 +31,17 @@ const COLUMNS: { heading: string; links: { label: string; to: string }[] }[] = [
   },
 ];
 
-/**
- * Aurora particle field behind the giant wordmark. Lightweight 2D canvas:
- * rising code-sparks with pointer repulsion. Pauses off-screen, caps DPR,
- * and renders a single static frame for prefers-reduced-motion.
- */
-const AuroraSparks: React.FC = () => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0;
-    let running = false;
-    let width = 0;
-    let height = 0;
-    const pointer = { x: -9999, y: -9999 };
-
-    type Spark = { x: number; y: number; r: number; vy: number; phase: number; hue: number; glyph: string | null };
-    let sparks: Spark[] = [];
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(110, Math.floor(width / 14));
-      sparks = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: 0.6 + Math.random() * 1.9,
-        vy: 0.12 + Math.random() * 0.45,
-        phase: Math.random() * Math.PI * 2,
-        hue: 185 + Math.random() * 115, // cyan -> blue -> violet -> magenta aurora
-        glyph: Math.random() < 0.16 ? ['</>', '{ }', ';', '()', '=>', '#'][Math.floor(Math.random() * 6)] : null,
-      }));
-    };
-
-    const draw = (t: number) => {
-      ctx.clearRect(0, 0, width, height);
-      for (const s of sparks) {
-        s.y -= s.vy;
-        s.x += Math.sin(t / 1600 + s.phase) * 0.25;
-        const dx = s.x - pointer.x;
-        const dy = s.y - pointer.y;
-        const dist2 = dx * dx + dy * dy;
-        if (dist2 < 14400) {
-          const dist = Math.sqrt(dist2) || 1;
-          const force = (120 - dist) / 120;
-          s.x += (dx / dist) * force * 2.4;
-          s.y += (dy / dist) * force * 2.4;
-        }
-        if (s.y < -4) {
-          s.y = height + 4;
-          s.x = Math.random() * width;
-        }
-        const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 900 + s.phase));
-        if (s.glyph) {
-          ctx.font = `600 ${10 + s.r * 4}px ui-monospace, monospace`;
-          ctx.fillStyle = `hsla(${s.hue}, 95%, 78%, ${0.5 * twinkle})`;
-          ctx.shadowColor = `hsla(${s.hue}, 95%, 65%, 0.8)`;
-          ctx.shadowBlur = 10;
-          ctx.fillText(s.glyph, s.x, s.y);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${s.hue}, 95%, 72%, ${0.55 * twinkle})`;
-        ctx.shadowColor = `hsla(${s.hue}, 95%, 65%, 0.8)`;
-        ctx.shadowBlur = 8;
-        ctx.fill();
-      }
-      ctx.shadowBlur = 0;
-      if (running && !reduced) raf = requestAnimationFrame(draw);
-    };
-
-    const start = () => {
-      if (running) return;
-      running = true;
-      raf = requestAnimationFrame(draw);
-    };
-    const stop = () => {
-      running = false;
-      cancelAnimationFrame(raf);
-    };
-
-    resize();
-    if (reduced) {
-      draw(0);
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (reduced) return;
-        if (entries.some((e) => e.isIntersecting)) start();
-        else stop();
-      },
-      { threshold: 0.02 }
-    );
-    observer.observe(canvas);
-
-    const onResize = () => {
-      resize();
-      if (reduced) draw(0);
-    };
-    const onPointer = (e: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
-    };
-    const onLeave = () => {
-      pointer.x = -9999;
-      pointer.y = -9999;
-    };
-    window.addEventListener('resize', onResize);
-    canvas.parentElement?.addEventListener('pointermove', onPointer);
-    canvas.parentElement?.addEventListener('pointerleave', onLeave);
-
-    return () => {
-      stop();
-      observer.disconnect();
-      window.removeEventListener('resize', onResize);
-      canvas.parentElement?.removeEventListener('pointermove', onPointer);
-      canvas.parentElement?.removeEventListener('pointerleave', onLeave);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
-};
-
 export const SiteFooter: React.FC = () => {
   const year = new Date().getFullYear();
   return (
     <footer className="relative overflow-hidden bg-[#04070f] text-slate-300">
-      {/* Aurora horizon glow + faint engineering grid (KaizenQ signature) */}
+      {/* Soft blue light rising from the bottom */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(60% 45% at 50% 108%, rgba(37,99,235,0.32), transparent 70%), radial-gradient(38% 32% at 12% 0%, rgba(34,211,238,0.10), transparent 70%), radial-gradient(38% 32% at 88% 0%, rgba(99,102,241,0.12), transparent 70%)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.13] [mask-image:linear-gradient(to_bottom,transparent,black_30%,black_75%,transparent)]"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(125,211,252,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(125,211,252,0.35) 1px, transparent 1px)',
-          backgroundSize: '56px 56px',
+            'radial-gradient(60% 45% at 50% 108%, rgba(37,99,235,0.32), transparent 70%)',
         }}
       />
       <div
@@ -201,7 +57,7 @@ export const SiteFooter: React.FC = () => {
               <Link to="/" className="group/logo relative inline-flex items-center gap-3.5" aria-label="KaizenQ home">
                 <span className="kq-logo-orb relative flex h-14 w-14 shrink-0 items-center justify-center">
                   <span aria-hidden="true" className="kq-logo-orbit pointer-events-none absolute -inset-2.5 rounded-full border border-dashed border-cyan-300/35">
-                    <span className="absolute -top-[3px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-fuchsia-300 shadow-[0_0_8px_rgba(232,121,249,0.95)]" />
+                    <span className="absolute -top-[3px] left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-cyan-300 shadow-[0_0_8px_rgba(103,232,249,0.95)]" />
                   </span>
                   <span aria-hidden="true" className="kq-logo-ring absolute inset-0 rounded-[18px]" />
                   <span
@@ -244,7 +100,7 @@ export const SiteFooter: React.FC = () => {
               <br />
               <Link
                 to="/courses"
-                className="bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 bg-clip-text text-transparent underline decoration-cyan-400/40 decoration-2 underline-offset-8 transition hover:decoration-cyan-300"
+                className="bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent underline decoration-cyan-400/40 decoration-2 underline-offset-8 transition hover:decoration-cyan-300"
               >
                 Evolve with KaizenQ
                 <ArrowUpRight className="ml-1 inline h-8 w-8 align-baseline text-cyan-300" />
@@ -259,7 +115,7 @@ export const SiteFooter: React.FC = () => {
             <p aria-hidden="true" className="mt-6 font-mono text-[13px] text-slate-500">
               <span className="text-cyan-300">kaizenq@shaivika</span>
               <span className="text-slate-400">:~$</span> npm run{' '}
-              <span className="text-fuchsia-300">future</span>
+              <span className="text-sky-300">future</span>
               <span className="kq-caret ml-1 inline-block h-3.5 w-[7px] translate-y-[3px] bg-cyan-300" />
             </p>
 
@@ -298,73 +154,7 @@ export const SiteFooter: React.FC = () => {
 
       </div>
 
-      {/* Giant aurora wordmark band */}
-      <div
-        role="img"
-        aria-label="KaizenQ"
-        className="group relative flex h-[clamp(150px,21vw,340px)] select-none items-end justify-center overflow-hidden"
-      >
-        <AuroraSparks />
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-40"
-          viewBox="0 0 1200 320"
-          preserveAspectRatio="none"
-          fill="none"
-        >
-          <path d="M0 250 H320 L380 190 H760 L820 130 H1200" stroke="rgba(34,211,238,0.35)" strokeWidth="1.5" />
-          <path d="M0 90 H240 L300 150 H640 L700 210 H1200" stroke="rgba(167,139,250,0.30)" strokeWidth="1.5" />
-          <circle cx="380" cy="190" r="4" fill="#22d3ee" />
-          <circle cx="820" cy="130" r="4" fill="#e879f9" />
-          <circle cx="300" cy="150" r="4" fill="#818cf8" />
-          <circle cx="700" cy="210" r="4" fill="#38bdf8" />
-        </svg>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-[-0.05em] whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent blur-[14px] transition-[filter] duration-700 group-hover:blur-[9px]"
-          style={{
-            backgroundImage:
-              'linear-gradient(180deg, rgba(103,232,249,0.95), rgba(59,130,246,0.75) 45%, rgba(168,85,247,0.45) 80%, rgba(236,72,153,0.12))',
-            WebkitBackgroundClip: 'text',
-            backgroundClip: 'text',
-          }}
-        >
-          KAIZENQ
-        </span>
-        <span
-          aria-hidden="true"
-          className="kq-footer-wordmark pointer-events-none absolute bottom-[-0.02em] z-10 whitespace-nowrap text-[clamp(4.5rem,15.5vw,17rem)] font-black leading-none tracking-[-0.02em] text-transparent"
-          style={{
-            backgroundImage:
-              'linear-gradient(100deg, #a5f3fc 0%, #22d3ee 18%, #3b82f6 42%, #8b5cf6 68%, #e879f9 88%, #a5f3fc 100%)',
-            backgroundSize: '220% 100%',
-            WebkitBackgroundClip: 'text',
-            backgroundClip: 'text',
-            WebkitTextStroke: '1px rgba(186,230,253,0.35)',
-          }}
-        >
-          KAIZEN
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 100 118"
-            className="relative z-20 -mb-[0.04em] ml-[0.01em] inline-block h-[0.78em] w-[0.66em] align-baseline drop-shadow-[0_0_18px_rgba(232,121,249,0.55)]"
-          >
-            <defs>
-              <linearGradient id="kq-q-grad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#67e8f9" />
-                <stop offset="45%" stopColor="#818cf8" />
-                <stop offset="100%" stopColor="#e879f9" />
-              </linearGradient>
-            </defs>
-            <circle cx="48" cy="52" r="38" fill="none" stroke="url(#kq-q-grad)" strokeWidth="17" />
-            <line x1="58" y1="72" x2="94" y2="112" stroke="url(#kq-q-grad)" strokeWidth="17" strokeLinecap="round" />
-          </svg>
-        </span>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-1/6 bg-gradient-to-t from-[#04070f]/70 to-transparent"
-        />
-      </div>
+      <FooterWordmark />
 
       {/* Legal bar — complete bottom */}
       <div className="relative border-t border-slate-400/15 bg-[#03060d]/80">
@@ -398,9 +188,8 @@ export const SiteFooter: React.FC = () => {
           50% { background-position: 100% 50%; }
           100% { background-position: 0% 50%; }
         }
-        .kq-footer-wordmark { animation: kq-footer-shine 9s ease-in-out infinite; }
         .kq-logo-text {
-          background-image: linear-gradient(100deg, #f0f9ff 0%, #67e8f9 30%, #60a5fa 55%, #a78bfa 80%, #f0f9ff 100%);
+          background-image: linear-gradient(100deg, #f0f9ff 0%, #67e8f9 30%, #60a5fa 55%, #38bdf8 80%, #f0f9ff 100%);
           background-size: 220% 100%;
           -webkit-background-clip: text;
           background-clip: text;
@@ -409,7 +198,7 @@ export const SiteFooter: React.FC = () => {
           filter: drop-shadow(0 0 14px rgba(56,189,248,0.35));
         }
         .kq-logo-ring {
-          background: conic-gradient(from var(--kq-angle, 0deg), #22d3ee, #3b82f6, #8b5cf6, #e879f9, #22d3ee);
+          background: conic-gradient(from var(--kq-angle, 0deg), #22d3ee, #3b82f6, #2563eb, #38bdf8, #22d3ee);
           animation: kq-logo-spin 5s linear infinite;
           filter: drop-shadow(0 0 12px rgba(59,130,246,0.55));
         }
@@ -430,7 +219,7 @@ export const SiteFooter: React.FC = () => {
           85%, 100% { left: 130%; }
         }
         @media (prefers-reduced-motion: reduce) {
-          .kq-footer-wordmark, .kq-logo-text, .kq-logo-ring, .kq-logo-orb, .kq-logo-shine, .kq-logo-orbit { animation: none; }
+          .kq-logo-text, .kq-logo-ring, .kq-logo-orb, .kq-logo-shine, .kq-logo-orbit { animation: none; }
         }
       `}</style>
     </footer>
