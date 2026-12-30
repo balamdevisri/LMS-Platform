@@ -161,7 +161,7 @@ function extractEducation(lines: string[], text: string): ResumeEducation[] {
     const line = stripBullet(pool[i]);
     if (!degreeRe.test(line)) continue;
     const [degreePart, institutionPart] = line.split(/\s[-–—]\s/);
-    const degree = degreePart.trim().slice(0, 90);
+    const degree = degreePart.replace(/^\s*education\s*[:–-]\s*/i, '').trim().slice(0, 90);
     const institution = (institutionPart || '').trim().slice(0, 90);
     const nearby = [line, pool[i + 1] || '', pool[i + 2] || ''].join(' ');
     const yearMatch = nearby.match(/\b(?:expected|graduating|graduation|passing\s+out|class\s+of)?\s*(20[2-9]\d)\b/i)
@@ -608,6 +608,17 @@ function personalQuestions(profile: ResumeProfile): InterviewQuestion[] {
   return out;
 }
 
+/** Nearby topics for a role, used after its main ones. */
+const EXTRA_TOPICS: Record<InterviewRole, string[]> = {
+  'ai-engineer': ['SQL', 'REST API', 'Git', 'Data Structures'],
+  frontend: ['Git', 'REST API', 'Firebase', 'Node.js'],
+  backend: ['DBMS', 'Git', 'Data Structures'],
+  'full-stack': ['Git', 'HTML', 'CSS', 'Firebase', 'TypeScript'],
+  'data-science': ['Data Structures', 'Git', 'DBMS'],
+  java: ['REST API', 'Git'],
+  python: ['Pandas', 'REST API', 'Git', 'DBMS'],
+};
+
 export function buildInterview(
   role: InterviewRole,
   level: InterviewLevel,
@@ -665,6 +676,16 @@ export function buildInterview(
     if (picked.length >= count) break;
     picked.push(question);
   }
+  // A short or missing resume leaves gaps: fill them with the main topics of
+  // the role, so every level has the number of questions it promises.
+  const used = new Set(picked.map((x) => x.question));
+  const roleTopics = [...skillPriority[role], ...EXTRA_TOPICS[role]];
+  roleTopics.forEach((skill, i) => {
+    const item = SKILL_QUESTIONS[skill];
+    if (!item || picked.length >= count || used.has(item[1])) return;
+    used.add(item[1]);
+    picked.push(q('role', roleQs.length + i, item));
+  });
   return picked.slice(0, count);
 }
 

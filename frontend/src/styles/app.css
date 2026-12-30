@@ -9,6 +9,7 @@
 @source "../pages/dashboard";
 @source "../components/admin";
 @source "../components/dashboard";
+@source "../components/interviewer";
 @source "../layouts/DashboardLayout.tsx";
 @theme {
   --color-primary: var(--color-primary);
