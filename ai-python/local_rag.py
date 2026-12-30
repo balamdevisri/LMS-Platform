@@ -85,7 +85,10 @@ def local_rag_stats() -> dict[str, Any]:
         _log.exception("index build failed")
     return dict(_stats)
 
-_GREETING = re.compile(r"^((hi|hello|hey|namaste|good (morning|afternoon|evening))[\s,]+)?(hi|hello|hey|namaste|good (morning|afternoon|evening)|bagunnava|bagunnara|ela unnav\w*|how are you|thinnava|tinnava)[\s!?.]*$", re.I)
+# Optional tutor name: "hello Ananya", "hello Ananya, ela unnav?" and
+# "Ananya hello" are greetings, not lesson searches (2026-12-30 audit:
+# that exact Telugish greeting retrieved a C string lesson).
+_GREETING = re.compile(r"^((hi|hello|hey|namaste|good (morning|afternoon|evening))[\s,]+)?(ananya[\s,]+)?(hi|hello|hey|namaste|good (morning|afternoon|evening)|bagunnava|bagunnara|ela unnav\w*|how are you|thinnava|tinnava|ananya)[\s!?.]*$", re.I)
 _LIVE_DATA = re.compile(r"\b(today|live|latest|current)\b.*\b(score|news|weather|price|match|stock)\b|\b(score|news|weather|price)\b.*\b(today|live|now)\b", re.I)
 _FOLLOWUP = re.compile(r"^(explain (more|simply|again)|more|why|how|example|give (an )?example|in simple words|artham kaledu|cheppu|continue)[\s!?.]*$", re.I)
 

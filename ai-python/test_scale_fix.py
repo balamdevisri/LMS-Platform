@@ -64,14 +64,17 @@ def test_grounded_local_answer_is_cached_and_served():
 
 
 def test_ungrounded_and_fallback_answers_never_cached():
-    key = tg.cache_key(_req())
+    # Unique question: earlier tests cache the default _req() key, and a
+    # rejected put must be judged on a key with no prior grounded entry.
+    req = _req(question="What is an ungrounded audit topic?")
+    key = tg.cache_key(req)
     for bad in (_grounded() | {"grounded": False},
                 _grounded() | {"sources": []},
                 _grounded(provider="gemini"),
                 _grounded(provider="kaizenq-rag-local"),
                 _grounded() | {"answer": ""}):
-        assert tg.cache_put(key, bad, _req()) is False
-        assert tg.cache_get(key, _req(), firestore=False) is None
+        assert tg.cache_put(key, bad, req) is False
+        assert tg.cache_get(key, req, firestore=False) is None
 
 
 def test_gemini_rag_cached_only_from_context_free_request():
