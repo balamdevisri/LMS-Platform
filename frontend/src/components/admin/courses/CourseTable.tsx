@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CourseCover } from '@/components/courses/CourseCover';
 import {
   Copy,
   Edit,
@@ -160,11 +161,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
                 >
                   <td className="py-3.5 px-5">
                     <div className="flex items-center gap-3 min-w-0">
-                      {course.thumbnail ? (
-                        <img src={course.thumbnail} alt="" loading="lazy" className="h-11 w-16 shrink-0 rounded-lg object-cover border border-slate-200 dark:border-slate-700" />
-                      ) : (
-                        <span className="h-11 w-16 shrink-0 rounded-lg bg-gradient-to-br from-sky-500 to-violet-600" aria-hidden="true" />
-                      )}
+                      <CourseCover course={course} compact className="h-11 w-16 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700" />
                       <div className="min-w-0">
                     <div className="font-bold text-slate-900 dark:text-white line-clamp-1">
                       {course.title}
@@ -252,7 +249,7 @@ export const CourseTable: React.FC<CourseTableProps> = ({
               key={rowKey}
               className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs"
             >
-              {course.thumbnail && <img src={course.thumbnail} alt="" loading="lazy" className="h-32 w-full rounded-xl object-cover" />}
+              <CourseCover course={course} compact className="aspect-video w-full rounded-xl" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-2">

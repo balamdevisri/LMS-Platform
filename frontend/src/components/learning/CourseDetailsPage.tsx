@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { CourseCover } from '@/components/courses/CourseCover';
 import { useNavigate } from 'react-router-dom';
 import {
   Star,
@@ -314,13 +315,7 @@ export const CourseDetailsPage: React.FC<CourseDetailsProps> = ({
             {/* Right Summary Card (Desktop) */}
             <div className="lg:col-span-4">
               <div className="p-5 rounded-2xl bg-white dark:bg-[#111827] border border-[#E5E7EB] dark:border-[#25324A] shadow-sm space-y-5">
-                <div className="aspect-video rounded-xl overflow-hidden bg-[#F8FAFC] dark:bg-[#172033] border border-[#E5E7EB] dark:border-[#25324A]">
-                  <img loading="lazy" decoding="async"
-                    src={course.thumbnail}
-                    alt={course.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+                <CourseCover course={course} compact className="aspect-video w-full rounded-xl border border-[#E5E7EB] dark:border-[#25324A]" />
 
                 <div className="space-y-3 text-xs">
                   {isPaid && (
