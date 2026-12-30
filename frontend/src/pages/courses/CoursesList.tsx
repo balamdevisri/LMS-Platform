@@ -153,14 +153,16 @@ export const CoursesList: React.FC = () => {
     }
 
     if (searchQuery.trim()) {
-      const term = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (c) =>
-          c.title.toLowerCase().includes(term) ||
-          (c.shortDescription && c.shortDescription.toLowerCase().includes(term)) ||
-          (c.description && c.description.toLowerCase().includes(term)) ||
-          (c.category && c.category.toLowerCase().includes(term))
-      );
+      // Token search: every word must match somewhere, so "python oops"
+      // and "react hooks" find courses instead of needing the exact phrase.
+      const terms = searchQuery.toLowerCase().trim().split(/\s+/);
+      list = list.filter((c) => {
+        const haystack = [
+          c.title, c.shortDescription, c.description, c.category,
+          ...(c.skills || []), ...(c.tags || []),
+        ].filter(Boolean).join(' ').toLowerCase();
+        return terms.every((term) => haystack.includes(term));
+      });
     }
 
     if (sortBy === 'price-asc') {
