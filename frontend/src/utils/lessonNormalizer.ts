@@ -139,8 +139,8 @@ export function formatCanonicalLessonMarkdown(raw: string | null | undefined): s
 
   // Answer formatting: Ensure Answer: / Explanation: have clean bold tags and blank lines
   text = text.replace(/(\?|[a-zA-Z0-9])[ \t]+(Answer\s*:|Ans\s*:)/gi, '$1\n\n**Answer:**\n\n');
-  text = text.replace(/^[ \t]*(?!\*\*)(?:Answer|Ans)\s*[:\s—–-]+/gim, '\n\n**Answer:**\n\n');
-  text = text.replace(/^[ \t]*(?!\*\*)Explanation\s*[:\s—–-]+/gim, '\n\n**Explanation:**\n\n');
+  text = text.replace(/^[ \t]*(?!\*\*)(?:Answer|Ans)(?:[ \t]*[:—–-][:\s—–-]*|[ \t]*\n\s*)/gim, '\n\n**Answer:**\n\n');
+  text = text.replace(/^[ \t]*(?!\*\*)Explanation(?:[ \t]*[:—–-][:\s—–-]*|[ \t]*\n\s*)/gim, '\n\n**Explanation:**\n\n');
 
   // 11. Format Practice Programs & Tasks
   text = text.replace(/^[ \t]*(?!\*\*)Program[ \t]+(\d+)\b[:\s—–-]*([^\n]*)$/gim, (_match, num, rest) => {
@@ -253,17 +253,28 @@ export function stripDuplicateLessonTitle(
  */
 export function sanitizeLessonContent(input: string | null | undefined): string {
   if (!input) return '';
-  let clean = String(input);
+
+  // Code samples are always shown as text, never as HTML, so they stay exactly as written.
+  // Without this, `textContent = '...'` lost its end and `<script src>` examples disappeared.
+  return String(input)
+    .split(/(^[ \t]*```[^\n]*\n[\s\S]*?^[ \t]*```[ \t]*$|`[^`\n]+`)/gm)
+    .map((part, index) => (index % 2 ? part : stripUnsafeHtml(part)))
+    .join('')
+    .trim();
+}
+
+function stripUnsafeHtml(text: string): string {
+  let clean = text;
 
   // Strip executable HTML tags & event handlers
   clean = clean.replace(/<script\b[^<]*>([\s\S]*?)<\/script>/gi, '');
   clean = clean.replace(/<iframe\b[^<]*>([\s\S]*?)<\/iframe>/gi, '');
   clean = clean.replace(/<object\b[^<]*>([\s\S]*?)<\/object>/gi, '');
   clean = clean.replace(/<embed\b[^<]*>([\s\S]*?)<\/embed>/gi, '');
-  clean = clean.replace(/on\w+\s*=\s*["'][^"']*["']/gi, '');
+  clean = clean.replace(/\bon\w+\s*=\s*["'][^"']*["']/gi, '');
   clean = clean.replace(/javascript:[^\s"']+/gi, '');
 
-  return clean.trim();
+  return clean;
 }
 
 /**
