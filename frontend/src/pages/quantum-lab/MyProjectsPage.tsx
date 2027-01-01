@@ -10,7 +10,6 @@ import {
   updateLabProject,
   type LabProjectRecord,
 } from '@/services/labProjectService';
-import { PRESETS } from '@/quantum/presets';
 import { encodeCircuitParam } from '@/quantum/share';
 import { SCHEMATIC_STORAGE_KEY } from '@/pages/electronics/CircuitDesignerPage';
 
@@ -32,14 +31,6 @@ export const MyProjectsPage: React.FC = () => {
     void load();
   }, []);
 
-  const createQuantumProject = async () => {
-    const title = newTitle.trim() || `Quantum Circuit ${projects.length + 1}`;
-    try {
-      await saveLabProject({ title, type: 'quantum', data: { bits: PRESETS[0].bs, steps: PRESETS[0].seq } });
-      setNewTitle(''); toast.success('Quantum project saved.'); await load();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Project save failed. Please try again.'); }
-  };
-
   const saveCurrentSchematic = async () => {
     let data: Record<string, unknown> = { components: [], wires: [] };
     try {
@@ -52,25 +43,31 @@ export const MyProjectsPage: React.FC = () => {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Project save failed. Please try again.'); }
   };
 
-  const handleDuplicate = async (proj: LabProjectRecord) => {
-    await saveLabProject({
-      title: `${proj.title} (Copy)`,
-      type: proj.type,
-      data: proj.data,
-      isPublic: false,
-    });
+  /** Run a change, then reload. Failures are shown, never swallowed. */
+  const change = async (work: () => Promise<unknown>, failed: string) => {
+    try {
+      await work();
+    } catch {
+      toast.error(failed);
+    }
     await load();
   };
 
-  const handleToggleShare = async (proj: LabProjectRecord) => {
-    await updateLabProject(proj, { isPublic: !proj.isPublic });
-    await load();
-  };
+  const handleDuplicate = (proj: LabProjectRecord) =>
+    change(
+      () => saveLabProject({ title: `${proj.title} (Copy)`, type: proj.type, data: proj.data }),
+      'The project could not be duplicated. Please try again.'
+    );
 
-  const handleDelete = async (proj: LabProjectRecord) => {
-    if (!window.confirm(`Delete project "${proj.title}"?`)) return;
-    await deleteLabProject(proj);
-    await load();
+  const handleToggleShare = (proj: LabProjectRecord) =>
+    change(
+      () => updateLabProject(proj, { isPublic: !proj.isPublic }),
+      'The sharing setting could not be changed. Please try again.'
+    );
+
+  const handleDelete = (proj: LabProjectRecord) => {
+    if (!window.confirm(`Delete project "${proj.title}"? This cannot be undone.`)) return;
+    void change(() => deleteLabProject(proj), 'The project could not be deleted. Please try again.');
   };
 
   return (
@@ -84,23 +81,24 @@ export const MyProjectsPage: React.FC = () => {
             My Lab Projects
           </h1>
           <p className="text-xs text-slate-600 dark:text-slate-300 font-mono">
-            Storage mode: {source === 'firestore' ? 'Firestore Cloud Sync' : 'Local Browser Workspace (sign in to cloud sync)'}
+            {source === 'firestore' ? 'Saved in your account.' : 'Saved in this browser only. Sign in to keep projects in your account.'}
           </p>
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to="/quantum-lab/quantum/circuit-studio" className="ql-btn ql-btn-primary ql-focus px-3 py-2 text-xs">
+          <Plus className="w-3.5 h-3.5" /> New quantum circuit
+        </Link>
         <input
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
-          placeholder="New project name…"
+          placeholder="Schematic name"
+          aria-label="Schematic name"
           className="ql-focus flex-1 min-w-[180px] max-w-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900 text-xs"
         />
-        <button type="button" onClick={createQuantumProject} className="ql-btn ql-btn-primary ql-focus px-3 py-2 text-xs">
-          <Plus className="w-3.5 h-3.5" /> Save Bell Quantum Starter
-        </button>
         <button type="button" onClick={saveCurrentSchematic} className="ql-btn ql-btn-surface ql-focus px-3 py-2 text-xs">
-          <Plus className="w-3.5 h-3.5" /> Snapshot Active Schematic
+          <Plus className="w-3.5 h-3.5" /> Save open schematic
         </button>
       </div>
 
@@ -109,7 +107,7 @@ export const MyProjectsPage: React.FC = () => {
       ) : projects.length === 0 ? (
         <div className="py-10 text-center space-y-2 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
           <p className="text-sm font-semibold">No saved projects yet</p>
-          <p className="text-xs text-slate-500">Use the buttons above to save your first Quantum or Electronics project.</p>
+          <p className="text-xs text-slate-500">Build a circuit in Circuit Studio and choose Save, or save the schematic you have open.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -117,7 +115,7 @@ export const MyProjectsPage: React.FC = () => {
             const qData = p.type === 'quantum' ? (p.data as { bits?: number[]; steps?: any[] }) : null;
             const openHref =
               p.type === 'quantum' && qData?.bits && qData?.steps
-                ? `/quantum-lab/quantum/circuit-studio?c=${encodeURIComponent(encodeCircuitParam(qData.bits, qData.steps))}`
+                ? `/quantum-lab/quantum/circuit-studio?c=${encodeURIComponent(encodeCircuitParam(qData.bits, qData.steps))}&project=${encodeURIComponent(p.id)}`
                 : '/quantum-lab/electronics/circuit-designer';
             return (
               <div key={p.id} className="p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/55 dark:bg-slate-950/40 space-y-3">

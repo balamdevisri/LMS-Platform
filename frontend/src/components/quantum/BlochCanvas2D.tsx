@@ -7,6 +7,8 @@ interface BlochCanvas2DProps {
   isDark: boolean;
   autoRotate: boolean;
   selected?: boolean;
+  /** Width in pixels; phones get a little less. */
+  size?: number;
   onSelect?: () => void;
   onDropGate?: (gate: string) => void;
 }
@@ -18,6 +20,7 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
   isDark,
   autoRotate,
   selected,
+  size = 255,
   onSelect,
   onDropGate,
 }) => {
@@ -31,13 +34,13 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
   isDarkRef.current = isDark;
   const [dragOver, setDragOver] = useState(false);
 
-  const orbitRef = useRef({ yaw: 0.65, tilt: 0.42, dragging: false, lastX: 0, lastY: 0 });
+  const orbitRef = useRef({ yaw: -0.5, tilt: 0.3, dragging: false, lastX: 0, lastY: 0 });
 
   const isMobile =
     typeof window !== 'undefined' &&
     (window.matchMedia('(max-width: 768px)').matches ||
       window.matchMedia('(pointer: coarse)').matches);
-  const cssSize = isMobile ? 210 : 255;
+  const cssSize = isMobile ? Math.min(210, Math.max(150, size)) : size;
 
   useEffect(() => {
     const cv = ref.current;
@@ -58,6 +61,7 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
     let raf = 0;
     let running = false;
     let last = 0;
+    let drawnKey = '';
 
     const draw = (t: number) => {
       if (!running) return;
@@ -71,6 +75,11 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
       }
 
       const target = vecRef.current;
+      // Nothing moved since the last frame: skip the repaint.
+      const key = `${target.join()}|${orbitRef.current.yaw}|${orbitRef.current.tilt}|${isDarkRef.current}`;
+      const settled = cur.current.every((v, i) => Math.abs(v - target[i]) < 0.001);
+      if (settled && key === drawnKey) return;
+      drawnKey = key;
       cur.current = cur.current.map((v, i) => v + (target[i] - v) * lerp) as [
         number,
         number,
@@ -89,8 +98,9 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
       const proj = (x: number, y: number, z: number) => {
         const xr = x * Math.cos(ang) - y * Math.sin(ang);
         const yr = x * Math.sin(ang) + y * Math.cos(ang);
-        const y2 = yr * Math.cos(tilt) - z * Math.sin(tilt);
-        const z2 = yr * Math.sin(tilt) + z * Math.cos(tilt);
+        // Camera looks slightly down: +z (|0⟩) is up, +y points away from the viewer.
+        const y2 = z * Math.cos(tilt) + yr * Math.sin(tilt);
+        const z2 = z * Math.sin(tilt) - yr * Math.cos(tilt);
         const s = R * (1 + z2 * 0.12);
         return [cx + xr * s, cy - y2 * s, z2] as const;
       };
@@ -231,6 +241,7 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
       if (!running && !document.hidden) {
         running = true;
         last = 0;
+        drawnKey = '';
         raf = requestAnimationFrame(draw);
       }
     };
@@ -310,6 +321,9 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
             Math.min(1.35, orbitRef.current.tilt + dy * 0.012)
           );
         }}
+        onPointerCancel={() => {
+          orbitRef.current.dragging = false;
+        }}
         onPointerUp={(e) => {
           orbitRef.current.dragging = false;
           try {
@@ -320,7 +334,7 @@ export const BlochCanvas2D: React.FC<BlochCanvas2DProps> = ({
           width: `min(${cssSize}px, 72vw)`,
           height: 'auto',
           aspectRatio: '1',
-          touchAction: 'none',
+          touchAction: 'pan-y',
         }}
         className="block cursor-grab active:cursor-grabbing select-none"
         aria-label={`Interactive 3D Bloch sphere ${label}. Drop a gate here to apply it.`}

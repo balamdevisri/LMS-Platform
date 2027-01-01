@@ -1,6 +1,7 @@
 import { add, bitAt, c, conj, mul, scale } from './complex.ts';
+import { applyStep, initialState } from './engine.ts';
 import { GATES } from './gates.ts';
-import type { C, NoiseConfig, ReducedQubitState } from './types.ts';
+import type { C, NoiseConfig, ReducedQubitState, Step } from './types.ts';
 
 export type DensityMatrix = C[][];
 
@@ -103,6 +104,32 @@ export function applyNoiseChannel(
     { weight: p / 3, mat: yRho },
     { weight: p / 3, mat: zRho },
   ]);
+}
+
+const dagger = (m: DensityMatrix): DensityMatrix =>
+  m.map((_, r) => m.map((row) => conj(row[r])));
+
+/** U·M for a circuit step, applied to every column of M. */
+function applyStepToColumns(m: DensityMatrix, step: Step, n: number): DensityMatrix {
+  const columns = m.map((_, col) => applyStep(m.map((row) => row[col]), step, n));
+  return m.map((_, r) => columns.map((column) => column[r]));
+}
+
+/**
+ * Density matrix of the circuit with the noise channel applied after every
+ * gate, on the qubits that gate touched. Longer circuits therefore lose more.
+ */
+export function noisyDensity(bits: number[], steps: Step[], noise: NoiseConfig): DensityMatrix {
+  const n = bits.length;
+  let rho = densityFromStateVector(initialState(bits));
+  for (const step of steps) {
+    // (UρU†) = U·(Uρ)† because ρ is Hermitian
+    rho = applyStepToColumns(dagger(applyStepToColumns(rho, step, n)), step, n);
+    for (const q of [step.q, step.a, step.b, step.c]) {
+      if (q !== undefined) rho = applyNoiseChannel(rho, q, n, noise);
+    }
+  }
+  return rho;
 }
 
 export function reducedFromDensity(rho: DensityMatrix, q: number, n: number): ReducedQubitState {

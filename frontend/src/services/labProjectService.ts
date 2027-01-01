@@ -31,6 +31,9 @@ function writeLocal(items: LabProjectRecord[]) {
   } catch (e) { throw new Error('Could not save project locally. Browser storage may be full.'); }
 }
 
+/** True when a project is stored only in this browser, not in the account. */
+export const isLocalProject = (id: string): boolean => readLocal().some((p) => p.id === id);
+
 function collectionFor(type: LabProjectType): 'quantumLabProjects' | 'electronicsProjects' {
   return type === 'quantum' ? 'quantumLabProjects' : 'electronicsProjects';
 }
@@ -44,8 +47,15 @@ export async function listLabProjects(): Promise<{ items: LabProjectRecord[]; so
         getDocs(query(collection(db, 'quantumLabProjects'), where('userId', '==', uid), limit(20))),
         getDocs(query(collection(db, 'electronicsProjects'), where('userId', '==', uid), limit(20))),
       ]);
-      const items = [...qSnap.docs, ...eSnap.docs]
-        .map((d) => ({ id: d.id, ...(d.data() as Omit<LabProjectRecord, 'id'>) }))
+      const cloud = [...qSnap.docs, ...eSnap.docs].map((d) => ({
+        ...(d.data() as Omit<LabProjectRecord, 'id'>),
+        id: d.id,
+      }));
+      // Projects that could only be saved in this browser must stay visible.
+      const local = readLocal().filter(
+        (p) => (p.userId === uid || p.userId === 'local-guest') && !cloud.some((c) => c.id === p.id)
+      );
+      const items = [...cloud, ...local]
         .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
       return { items, source: 'firestore' };
     } catch {
@@ -81,7 +91,9 @@ export async function saveLabProject(input: {
       const { doc, setDoc } = await import('firebase/firestore');
       await setDoc(doc(db, collectionFor(input.type), id), record);
       return record;
-    } catch {}
+    } catch {
+      // Keep the student's work: fall through to this browser (see isLocalProject).
+    }
   }
 
   const local = [record, ...readLocal()];
@@ -100,12 +112,11 @@ export async function updateLabProject(
     updatedAt: new Date().toISOString(),
   };
 
-  if (db && firebaseAuth?.currentUser?.uid === project.userId) {
-    try {
-      const { doc, setDoc } = await import('firebase/firestore');
-      await setDoc(doc(db, collectionFor(project.type), project.id), updated, { merge: true });
-      return updated;
-    } catch {}
+  // Cloud errors reach the caller, so a failed change is never reported as saved.
+  if (db && firebaseAuth?.currentUser?.uid === project.userId && !isLocalProject(project.id)) {
+    const { doc, setDoc } = await import('firebase/firestore');
+    await setDoc(doc(db, collectionFor(project.type), project.id), updated, { merge: true });
+    return updated;
   }
 
   const local = readLocal().map((p) => (p.id === project.id ? updated : p));
@@ -114,11 +125,10 @@ export async function updateLabProject(
 }
 
 export async function deleteLabProject(project: LabProjectRecord): Promise<void> {
-  if (db && firebaseAuth?.currentUser?.uid === project.userId) {
-    try {
-      const { doc, deleteDoc } = await import('firebase/firestore');
-      await deleteDoc(doc(db, collectionFor(project.type), project.id));
-    } catch {}
+  if (db && firebaseAuth?.currentUser?.uid === project.userId && !isLocalProject(project.id)) {
+    const { doc, deleteDoc } = await import('firebase/firestore');
+    await deleteDoc(doc(db, collectionFor(project.type), project.id));
+    return;
   }
   writeLocal(readLocal().filter((p) => p.id !== project.id));
 }

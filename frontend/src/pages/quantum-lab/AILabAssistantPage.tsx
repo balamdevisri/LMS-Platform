@@ -5,6 +5,9 @@ import { askAiTutor, warmUpAiTutor } from '@/services/aiTutorService';
 import { validateAndBuildNetlist } from '@/electronics/netlist';
 import { SCHEMATIC_STORAGE_KEY } from '@/pages/electronics/CircuitDesignerPage';
 import type { PlacedComponent, Wire } from '@/electronics/types';
+import { ACTIVE_CIRCUIT_KEY } from '@/quantum/circuitModel';
+import { formatDirac, replaySteps } from '@/quantum/engine';
+import { sanitizeCircuit } from '@/quantum/share';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -13,6 +16,7 @@ interface ChatTurn {
 
 const STARTER_PROMPTS = [
   'Explain how H followed by CNOT creates a Bell state.',
+  'Explain what my open circuit does, gate by gate.',
   'How does phase interference work in H → Z → H?',
   'Check my current Electronics schematic for validation issues.',
   'Explain the −3 dB cutoff frequency of an RC low-pass filter.',
@@ -40,6 +44,15 @@ export const AILabAssistantPage: React.FC = () => {
             const { netlist, issues } = validateAndBuildNetlist(parsed.components, parsed.wires);
             return `Active Electronics Netlist (${netlist.nodes.length} nodes, ${netlist.elements.length} elements): ${JSON.stringify(netlist.elements)}. Validation issues: ${issues.map((i) => i.message).join('; ') || 'None'}.`;
           }
+        }
+      } catch {}
+    }
+    if (domain === 'quantum') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(ACTIVE_CIRCUIT_KEY) || 'null') as { bits?: unknown; steps?: unknown } | null;
+        const circuit = saved && sanitizeCircuit(saved.bits, saved.steps);
+        if (circuit && circuit.steps.length) {
+          return `The student's open quantum circuit has ${circuit.bits.length} qubits starting in |${circuit.bits.join('')}>. Gates in order: ${circuit.steps.map((s) => s.label).join(', ')}. Simulated final state: ${formatDirac(replaySteps(circuit.bits, circuit.steps), circuit.bits.length)}.`;
         }
       } catch {}
     }
@@ -74,7 +87,7 @@ export const AILabAssistantPage: React.FC = () => {
       } else if (code === 'daily-quota' || code === 'rate-limit') {
         setError('AI Lab Assistant rate limit reached. Please try again in a moment.');
       } else {
-        setError('Could not reach the AI backend right now. Please try again.');
+        setError('The assistant did not answer. Check your connection and try again.');
       }
     } finally {
       setLoading(false);
@@ -96,7 +109,7 @@ export const AILabAssistantPage: React.FC = () => {
             AI Lab Assistant
           </h1>
           <p className="text-xs text-slate-600 dark:text-slate-300">
-            Powered by the secure server-side Gemini backend with live schematic validation context.
+            Ask about quantum or electronics. It can see the circuit or schematic you have open in the lab.
           </p>
         </div>
         <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
@@ -152,7 +165,7 @@ export const AILabAssistantPage: React.FC = () => {
         ))}
         {loading && (
           <div className="text-xs font-mono text-indigo-600 dark:text-cyan-400">
-            {slowNotice ? 'Waking AI backend (Render cold start ~30s)…' : 'Thinking…'}
+            {slowNotice ? 'The assistant is starting up. This can take about 30 seconds…' : 'Thinking…'}
           </div>
         )}
         {error && (

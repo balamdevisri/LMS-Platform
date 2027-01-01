@@ -1,7 +1,9 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html, Line } from '@react-three/drei';
+import { Line } from '@react-three/drei';
+import { SceneLabel } from './SceneLabel';
 import * as THREE from 'three';
+import { gateSymbol } from '@/quantum/gates';
 import type { Step } from '@/quantum/types';
 
 interface Circuit3DProps {
@@ -68,11 +70,11 @@ export const Circuit3D: React.FC<Circuit3DProps> = ({
             color={wireColor}
             lineWidth={2}
           />
-          <Html position={[startX - 0.55, y, 0]} center className="pointer-events-none">
+          <SceneLabel position={[startX - 0.55, y, 0]} className="pointer-events-none">
             <span className="font-mono text-[11px] font-bold text-indigo-700 dark:text-cyan-300">
               q{q}
             </span>
-          </Html>
+          </SceneLabel>
         </group>
       ))}
 
@@ -123,9 +125,9 @@ export const Circuit3D: React.FC<Circuit3DProps> = ({
                   opacity={opacity}
                 />
               </mesh>
-              <Html position={[x, yc, 0.16]} center className="pointer-events-none">
+              <SceneLabel position={[x, yc, 0.16]} className="pointer-events-none">
                 <span className="font-heading text-[10px] font-bold text-white">⊕</span>
-              </Html>
+              </SceneLabel>
             </group>
           );
         }
@@ -165,11 +167,11 @@ export const Circuit3D: React.FC<Circuit3DProps> = ({
                   opacity={opacity}
                 />
               </mesh>
-              <Html position={[x, yb, 0.16]} center className="pointer-events-none">
+              <SceneLabel position={[x, yb, 0.16]} className="pointer-events-none">
                 <span className="font-heading text-[10px] font-bold text-white">
-                  {s.gate === 'SWAP' ? '×' : s.gate === 'CZ' ? 'Z' : '⊕'}
+                  {s.gate === 'SWAP' ? '×' : s.gate === 'CZ' ? 'Z' : s.gate === 'CU1' ? 'P' : '⊕'}
                 </span>
-              </Html>
+              </SceneLabel>
             </group>
           );
         }
@@ -193,11 +195,11 @@ export const Circuit3D: React.FC<Circuit3DProps> = ({
                 opacity={opacity}
               />
             </mesh>
-            <Html position={[0, 0, 0.16]} center className="pointer-events-none">
+            <SceneLabel position={[0, 0, 0.16]} className="pointer-events-none">
               <span className="font-heading text-[10px] font-bold text-white whitespace-nowrap">
-                {s.gate}
+                {gateSymbol(s.gate)}
               </span>
-            </Html>
+            </SceneLabel>
           </group>
         );
       })}

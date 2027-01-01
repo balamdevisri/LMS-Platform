@@ -41,12 +41,6 @@ export type NoiseConfig = {
   probability: number;
 };
 
-export type MissionDef = {
-  id: string;
-  title: string;
-  hint: string;
-};
-
 export type PresetConfig = {
   id: string;
   label: string;

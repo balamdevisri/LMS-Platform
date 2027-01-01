@@ -1,4 +1,5 @@
 import { add, conj, mul } from './complex.ts';
+import { gateOperands, isParametric, MAX_STEPS, stepLabel } from './circuitModel.ts';
 import type { C, Step } from './types.ts';
 
 export type SharedCircuit = {
@@ -14,36 +15,46 @@ export function encodeCircuitParam(bits: number[], steps: Step[]): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const ALLOWED_GATES = new Set([
-  'H', 'X', 'Y', 'Z', 'S', 'T', 'Rx', 'Ry', 'Rz',
-  'CNOT', 'CZ', 'SWAP', 'CU1', 'CCX',
-]);
-const MAX_SHARED_STEPS = 200;
 const MAX_PARAM_LENGTH = 20000;
 
-function validIndex(value: unknown, qubits: number): value is number {
-  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < qubits;
-}
-
+/** Rebuild a step from untrusted data; null if it could not run safely. */
 function sanitizeStep(raw: unknown, qubits: number): Step | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as Record<string, unknown>;
-  if (typeof s.gate !== 'string' || !ALLOWED_GATES.has(s.gate)) return null;
-  const step: Step = {
-    label: typeof s.label === 'string' ? s.label.slice(0, 80) : s.gate,
-    gate: s.gate,
-  };
-  for (const key of ['q', 'a', 'b', 'c'] as const) {
-    if (s[key] !== undefined) {
-      if (!validIndex(s[key], qubits)) return null;
-      step[key] = s[key] as number;
-    }
+  if (typeof s.gate !== 'string') return null;
+  const keys = gateOperands(s.gate);
+  if (!keys) return null;
+
+  const step: Step = { label: '', gate: s.gate };
+  const used = new Set<number>();
+  for (const key of keys) {
+    const q = s[key];
+    if (!Number.isInteger(q) || (q as number) < 0 || (q as number) >= qubits) return null;
+    if (used.has(q as number)) return null;
+    used.add(q as number);
+    step[key] = q as number;
   }
-  if (s.deg !== undefined) {
-    if (typeof s.deg !== 'number' || !Number.isFinite(s.deg) || Math.abs(s.deg) > 720) return null;
-    step.deg = s.deg;
+  if (isParametric(s.gate)) {
+    const deg = s.deg ?? 90;
+    if (typeof deg !== 'number' || !Number.isFinite(deg) || Math.abs(deg) > 720) return null;
+    step.deg = deg;
   }
+  step.label = stepLabel(step);
   return step;
+}
+
+/** Validate a circuit from a link, a file or a saved project. */
+export function sanitizeCircuit(rawBits: unknown, rawSteps: unknown): SharedCircuit | null {
+  if (!Array.isArray(rawBits) || !Array.isArray(rawSteps)) return null;
+  if (rawBits.length < 1 || rawBits.length > 5 || rawSteps.length > MAX_STEPS) return null;
+  const bits = rawBits.map((x) => (x === 1 ? 1 : 0));
+  const steps: Step[] = [];
+  for (const raw of rawSteps) {
+    const step = sanitizeStep(raw, bits.length);
+    if (!step) return null;
+    steps.push(step);
+  }
+  return { bits, steps };
 }
 
 export function decodeCircuitParam(param: string): SharedCircuit | null {
@@ -54,17 +65,7 @@ export function decodeCircuitParam(param: string): SharedCircuit | null {
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as { b?: unknown; s?: unknown };
-    if (!Array.isArray(parsed.b) || !Array.isArray(parsed.s)) return null;
-    if (parsed.b.length < 1 || parsed.b.length > 5) return null;
-    if (parsed.s.length > MAX_SHARED_STEPS) return null;
-    const bits = parsed.b.map((x) => (x === 1 ? 1 : 0));
-    const steps: Step[] = [];
-    for (const raw of parsed.s) {
-      const step = sanitizeStep(raw, bits.length);
-      if (!step) return null;
-      steps.push(step);
-    }
-    return { bits, steps };
+    return sanitizeCircuit(parsed.b, parsed.s);
   } catch {
     return null;
   }

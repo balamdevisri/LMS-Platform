@@ -1,110 +1,101 @@
 import React from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { LESSONS } from '@/quantum/presets';
 import type { LessonDef } from '@/quantum/types';
+import { useLabProgress } from '@/quantum/progress';
+import { labCard, labMuted } from './LabUI';
 
 interface LessonPanelProps {
-  activeLessonId: string;
-  lessonStepIndex: number;
-  onSelectLesson: (lesson: LessonDef) => void;
-  onNextStep: () => void;
-  onPrevStep: () => void;
-  onRestartLesson: () => void;
+  lesson: LessonDef;
+  /** How many lesson steps have run. */
+  done: number;
+  /** False once the student has changed the lesson circuit. */
+  inSync: boolean;
+  onSelect: (lesson: LessonDef) => void;
+  onGo: (step: number) => void;
 }
 
-export const LessonPanel: React.FC<LessonPanelProps> = ({
-  activeLessonId,
-  lessonStepIndex,
-  onSelectLesson,
-  onNextStep,
-  onPrevStep,
-  onRestartLesson,
-}) => {
-  const lesson = LESSONS.find((l) => l.id === activeLessonId) || LESSONS[0];
+const shortTitle = (t: string) => t.split(' (')[0];
+
+export const LessonPanel: React.FC<LessonPanelProps> = ({ lesson, done, inSync, onSelect, onGo }) => {
+  const progress = useLabProgress();
   const total = lesson.steps.length;
-  const current = lessonStepIndex > 0 ? lesson.steps[lessonStepIndex - 1] : null;
-  const next = lessonStepIndex < total ? lesson.steps[lessonStepIndex] : null;
+  const current = done > 0 ? lesson.steps[done - 1] : null;
+  const finished = done >= total;
 
   return (
-    <section
-      aria-label="Interactive Quantum Lessons"
-      className="py-3 border-b border-slate-200/60 dark:border-slate-800/70 space-y-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-indigo-600 dark:text-cyan-400" />
-          <h2 className="font-heading text-xs font-bold uppercase tracking-[0.08em]">
-            Step-by-Step Quantum Lessons
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {LESSONS.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => onSelectLesson(l)}
-              className={`ql-focus px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-colors ${
-                lesson.id === l.id
-                  ? 'bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 font-bold'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+    <section aria-label="Lesson" className={`${labCard} p-4 sm:p-5 space-y-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          Lesson
+          <select
+            value={lesson.id}
+            onChange={(e) => onSelect(LESSONS.find((l) => l.id === e.target.value) ?? LESSONS[0])}
+            className="ql-focus h-9 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2"
+          >
+            {LESSONS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {shortTitle(l.title)}
+                {progress.lessons.includes(l.id) ? ' ✓' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-1 max-w-56 gap-1" role="img" aria-label={`Step ${done} of ${total}`}>
+          {lesson.steps.map((_, i) => (
+            <span
+              key={i}
+              className={`h-1.5 flex-1 rounded-full ${
+                i < done ? 'bg-indigo-600 dark:bg-cyan-400' : 'bg-slate-200 dark:bg-slate-700'
               }`}
-            >
-              {l.title.split(' (')[0]}
-            </button>
+            />
           ))}
         </div>
       </div>
 
-      <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="text-xs font-heading font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <span>{lesson.title}</span>
-            <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-cyan-500/15 text-indigo-700 dark:text-cyan-300">
-              Step {lessonStepIndex}/{total}
-            </span>
+      {inSync ? (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-h-20 max-w-2xl space-y-1" aria-live="polite">
+            <h2 className="font-heading text-lg font-bold">
+              {current ? `${done}. ${current.title}` : lesson.title}
+            </h2>
+            <p className={`text-sm leading-relaxed ${labMuted}`}>{current ? current.explanation : lesson.subtitle}</p>
+            {finished && (
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="w-4 h-4" /> Lesson complete. Now change a gate and see what breaks.
+              </p>
+            )}
           </div>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            {current
-              ? `${current.title}: ${current.explanation}`
-              : `${lesson.subtitle} Click Next Step to apply the first gate.`}
+          <div className="flex shrink-0 gap-2 text-sm">
+            <button
+              type="button"
+              onClick={() => onGo(done - 1)}
+              disabled={done <= 0}
+              className="ql-btn ql-btn-surface ql-focus h-10 px-3"
+            >
+              <ChevronLeft className="w-4 h-4" /> Back
+            </button>
+            {finished ? (
+              <button type="button" onClick={() => onGo(0)} className="ql-btn ql-btn-primary ql-focus h-10 px-4">
+                <RotateCcw className="w-4 h-4" /> Start again
+              </button>
+            ) : (
+              <button type="button" onClick={() => onGo(done + 1)} className="ql-btn ql-btn-primary ql-focus h-10 px-4">
+                {done === 0 ? 'Start' : 'Next step'} <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className={`text-sm ${labMuted}`}>
+            You changed the lesson circuit. Keep experimenting, or restart to follow the steps again.
           </p>
-          {next && (
-            <p className="text-[11px] font-mono text-indigo-600 dark:text-cyan-400">
-              Up next: {next.title} ({next.step?.label})
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onRestartLesson}
-            aria-label="Restart lesson"
-            className="ql-focus p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onPrevStep}
-            disabled={lessonStepIndex <= 0}
-            className="ql-focus px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            <span>Prev</span>
-          </button>
-          <button
-            type="button"
-            onClick={onNextStep}
-            disabled={lessonStepIndex >= total}
-            className="ql-focus px-3 py-1.5 rounded-lg bg-indigo-600 dark:bg-cyan-500 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-          >
-            <span>{lessonStepIndex >= total ? 'Done' : 'Next Step'}</span>
-            {lessonStepIndex < total && <ChevronRight className="w-3.5 h-3.5" />}
+          <button type="button" onClick={() => onSelect(lesson)} className="ql-btn ql-btn-primary ql-focus h-10 px-4 text-sm">
+            <RotateCcw className="w-4 h-4" /> Restart lesson
           </button>
         </div>
-      </div>
+      )}
     </section>
   );
 };

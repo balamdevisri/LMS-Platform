@@ -4,12 +4,15 @@ import {
   BarChart3,
   Binary,
   BookOpen,
+  Bot,
   Boxes,
   Compass,
   FolderKanban,
   Gauge,
   GitBranch,
   Layers,
+  Sliders,
+  Target,
   Zap,
 } from 'lucide-react';
 
@@ -26,7 +29,7 @@ export interface LabNavSection {
   items: LabNavItem[];
 }
 
-/** Max 6 items per lab, grouped strictly under Learn, Build, Projects. */
+/** Every page a student should find, grouped under Learn, Build, Projects. */
 export const LAB_NAV_BY_DOMAIN: Record<LabDomain, LabNavSection[]> = {
   quantum: [
     {
@@ -34,6 +37,7 @@ export const LAB_NAV_BY_DOMAIN: Record<LabDomain, LabNavSection[]> = {
       items: [
         { label: 'Fundamentals', to: '/quantum-lab/quantum/fundamentals', icon: BookOpen },
         { label: 'Qubits & Bloch', to: '/quantum-lab/quantum/qubits', icon: Compass },
+        { label: 'Gates', to: '/quantum-lab/quantum/gates', icon: Sliders },
       ],
     },
     {
@@ -42,12 +46,14 @@ export const LAB_NAV_BY_DOMAIN: Record<LabDomain, LabNavSection[]> = {
         { label: 'Circuit Studio', to: '/quantum-lab/quantum/circuit-studio', icon: Atom },
         { label: 'Algorithms', to: '/quantum-lab/quantum/algorithms', icon: GitBranch },
         { label: 'Measurement', to: '/quantum-lab/quantum/measurement', icon: BarChart3 },
+        { label: 'Challenges', to: '/quantum-lab/challenges', icon: Target },
       ],
     },
     {
       title: 'Projects',
       items: [
         { label: 'My Projects', to: '/quantum-lab/my-projects', icon: FolderKanban },
+        { label: 'AI Assistant', to: '/quantum-lab/ai-assistant', icon: Bot },
       ],
     },
   ],

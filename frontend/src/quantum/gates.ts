@@ -64,7 +64,31 @@ export const GATES: Record<string, GateDef> = {
     desc: 'Rotates the phase by 45° around Z.',
     axis: [0, 0, 1],
   },
+  Sdg: {
+    name: 'S dagger (−π/2)',
+    m: [
+      [c(1), c(0)],
+      [c(0), c(0, -1)],
+    ],
+    eq: 'S† = [[1,0],[0,−i]]',
+    desc: 'Undoes S: rotates the phase by −90° around Z.',
+    axis: [0, 0, 1],
+  },
+  Tdg: {
+    name: 'T dagger (−π/4)',
+    m: [
+      [c(1), c(0)],
+      [c(0), c(SQRT1_2, -SQRT1_2)],
+    ],
+    eq: 'T† = [[1,0],[0,e^{−iπ/4}]]',
+    desc: 'Undoes T: rotates the phase by −45° around Z.',
+    axis: [0, 0, 1],
+  },
 };
+
+/** Gate name as students write it on paper. */
+export const gateSymbol = (gate: string): string =>
+  ({ Sdg: 'S†', Tdg: 'T†', CU1: 'P', CCX: 'CCX' })[gate] ?? gate;
 
 export const rotGate = (axis: string, deg: number): GateDef => {
   const t = (deg * Math.PI) / 180;

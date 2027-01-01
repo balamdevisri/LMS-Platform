@@ -63,6 +63,9 @@ export const QuantumLabLayout: React.FC = () => {
   const renderSidebarContent = (onSelect?: () => void, isCollapsed = false) => (
     <div className="flex flex-col h-full font-sans">
       <nav aria-label={`${domain} lab navigation`} className="flex-1 overflow-y-auto p-2 space-y-4">
+        {sections.length === 0 && !isCollapsed && (
+          <p className="px-2 text-sm text-slate-600 dark:text-slate-400">No page with that name.</p>
+        )}
         {sections.map((section) => (
           <div key={section.title} className="space-y-1">
             {!isCollapsed && (
@@ -174,6 +177,13 @@ export const QuantumLabLayout: React.FC = () => {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                const first = sections[0]?.items[0];
+                if (e.key === 'Enter' && search.trim() && first) {
+                  navigate(first.to);
+                  setSearch('');
+                }
+              }}
               placeholder="Search pages…"
               aria-label="Search current lab pages"
               className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-cyan-500"

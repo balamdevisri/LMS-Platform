@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, Line, OrbitControls } from '@react-three/drei';
+import { Line, OrbitControls } from '@react-three/drei';
+import { SceneLabel } from './SceneLabel';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Circuit3D } from '@/components/quantum/Circuit3D';
@@ -258,26 +259,26 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
       />
 
       {/* Basis Labels */}
-      <Html position={blochToScene([1.28, 0, 0])} center className="pointer-events-none">
+      <SceneLabel position={blochToScene([1.28, 0, 0])} className="pointer-events-none">
         <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
           x |+⟩
         </span>
-      </Html>
-      <Html position={blochToScene([0, 1.28, 0])} center className="pointer-events-none">
+      </SceneLabel>
+      <SceneLabel position={blochToScene([0, 1.28, 0])} className="pointer-events-none">
         <span className="font-mono text-[10px] font-bold text-sky-600 dark:text-cyan-300 whitespace-nowrap">
           y |+i⟩
         </span>
-      </Html>
-      <Html position={blochToScene([0, 0, 1.28])} center className="pointer-events-none">
+      </SceneLabel>
+      <SceneLabel position={blochToScene([0, 0, 1.28])} className="pointer-events-none">
         <span className="font-mono text-[10px] font-bold text-indigo-600 dark:text-violet-300 whitespace-nowrap">
           z |0⟩
         </span>
-      </Html>
-      <Html position={blochToScene([0, 0, -1.28])} center className="pointer-events-none">
+      </SceneLabel>
+      <SceneLabel position={blochToScene([0, 0, -1.28])} className="pointer-events-none">
         <span className="font-mono text-[10px] font-bold text-amber-600 dark:text-amber-300 whitespace-nowrap">
           |1⟩
         </span>
-      </Html>
+      </SceneLabel>
 
       {/* Fading Gate Trail */}
       <primitive object={trailLine} />
@@ -314,7 +315,7 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
       )}
 
       {/* Qubit Caption */}
-      <Html position={[0, -1.58, 0]} center className="pointer-events-none">
+      <SceneLabel position={[0, -1.58, 0]} className="pointer-events-none">
         <div className="text-center whitespace-nowrap">
           <div className="font-heading text-xs font-bold text-slate-900 dark:text-white flex items-center justify-center gap-1">
             <span>Qubit {index}</span>
@@ -328,7 +329,7 @@ const BlochSphere3D: React.FC<BlochSphere3DProps> = ({
             |r|={reduced.len.toFixed(2)} • θ={Math.round(reduced.theta)}° • φ={Math.round(reduced.phi)}°
           </div>
         </div>
-      </Html>
+      </SceneLabel>
     </group>
   );
 };
@@ -369,7 +370,7 @@ const SceneRig: React.FC<SceneRigProps> = ({
   onSelect,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { invalidate } = useThree();
+  const { invalidate, camera, size } = useThree();
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current) {
@@ -387,6 +388,22 @@ const SceneRig: React.FC<SceneRigProps> = ({
   const showEntangleLink = !noiseActive && reds.length === 2 && conc !== null && conc > 0.02;
   const showMixedAura = reds.length > 2 || noiseActive;
   const activeView: StageView = replaying ? 'circuit' : stageView;
+
+  // Step back until the whole scene fits, on any screen shape.
+  const sceneHalfWidth =
+    activeView === 'bloch'
+      ? totalWidth / 2 + 1.6
+      : activeView === 'towers'
+        ? Math.min(4.9, Math.max(1.8, state.length * 0.42))
+        : Math.max(4.5, steps.length * 1.15 + 1.2) / 2 + 0.6;
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const distance = Math.max(4.6, sceneHalfWidth / (Math.tan((42 * Math.PI) / 360) * aspect));
+    camera.position.set(0, distance * 0.2, distance);
+    controlsRef.current?.update();
+    controlsRef.current?.saveState();
+    invalidate();
+  }, [camera, invalidate, sceneHalfWidth, size.height, size.width]);
 
   return (
     <>
@@ -428,11 +445,11 @@ const SceneRig: React.FC<SceneRigProps> = ({
                 transparent
                 opacity={0.35 + conc! * 0.65}
               />
-              <Html position={[0, 0.65, 0]} center className="pointer-events-none">
+              <SceneLabel position={[0, 0.65, 0]} className="pointer-events-none">
                 <span className="px-2 py-0.5 rounded-full bg-violet-600/90 text-white font-mono text-[10px] font-bold whitespace-nowrap shadow">
                   C = {conc!.toFixed(2)}
                 </span>
-              </Html>
+              </SceneLabel>
             </group>
           )}
         </>
