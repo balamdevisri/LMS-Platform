@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { LayoutSkeleton } from '@/components/common/PageSkeleton';
 
 export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -9,11 +9,7 @@ export const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ childr
   const activeUser = user;
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center transition-colors">
-        <LottieLoader size="fullscreen" message="Authenticating session..." />
-      </div>
-    );
+    return <LayoutSkeleton />;
   }
 
   if (!activeUser) {

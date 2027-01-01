@@ -138,16 +138,27 @@
 
   <!-- KaizenQ splash: the hero logo builds itself from its own pieces.
        Only transform/opacity move, so it stays smooth while the app loads.
-       LogoFormation.tsx uses the same classes. -->
+       The full build plays once per browser; later visits show the logo only
+       until the page is ready. src/utils/splash.ts closes it. -->
   <style>
-    #kq-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(120% 90% at 50% 42%,#0b1736 0%,#050914 55%,#01030a 100%);color:#e2e8f0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .45s ease,visibility .45s}
-    #kq-splash.kq-light{background:radial-gradient(120% 90% at 50% 42%,#ffffff 0%,#eef5ff 55%,#dbeafe 100%);color:#0f172a}
-    #kq-splash.kq-splash-exit{opacity:0;visibility:hidden;pointer-events:none}
-    .kq-splash-stage{display:flex;flex-direction:column;align-items:center;gap:30px;transition:transform .45s cubic-bezier(.5,0,.75,0)}
-    .kq-splash-exit .kq-splash-stage{transform:scale(1.18)}
+    #kq-splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#e2e8f0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    #kq-splash::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 42%,#0b1736 0%,#050914 55%,#01030a 100%);transition:opacity .28s ease}
+    #kq-splash.kq-light{color:#0f172a}
+    #kq-splash.kq-light::before{background:radial-gradient(120% 90% at 50% 42%,#ffffff 0%,#eef5ff 55%,#dbeafe 100%)}
+    .kq-splash-stage{position:relative;display:flex;flex-direction:column;align-items:center;gap:30px}
+    .kq-splash-stage,.kq-splash-word,.kq-splash-note{transition:opacity .22s ease}
+    /* Leaving: everything fades, or the logo glides to its place in the header. */
+    #kq-splash.kq-splash-exit{pointer-events:none}
+    .kq-splash-exit::before,.kq-splash-exit .kq-splash-word,.kq-splash-exit .kq-splash-note,.kq-splash-exit:not(.kq-splash-glide) .kq-splash-stage{opacity:0!important}
+    .kq-splash-glide .kqf-glow{display:none!important}
+    /* Slow network */
+    .kq-splash-note{position:absolute;left:0;right:0;bottom:14%;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 24px;text-align:center;font-size:15px;font-weight:500;opacity:0;animation:kqGlow .4s 3s forwards}
+    .kq-splash-note i{position:relative;overflow:hidden;width:180px;height:3px;border-radius:3px;background:rgba(56,189,248,.22)}
+    .kq-splash-note i::after{content:"";position:absolute;inset:0 60% 0 0;border-radius:3px;background:#0ea5e9;animation:kqLine 1.3s ease-in-out infinite}
+    .kq-splash-note button{font:inherit;font-weight:700;color:#fff;background:#0369a1;border:0;border-radius:10px;padding:10px 20px;cursor:pointer}
     /* The logo, cut into pieces. They float apart, fly in one by one and lock
        with a flash; the last one sets off a shockwave. --s scales the speed. */
-    .kqf-form{--s:1;position:relative;display:block;width:min(80vw,440px);aspect-ratio:1024/682;perspective:900px;animation:kqCam calc(var(--s)*3.1s) linear both}
+    .kqf-form{--s:.58;position:relative;display:block;width:min(80vw,440px);aspect-ratio:1024/682;perspective:900px;animation:kqCam calc(var(--s)*3.1s) linear both}
     .kqf-form i{position:absolute;inset:0;display:block}
     .kqf-form .kqf-p{background:url(/brand/kaizenq-logo-lg.webp) center/100% 100% no-repeat;transform-origin:var(--o);animation:kqAppear calc(var(--s)*.5s) calc(var(--s)*var(--a)) ease-out both,kqDock calc(var(--s)*.52s) calc(var(--s)*var(--d)) cubic-bezier(.72,0,.18,1) both,kqLock calc(var(--s)*.4s) calc(var(--s)*(var(--d) + .44s)) ease-out}
     .kqf-form .kqf-glow{inset:-35%;background:radial-gradient(closest-side,rgba(14,165,233,.42),rgba(37,99,235,.16) 55%,transparent);animation:kqGlow calc(var(--s)*2s) calc(var(--s)*.6s) ease-in both}
@@ -157,24 +168,26 @@
     .kqf-form .kqf-flash{overflow:hidden;-webkit-mask:url(/brand/kaizenq-logo-lg.webp) center/100% 100% no-repeat;mask:url(/brand/kaizenq-logo-lg.webp) center/100% 100% no-repeat}
     .kqf-form .kqf-flash::after{content:"";position:absolute;inset:-20% 30%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);transform:translateX(-260%) skewX(-20deg);animation:kqShine calc(var(--s)*.7s) calc(var(--s)*2.6s) ease-in-out both}
     .kq-splash-word{display:flex;gap:.42em;font-size:17px;font-weight:800;text-transform:uppercase}
-    .kq-splash-word span{animation:kqLetter calc(var(--s,1)*.55s) calc(var(--s,1)*var(--d)) cubic-bezier(.16,1,.3,1) both}
+    .kq-splash-word span{animation:kqLetter calc(var(--s,.58)*.55s) calc(var(--s,.58)*var(--d)) cubic-bezier(.16,1,.3,1) both}
     .kq-splash-word span:last-child{color:#00b7ff}
     .kq-light .kq-splash-word span:last-child{color:#0369a1}
-    .kqf-quick .kqf-form,.kqf-quick .kq-splash-word{--s:.5}
-    /* Small version for page loads inside the app: pieces part and join on repeat. */
-    .kqf-loop{width:112px;margin:30px 0 26px;animation:kqGlow .3s .12s both}
-    .kqf-loop .kqf-p{animation:kqJoin 1.5s calc(var(--d)*.45) cubic-bezier(.65,0,.2,1) infinite alternate both}
+    /* Later visits: the finished logo with a small pulse. */
+    .kqf-quick .kqf-form{width:min(52vw,220px);animation:kqPulse .6s ease-in-out infinite alternate}
+    .kqf-quick .kqf-seal,.kqf-quick .kqf-glow{animation:none}
+    .kqf-quick .kqf-p,.kqf-quick .kqf-flash,.kqf-quick .kqf-wave,.kqf-quick .kqf-sparks,.kqf-quick .kq-splash-word{display:none}
+    .kqf-quick .kq-splash-note{animation-delay:1.3s}
     @keyframes kqAppear{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
     @keyframes kqDock{from{transform:translate3d(calc(var(--x)*1vw),calc(var(--y)*1vh),160px) rotateX(calc(var(--r)*.45)) rotateZ(var(--r))}to{transform:none}}
     @keyframes kqLock{from{filter:brightness(2.6)}to{filter:brightness(1)}}
-    @keyframes kqJoin{from{opacity:0;transform:translate(calc(var(--x)*1.1%),calc(var(--y)*1.3%)) rotate(calc(var(--r)*.4))}to{opacity:1;transform:none}}
+    @keyframes kqPulse{from{transform:scale(.97)}to{transform:scale(1.03)}}
+    @keyframes kqLine{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
     @keyframes kqCam{from{transform:scale(.88)}80%{transform:scale(.98)}83%{transform:scale(1.07)}to{transform:none}}
     @keyframes kqWave{from{opacity:0;transform:scale(.7)}15%{opacity:1}to{opacity:0;transform:scale(3)}}
     @keyframes kqSparks{from{opacity:0;transform:scale(.5)}15%{opacity:1}to{opacity:0;transform:scale(1.9)}}
     @keyframes kqGlow{from{opacity:0}to{opacity:1}}
     @keyframes kqShine{to{transform:translateX(260%) skewX(-20deg)}}
     @keyframes kqLetter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-    @media (prefers-reduced-motion:reduce){#kq-splash *,.kqf-form,.kqf-form *,.kqf-form .kqf-flash::after{animation:none!important}}
+    @media (prefers-reduced-motion:reduce){.kqf-form,.kqf-form *,.kq-splash-word span,.kq-splash-note i::after{animation:none!important}.kqf-p,.kqf-flash,.kqf-wave,.kqf-sparks{display:none!important}}
     .kqf-r1{clip-path:polygon(22.5% 35.2%,24.8% 26.6%,28.1% 18.7%,32.4% 12.0%,37.4% 6.6%,42.4% 19.6%,38.9% 23.3%,36.0% 28.0%,33.7% 33.4%,31.7% 37.2%,30.5% 38.3%,29.1% 39.3%,25.9% 39.1%,24.4% 40.3%,21.3% 40.9%)}.kqf-r2{clip-path:polygon(37.4% 6.6%,41.6% 3.6%,46.1% 1.5%,50.7% 0.3%,55.4% 0.2%,60.0% 1.1%,64.5% 3.1%,61.1% 17.1%,58.0% 15.8%,54.8% 15.2%,51.6% 15.2%,48.4% 16.0%,45.3% 17.5%,42.4% 19.6%)}.kqf-r3{clip-path:polygon(64.5% 3.1%,68.8% 5.9%,72.8% 9.7%,76.3% 14.3%,79.4% 19.6%,81.9% 25.6%,83.8% 32.0%,74.4% 37.1%,73.1% 32.7%,71.4% 28.6%,69.3% 24.9%,66.8% 21.7%,64.1% 19.1%,61.1% 17.1%)}.kqf-r4{clip-path:polygon(83.8% 32.0%,85.3% 41.0%,85.7% 50.2%,84.9% 59.4%,83.0% 68.2%,81.1% 73.5%,79.7% 72.9%,73.9% 64.4%,72.7% 63.8%,73.9% 62.1%,75.2% 56.1%,75.8% 49.7%,75.5% 43.3%,74.4% 37.1%)}.kqf-r5{clip-path:polygon(67.6% 89.7%,67.4% 93.8%,64.5% 94.0%,59.1% 96.2%,53.5% 96.9%,47.9% 96.2%,40.9% 93.1%,44.8% 79.3%,49.6% 81.5%,53.5% 82.0%,57.4% 81.5%,60.7% 78.9%)}.kqf-r6{clip-path:polygon(40.9% 93.1%,35.0% 88.2%,29.9% 81.5%,25.6% 72.7%,23.2% 65.1%,23.2% 66.9%,22.3% 60.6%,26.4% 60.6%,29.3% 63.5%,31.8% 63.9%,35.3% 67.7%,37.2% 71.3%,40.7% 75.9%,44.8% 79.3%)}.kqf-t1{clip-path:polygon(10.7% 36.7%,21.3% 40.9%,24.4% 40.3%,25.9% 39.1%,29.1% 39.3%,30.5% 38.3%,31.7% 37.2%,31.7% 45.3%,17.6% 45.3%,17.6% 47.7%,10.7% 47.7%)}.kqf-t2{clip-path:polygon(17.7% 45.3%,34.6% 45.3%,34.6% 54.3%,30.3% 53.1%,24.9% 53.8%,23.9% 54.8%,17.7% 54.8%)}.kqf-t3{clip-path:polygon(6.4% 52.8%,17.6% 54.8%,23.9% 54.8%,24.9% 53.8%,30.3% 53.1%,33.2% 54.8%,34.8% 64.5%,31.8% 63.9%,29.3% 63.2%,26.4% 60.4%,6.4% 62.3%)}.kqf-t4{clip-path:polygon(14.8% 60.7%,22.3% 60.6%,23.2% 66.9%,23.2% 70.7%,14.8% 70.7%)}.kqf-ks{clip-path:polygon(35.9% 24.9%,44.6% 24.9%,44.6% 72.9%,35.9% 72.9%)}.kqf-ka{clip-path:polygon(44.5% 45.7%,58.2% 25.1%,68.8% 25.1%,51.9% 49.6%,75.3% 84.2%,68.1% 90.0%,44.5% 56.9%)}.kqf-up{clip-path:polygon(60.7% 38.1%,73.6% 38.1%,73.6% 51.3%,70.7% 64.5%,64.0% 64.5%,60.7% 51.3%)}.kqf-tl{clip-path:polygon(64.0% 63.9%,73.9% 64.1%,92.6% 94.1%,82.6% 94.4%)}
     .kqf-r1{--o:27% 22%;--x:-22;--y:-20;--r:-140deg;--d:0.55s;--a:0.00s}.kqf-r2{--o:48% 8%;--x:-4;--y:-26;--r:120deg;--d:0.65s;--a:0.02s}.kqf-r3{--o:73% 16%;--x:20;--y:-23;--r:-110deg;--d:0.75s;--a:0.04s}.kqf-r4{--o:82% 47%;--x:26;--y:-3;--r:150deg;--d:0.85s;--a:0.06s}.kqf-r5{--o:57% 89%;--x:10;--y:24;--r:-130deg;--d:0.95s;--a:0.08s}.kqf-r6{--o:32% 79%;--x:-19;--y:23;--r:115deg;--d:1.05s;--a:0.10s}.kqf-t1{--o:21% 42%;--x:-27;--y:-8;--r:-60deg;--d:1.17s;--a:0.12s}.kqf-t2{--o:27% 50%;--x:-23;--y:3;--r:75deg;--d:1.25s;--a:0.14s}.kqf-t3{--o:20% 57%;--x:-29;--y:11;--r:-70deg;--d:1.33s;--a:0.16s}.kqf-t4{--o:19% 66%;--x:-24;--y:18;--r:60deg;--d:1.41s;--a:0.18s}.kqf-ks{--o:40% 49%;--x:-7;--y:29;--r:-80deg;--d:1.52s;--a:0.20s}.kqf-ka{--o:58% 55%;--x:17;--y:-27;--r:95deg;--d:1.68s;--a:0.22s}.kqf-tl{--o:78% 79%;--x:26;--y:23;--r:-120deg;--d:1.86s;--a:0.24s}.kqf-up{--o:67% 51%;--x:6;--y:33;--r:40deg;--d:2.06s;--a:0.26s}
   </style>
@@ -186,17 +199,24 @@
       <div class="kqf-form"><i class="kqf-glow"></i><i class="kqf-p kqf-r1"></i><i class="kqf-p kqf-r2"></i><i class="kqf-p kqf-r3"></i><i class="kqf-p kqf-r4"></i><i class="kqf-p kqf-r5"></i><i class="kqf-p kqf-r6"></i><i class="kqf-p kqf-t1"></i><i class="kqf-p kqf-t2"></i><i class="kqf-p kqf-t3"></i><i class="kqf-p kqf-t4"></i><i class="kqf-p kqf-ks"></i><i class="kqf-p kqf-ka"></i><i class="kqf-p kqf-up"></i><i class="kqf-p kqf-tl"></i><i class="kqf-seal"></i><i class="kqf-flash"></i><i class="kqf-wave"></i><i class="kqf-sparks"></i></div>
       <div class="kq-splash-word"><span style="--d:2.45s">K</span><span style="--d:2.51s">a</span><span style="--d:2.57s">i</span><span style="--d:2.63s">z</span><span style="--d:2.69s">e</span><span style="--d:2.75s">n</span><span style="--d:2.81s">Q</span></div>
     </div>
+    <div class="kq-splash-note"><i></i><span>Almost ready</span></div>
   </div>
   <script>
     window.__kqSplashStart = performance.now();
-    window.__kqSplashMs = 3400;
-    // Full build once per tab; a refresh plays it at double speed.
+    window.__kqIntro = false;
     try {
-      if (sessionStorage.getItem('kq_splash_seen')) { window.__kqSplashMs = 1700; document.getElementById('kq-splash').classList.add('kqf-quick'); }
-      sessionStorage.setItem('kq_splash_seen', '1');
+      window.__kqIntro = !localStorage.getItem('kq_intro_seen');
+      localStorage.setItem('kq_intro_seen', '1');
     } catch (e) {}
+    if (!window.__kqIntro) document.getElementById('kq-splash').classList.add('kqf-quick');
     try { if (localStorage.getItem('kq_appearance') === 'day') document.getElementById('kq-splash').classList.add('kq-light'); } catch (e) {}
-    setTimeout(function () { var s = document.getElementById('kq-splash'); if (s) { s.classList.add('kq-splash-exit'); setTimeout(function () { s.remove(); }, 500); } }, 6000);
+    // The app closes this. If it never arrives, say so instead of showing a blank page.
+    setTimeout(function () {
+      var note = document.querySelector('#kq-splash .kq-splash-note');
+      if (!note) return;
+      note.innerHTML = '<span>This is taking longer than usual. Check your connection and try again.</span><button type="button">Reload</button>';
+      note.lastChild.onclick = function () { location.reload(); };
+    }, 15000);
   </script>
   <noscript><style>#kq-splash{display:none}</style></noscript>
   <div id="root"></div>

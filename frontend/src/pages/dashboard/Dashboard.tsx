@@ -35,7 +35,7 @@ import type { ICourse } from '../../../../shared/types/course';
 import { courseTimeService } from '@/services/courseTimeService';
 import { useCourseTimeTracker } from '@/hooks/useCourseTimeTracker';
 import { studentService, type StudentUser } from '@/services/studentService';
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { PageSkeleton } from '@/components/common/PageSkeleton';
 
 // Lazy loader helper for heavy tab modules
 const lazyComponent = <T extends Record<string, any>, K extends keyof T>(
@@ -61,11 +61,7 @@ const lazyComponent = <T extends Record<string, any>, K extends keyof T>(
   });
   const ComponentWithSuspense = (props: any) => (
     <Suspense
-      fallback={
-        <div className="flex items-center justify-center min-h-[320px] w-full py-8">
-          <LottieLoader size="md" message="Opening module..." />
-        </div>
-      }
+      fallback={<PageSkeleton shape="page" />}
     >
       <LazyComp {...props} />
     </Suspense>

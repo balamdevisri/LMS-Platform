@@ -5,7 +5,7 @@ import { StudentRoute } from '@/components/auth/StudentRoute';
 import { AdminRoute } from '@/components/auth/AdminRoute';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { LayoutSkeleton, PageSkeleton } from '@/components/common/PageSkeleton';
 import { IdeSkeleton } from '@/components/practice/IdeSkeleton';
 import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
 import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
@@ -40,11 +40,7 @@ const lazyLoad = (importFn: () => Promise<any>, name: string, fallback?: ReactNo
     }
   });
   const SuspenseWrapper = (props: any) => (
-    <Suspense fallback={fallback ?? (
-      <div className="flex items-center justify-center min-h-[420px] w-full py-12">
-        <LottieLoader size="lg" message="Loading experience..." />
-      </div>
-    )}>
+    <Suspense fallback={fallback ?? <PageSkeleton />}>
       <LazyComponent {...props} />
     </Suspense>
   );
@@ -53,8 +49,8 @@ const lazyLoad = (importFn: () => Promise<any>, name: string, fallback?: ReactNo
 };
 
 // Lazy loaded layout components to prevent bundling dashboard into landing page
-const AuthLayout = lazyLoad(() => import('@/layouts/AuthLayout'), 'AuthLayout');
-const DashboardLayout = lazyLoad(() => import('@/layouts/DashboardLayout'), 'DashboardLayout');
+const AuthLayout = lazyLoad(() => import('@/layouts/AuthLayout'), 'AuthLayout', <LayoutSkeleton />);
+const DashboardLayout = lazyLoad(() => import('@/layouts/DashboardLayout'), 'DashboardLayout', <LayoutSkeleton />);
 
 // Lazy loaded page components
 const LandingPage = lazyLoad(() => import('@/pages/LandingPage'), 'LandingPage');
@@ -65,8 +61,8 @@ const ForgotPassword = lazyLoad(() => import('@/pages/auth/ForgotPassword'), 'Fo
 const VerifyEmail = lazyLoad(() => import('@/pages/auth/VerifyEmail'), 'VerifyEmail');
 const Unauthorized = lazyLoad(() => import('@/pages/auth/Unauthorized'), 'Unauthorized');
 const QuantumLab = lazyLoad(() => import('@/pages/QuantumLab'), 'QuantumLab');
-const QuantumLab3DView = lazyLoad(() => import('@/pages/QuantumLab3DView'), 'QuantumLab3DView');
-const QuantumLabLayout = lazyLoad(() => import('@/layouts/QuantumLabLayout'), 'QuantumLabLayout');
+const QuantumLab3DView = lazyLoad(() => import('@/pages/QuantumLab3DView'), 'QuantumLab3DView', <LayoutSkeleton />);
+const QuantumLabLayout = lazyLoad(() => import('@/layouts/QuantumLabLayout'), 'QuantumLabLayout', <LayoutSkeleton />);
 const QuantumLabHub = lazyLoad(() => import('@/pages/quantum-lab/QuantumLabHub'), 'QuantumLabHub');
 const QuantumHubPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumHubPage');
 const QuantumFundamentalsPage = lazyLoad(() => import('@/pages/quantum-lab/QuantumHubPage'), 'QuantumFundamentalsPage');
@@ -92,8 +88,8 @@ const Dashboard = lazyLoad(() => import('@/pages/dashboard/Dashboard'), 'Dashboa
 const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage', <IdeSkeleton />);
 const AiInterviewerPage = lazyLoad(() => import('@/pages/dashboard/AiInterviewerPage'), 'AiInterviewerPage');
 const AiInterviewerLandingPage = lazyLoad(() => import('@/pages/AiInterviewerLandingPage'), 'AiInterviewerLandingPage');
-const Profile = lazyLoad(() => import('@/pages/dashboard/Profile'), 'Profile');
-const SettingsPage = lazyLoad(() => import('@/pages/dashboard/SettingsPage'), 'SettingsPage');
+const Profile = lazyLoad(() => import('@/pages/dashboard/Profile'), 'Profile', <LayoutSkeleton />);
+const SettingsPage = lazyLoad(() => import('@/pages/dashboard/SettingsPage'), 'SettingsPage', <LayoutSkeleton />);
 const CoursesList = lazyLoad(() => import('@/pages/courses/CoursesList'), 'CoursesList');
 const CourseView = lazyLoad(() => import('@/pages/courses/CourseView'), 'CourseView');
 const AdminDashboard = lazyLoad(() => import('@/pages/admin/AdminDashboard'), 'AdminDashboard');
@@ -107,10 +103,10 @@ const AdminUsers = lazyLoad(() => import('@/pages/admin/AdminUsers'), 'AdminUser
 const AdminUserProfile = lazyLoad(() => import('@/pages/admin/AdminUserProfile'), 'AdminUserProfile');
 const AdminCourseDetails = lazyLoad(() => import('@/pages/admin/AdminCourseDetails'), 'AdminCourseDetails');
 const AdminContentManagement = lazyLoad(() => import('@/pages/admin/AdminContentManagement'), 'AdminContentManagement');
-const AdminContentStudio = lazyLoad(() => import('@/pages/admin/AdminContentStudio'), 'AdminContentStudio');
+const AdminContentStudio = lazyLoad(() => import('@/pages/admin/AdminContentStudio'), 'AdminContentStudio', <LayoutSkeleton />);
 const AdminBulkImport = lazyLoad(() => import('@/pages/admin/AdminBulkImport'), 'AdminBulkImport');
 const VerifyCertificate = lazyLoad(() => import('@/pages/certificates/VerifyCertificate'), 'VerifyCertificate');
-const PublicPortfolio = lazyLoad(() => import('@/pages/portfolio/PublicPortfolio'), 'PublicPortfolio');
+const PublicPortfolio = lazyLoad(() => import('@/pages/portfolio/PublicPortfolio'), 'PublicPortfolio', <LayoutSkeleton />);
 const AdminCoupons = lazyLoad(() => import('@/pages/admin/AdminCoupons'), 'AdminCoupons');
 const AdminTransactions = lazyLoad(() => import('@/pages/admin/AdminTransactions'), 'AdminTransactions');
 const AdminAssessments = lazyLoad(() => import('@/pages/admin/AdminAssessments'), 'AdminAssessments');
