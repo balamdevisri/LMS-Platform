@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Editor, { type Monaco } from '@monaco-editor/react';
-import { AlignLeft, Copy, RotateCcw, Settings2 } from 'lucide-react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import Editor, { loader, type Monaco } from '@monaco-editor/react';
+import { AlignLeft, ChevronDown, Copy, RotateCcw, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
@@ -24,7 +25,12 @@ import { setupCodeAssist, type CodeAssistMode } from '../../utils/setupCodeAssis
 import { ProblemPanel, type ProblemTab } from './ProblemPanel';
 import { FilePanel } from './FilePanel';
 import { Tabs } from './IdeTabs';
-import { LanguageLogo } from './LanguageLogo';
+import { ActivityBar } from './ActivityBar';
+import { CommandPalette, type Command } from './CommandPalette';
+import { EditorTabs, type EditorTab } from './EditorTabs';
+import { prepareMonaco } from './editorTheme';
+import { EditorSkeleton } from './IdeSkeleton';
+import { StatusBar } from './StatusBar';
 import { CodeFlow, ProgramOutput, RunningNote, TestCaseList, TestResult } from './ResultPanel';
 import { RunButtons, WorkspaceTopBar, type WorkspaceMode } from './WorkspaceTopBar';
 import {
@@ -56,14 +62,7 @@ const testRunner = new TestRunner();
 const isRecord = (v: any) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const inRange = (min: number, max: number) => (v: any) => typeof v === 'number' && v >= min && v <= max;
 
-function defineThemes(monaco: Monaco) {
-  monaco.editor.defineTheme('kaizenq-dark', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [],
-    colors: { 'editor.background': '#0f172a', 'editor.lineHighlightBackground': '#1e293b80', 'editorGutter.background': '#0f172a' },
-  });
-}
+const SAVE_DELAY_MS = 250;
 
 export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   initialProblemId, initialCode, initialLanguage, onBack, isAssessment = false,
@@ -86,7 +85,8 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
 
   // Free coding
   const [files, setFiles] = useStored<WorkspaceFile[]>('kaizenq_antigravity_ide_files_v3', [], Array.isArray);
-  const [activeFileId, setActiveFileId] = useState(initialCode !== undefined ? LESSON_FILE_ID : '');
+  const [storedFileId, setActiveFileId] = useStored('kaizenq_ide_active_file_v1', '');
+  const [openIds, setOpenIds] = useStored<string[]>('kaizenq_ide_open_files_v1', [], Array.isArray);
   const [scratchCode, setScratchCode] = useStored('kaizenq_ide_scratch_code_v1', '');
   const [scratchLanguage, setScratchLanguage] = useStored('kaizenq_ide_scratch_lang_v1', 'python', (v) => v in SUPPORTED_LANGUAGES);
 
@@ -95,7 +95,11 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   const [resultHeight, setResultHeight] = useStored('kaizenq_ide_bottom_h_v1', 280, inRange(140, 560));
   const [fontSize, setFontSize] = useStored('kaizenq_ide_font_v1', 14, inRange(12, 22));
   const [assistMode, setAssistMode] = useStored<CodeAssistMode>('kaizenq_ide_assist_mode_v1', 'beginner', (v) => v === 'pro' || v === 'beginner');
+  const [minimap, setMinimap] = useStored('kaizenq_ide_minimap_v1', false, (v) => typeof v === 'boolean');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(true);
+  const [resultOpen, setResultOpen] = useState(true);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>(initialCode !== undefined ? 'code' : 'side');
 
   // Running
@@ -109,9 +113,15 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   const runRef = useRef<AbortController | null>(null);
 
   const editorRef = useRef<any>(null);
+  const [editorApi, setEditorApi] = useState<{ editor: any; monaco: Monaco } | null>(null);
+  const [editorFailed, setEditorFailed] = useState(false);
+  const workspaceRef = useRef<HTMLElement>(null);
   const assistRef = useRef<ReturnType<typeof setupCodeAssist> | null>(null);
   const markRef = useRef<any>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
+
+  /** Goes up when code changes from outside the editor, so the editor follows. */
+  const [revision, setRevision] = useState(0);
 
   // Code opened from a lesson gets its own file, so the scratch file is never overwritten.
   // Reloading the page keeps the student's edits, because the origin is still the same.
@@ -123,9 +133,12 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
       const lesson = { id: LESSON_FILE_ID, name: `lesson_example.${extensionFor(language)}`, language, content: initialCode, origin: initialCode };
       return [lesson, ...prev.filter((f) => f.id !== LESSON_FILE_ID)];
     });
-  }, [initialCode, initialLanguage, setFiles]);
+    setActiveFileId(LESSON_FILE_ID);
+    setRevision((n) => n + 1);
+  }, [initialCode, initialLanguage, setFiles, setActiveFileId]);
 
-  const activeFile = files.find((f) => f.id === activeFileId);
+  const activeFile = files.find((f) => f.id === storedFileId);
+  const activeFileId = activeFile?.id ?? '';
   const language = mode === 'problem' ? problemLanguage : activeFile?.language ?? scratchLanguage;
   const languageName = SUPPORTED_LANGUAGES[language]?.name || language;
   const codeKey = `${challenge.id}::${problemLanguage}`;
@@ -135,18 +148,67 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   const isPreview = isPreviewLanguage(language);
   const documentKey = mode === 'problem' ? codeKey : `free::${activeFileId}`;
 
+  const documentPath = `${documentKey}.${extensionFor(language)}`;
+
   const setCode = useCallback((next: string) => {
     if (mode === 'problem') setProblemCodes((prev) => ({ ...prev, [codeKey]: next }));
-    else if (activeFile) setFiles((prev) => prev.map((f) => (f.id === activeFile.id ? { ...f, content: next } : f)));
+    else if (activeFileId) setFiles((prev) => prev.map((f) => (f.id === activeFileId ? { ...f, content: next } : f)));
     else setScratchCode(next);
-  }, [mode, codeKey, activeFile, setProblemCodes, setFiles, setScratchCode]);
+  }, [mode, codeKey, activeFileId, setProblemCodes, setFiles, setScratchCode]);
+
+  // The editor owns the text while the student types. React hears about it after
+  // a short pause, so a key press never re-renders the workspace or saves every file.
+  const typed = useRef<{ text: string; commit: (text: string) => void; timer: number } | null>(null);
+  const following = useRef(false);
+  const savedCode = useRef(code);
+  savedCode.current = code;
+  const flush = useCallback(() => {
+    const pending = typed.current;
+    if (!pending) return;
+    typed.current = null;
+    window.clearTimeout(pending.timer);
+    pending.commit(pending.text);
+  }, []);
+  const onType = (text: string) => {
+    if (following.current) return;
+    if (typed.current) window.clearTimeout(typed.current.timer);
+    typed.current = { text, commit: setCode, timer: window.setTimeout(flush, SAVE_DELAY_MS) };
+  };
+  const currentCode = () => typed.current?.text ?? savedCode.current;
+
+  useLayoutEffect(() => flush(), [documentPath, flush]);
+  useEffect(() => {
+    const saveNow = () => flushSync(flush);
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', saveNow);
+    return () => {
+      window.removeEventListener('pagehide', saveNow);
+      document.removeEventListener('visibilitychange', saveNow);
+    };
+  }, [flush]);
+
+  // Opening another file, Reset and "Open code" change the text from outside.
+  // It goes in as an edit, so Ctrl + Z still works.
+  useEffect(() => {
+    const model = editorApi?.editor.getModel();
+    if (!model || model.getValue() === savedCode.current) return;
+    following.current = true;
+    model.pushStackElement();
+    model.pushEditOperations([], [{ range: model.getFullModelRange(), text: savedCode.current }], () => null);
+    model.pushStackElement();
+    following.current = false;
+  }, [documentPath, revision, editorApi]);
 
   /** Replaces the code and offers a way back. */
   const replaceCode = (next: string, message: string) => {
-    const before = code;
-    const restore = setCode;
-    setCode(next);
-    toast.success(message, { action: { label: 'Undo', onClick: () => restore(before) } });
+    const before = currentCode();
+    const write = (text: string) => {
+      flush();
+      setCode(text);
+      setRevision((n) => n + 1);
+    };
+    write(next);
+    toast.success(message, { action: { label: 'Undo', onClick: () => write(before) } });
   };
 
   const prompts = useMemo(() => (mode === 'free' ? inputPrompts(code) : []), [mode, code]);
@@ -172,10 +234,13 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   }, [code, language, mode]);
 
   const stop = useCallback(() => {
-    runRef.current?.abort();
+    if (!runRef.current) return;
+    runRef.current.abort();
     runRef.current = null;
     setBusy(null);
-  }, []);
+    // Stopping ends the Python runtime; start a fresh one for the next run.
+    if (language === 'python') window.setTimeout(warmUpPython, 300);
+  }, [language]);
   useEffect(() => () => runRef.current?.abort(), []);
 
   // Results belong to the code that produced them.
@@ -185,7 +250,8 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     setTests(null);
     setAskedForInput(false);
     setTab(mode === 'problem' ? 'tests' : 'output');
-  }, [documentKey, language, mode, stop]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `stop` changes only with the language
+  }, [documentKey, language, mode]);
 
   // Load Python in the background so the first run is quick.
   useEffect(() => {
@@ -205,6 +271,7 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     setOutput(null);
     setStatus(kind === 'submit' ? 'Checking all tests' : 'Running your code');
     setMobilePane('result');
+    setResultOpen(true);
     try {
       const show = await job(controller.signal);
       if (!controller.signal.aborted) show();
@@ -222,13 +289,15 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
 
   const runTests = (submitted: boolean) => {
     if (busy) return;
-    if (!code.trim()) {
+    const source = currentCode();
+    flush();
+    if (!source.trim()) {
       toast.info('Write some code first.');
       return;
     }
     setTab('result');
     void start(submitted ? 'submit' : 'run', async (signal) => {
-      const summary = await testRunner.runTests(challenge.id, language, code, { publicOnly: !submitted, signal, onStatus: setStatus });
+      const summary = await testRunner.runTests(challenge.id, language, source, { publicOnly: !submitted, signal, onStatus: setStatus });
       return () => {
         setTests({ summary, submitted });
         if (!summary.judged) return;
@@ -242,7 +311,7 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
         const attempt: Attempt = {
           id: `sub-${Date.now()}`,
           timestamp: new Date().toISOString(),
-          code,
+          code: source,
           language,
           result: summary.passed ? 'Passed' : 'Failed',
           passedCount: summary.passedCount,
@@ -257,20 +326,23 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
 
   const runProgram = () => {
     if (busy) return;
-    if (!code.trim()) {
+    const source = currentCode();
+    flush();
+    if (!source.trim()) {
       toast.info('Write some code first.');
       return;
     }
     // Ask once; pressing Run again runs without input.
-    if (prompts.length > 0 && !stdin.trim() && !askedForInput) {
+    if (inputPrompts(source).length > 0 && !stdin.trim() && !askedForInput) {
       setAskedForInput(true);
       setTab('input');
+      setResultOpen(true);
       setMobilePane('result');
       return;
     }
     setTab('output');
     void start('run', async (signal) => {
-      const result = await compileAndExecute(code, language, stdin, signal, setStatus);
+      const result = await compileAndExecute(source, language, stdin, signal, setStatus);
       return () => {
         setOutput(result);
         if (result.serviceUnavailable) return;
@@ -290,15 +362,19 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   // Web pages update while typing. Everything else waits for Run.
   useEffect(() => {
     if (mode !== 'free' || !isPreview || !code.trim()) return;
+    let live = true;
     const id = window.setTimeout(() => {
-      void compileAndExecute(code, language).then(setOutput);
+      void compileAndExecute(code, language).then((result) => live && setOutput(result));
     }, 400);
-    return () => window.clearTimeout(id);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
   }, [mode, isPreview, code, language]);
 
   // Latest handlers for shortcuts registered once.
-  const actions = useRef({ run, submit });
-  actions.current = { run, submit };
+  const actions = useRef({ run, submit, flush });
+  actions.current = { run, submit, flush };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
@@ -309,7 +385,18 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
         else actions.current.run();
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
-        toast.info('Your code saves by itself in this browser.');
+        actions.current.flush();
+        toast.success('Saved in this browser.');
+      } else if (e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        e.stopPropagation();
+        setPaletteOpen(true);
+      } else if (e.key.toLowerCase() === 'b' && !e.shiftKey) {
+        e.preventDefault();
+        setSideOpen((open) => !open);
+      } else if (e.key.toLowerCase() === 'j' && !e.shiftKey) {
+        e.preventDefault();
+        setResultOpen((open) => !open);
       }
     };
     // Capture, so the editor does not insert a new line on Ctrl + Enter.
@@ -321,6 +408,16 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     assistRef.current?.updateOptions({ mode: assistMode, isAssessment });
   }, [assistMode, isAssessment]);
   useEffect(() => () => assistRef.current?.dispose(), []);
+  useEffect(() => {
+    let live = true;
+    // The editor comes from a CDN. When that is blocked, a plain text box still works.
+    loader.init().catch(() => live && setEditorFailed(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  // Every opened file keeps its own undo history until the workspace closes.
+  useEffect(() => () => editorApi?.monaco.editor.getModels().forEach((m: any) => m.dispose()), [editorApi]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -337,12 +434,23 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     : output && !output.success && !output.serviceUnavailable ? `${output.compileOutput || ''}\n${output.stderr || ''}` : '';
   useEffect(() => {
     markRef.current?.clear();
-    const line = errorText && errorLine(errorText);
-    if (!line || !editorRef.current) return;
+    const model = editorApi?.editor.getModel();
+    if (!editorApi || !model) return;
+    const line = errorText ? errorLine(errorText) : null;
+    const valid = line !== null && line <= model.getLineCount();
+    editorApi.monaco.editor.setModelMarkers(model, 'kaizenq-run', valid ? [{
+      severity: editorApi.monaco.MarkerSeverity.Error,
+      message: errorText.trim().split('\n').pop() || 'Error',
+      startLineNumber: line,
+      startColumn: model.getLineFirstNonWhitespaceColumn(line) || 1,
+      endLineNumber: line,
+      endColumn: model.getLineMaxColumn(line),
+    }] : []);
+    if (!valid) return;
     markRef.current = editorRef.current.createDecorationsCollection([
       { range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 }, options: { isWholeLine: true, className: 'kq-ide-error-line' } },
     ]);
-  }, [errorText]);
+  }, [errorText, editorApi, documentPath]);
 
   const goToLine = (line: number) => {
     setMobilePane('code');
@@ -353,17 +461,63 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     }, 0);
   };
 
+  const openFile = (id: string) => {
+    flush();
+    setActiveFileId(id);
+    if (id) setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setMobilePane('code');
+  };
+  const closeFile = (id: string) => {
+    flush();
+    if (id === activeFileId) {
+      const at = openIds.indexOf(id);
+      setActiveFileId(openIds[at + 1] ?? openIds[at - 1] ?? '');
+    }
+    setOpenIds((prev) => prev.filter((open) => open !== id));
+  };
+  const selectProblem = (index: number) => {
+    flush();
+    setProblemIndex(index);
+    setProblemTab('description');
+    setMobilePane('side');
+  };
+  const copyCode = () => {
+    void navigator.clipboard.writeText(currentCode()).then(
+      () => toast.success('Code copied.'),
+      () => toast.error('The browser did not allow copying.')
+    );
+  };
+  const formatCode = async () => {
+    const editor = editorRef.current;
+    const format = editor?.getAction('editor.action.formatDocument');
+    if (format?.isSupported()) {
+      await format.run();
+      return;
+    }
+    // No formatter for this language: only make the spacing consistent.
+    await editor?.getAction('editor.action.indentationToSpaces')?.run();
+    await editor?.getAction('editor.action.trimTrailingWhitespace')?.run();
+    toast.success('Tabs became spaces, and extra spaces at line ends are gone.');
+  };
+  const resetCode = () => (mode === 'problem'
+    ? replaceCode(challenge.templates[problemLanguage] ?? '', 'Starting code is back.')
+    : replaceCode('', 'Editor cleared.'));
+
   const changeMode = (next: WorkspaceMode) => {
+    flush();
+    setSideOpen(true);
     setModeState(next);
     setSavedMode(next);
     setMobilePane(next === 'problem' ? 'side' : 'code');
   };
 
   const changeLanguage = (next: string) => {
+    const source = currentCode();
+    flush();
     if (mode === 'problem') {
       // Code pasted in another language moves with the switch.
       if (next === suggested && problemCodes[`${challenge.id}::${next}`] === undefined) {
-        setProblemCodes((prev) => ({ ...prev, [`${challenge.id}::${next}`]: code }));
+        setProblemCodes((prev) => ({ ...prev, [`${challenge.id}::${next}`]: source }));
       }
       setProblemLanguage(next);
     } else if (activeFile) {
@@ -378,15 +532,23 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
   const addFile = (name: string, content = '', fileLanguage = language) => {
     const id = `file-${Date.now()}`;
     setFiles((prev) => [...prev, { id, name, language: languageFromName(name, fileLanguage), content }]);
-    setActiveFileId(id);
-    setMobilePane('code');
+    openFile(id);
   };
-  const fileById = (id: string) => files.find((f) => f.id === id)!;
+  const newFile = () => {
+    const extension = extensionFor(language);
+    let n = 1;
+    while (files.some((f) => f.name === `untitled_${n}.${extension}`)) n += 1;
+    addFile(`untitled_${n}.${extension}`);
+  };
+  const fileById = (id: string) => {
+    const file = files.find((f) => f.id === id)!;
+    return id === activeFileId ? { ...file, content: currentCode() } : file;
+  };
   const deleteFile = (id: string) => {
     const index = files.findIndex((f) => f.id === id);
-    const removed = files[index];
+    const removed = fileById(id);
+    closeFile(id);
     setFiles((prev) => prev.filter((f) => f.id !== id));
-    if (activeFileId === id) setActiveFileId('');
     toast.success(`Deleted ${removed.name}`, {
       action: { label: 'Undo', onClick: () => setFiles((prev) => [...prev.slice(0, index), removed, ...prev.slice(index)]) },
     });
@@ -401,8 +563,14 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const sideResize = useResize(sideWidth, setSideWidth, { min: 280, max: 640, axis: 'x' });
-  const resultResize = useResize(resultHeight, setResultHeight, { min: 140, max: 560, axis: 'y', invert: true });
+  const sideResize = useResize(sideWidth, setSideWidth, {
+    min: 280, max: 640, axis: 'x',
+    preview: (n) => workspaceRef.current?.style.setProperty('--kq-side', `${n}px`),
+  });
+  const resultResize = useResize(resultHeight, setResultHeight, {
+    min: 140, max: 560, axis: 'y', invert: true,
+    preview: (n) => workspaceRef.current?.style.setProperty('--kq-result', `${n}px`),
+  });
 
   const languages = mode === 'problem'
     ? HARNESS_LANGUAGES.map((key) => SUPPORTED_LANGUAGES[key])
@@ -415,30 +583,76 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
         { id: 'flow', label: 'Code steps' },
       ];
   const sideLabel = mode === 'problem' ? 'Problem' : 'Files';
-  const toolButton = 'h-8 inline-flex items-center gap-1.5 rounded-lg px-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
   const runButtons = { mode, busy, onRun: run, onStop: stop, onSubmit: submit };
 
+  const editorTabs: EditorTab[] = mode === 'problem'
+    ? [{ id: '', name: `solution.${extensionFor(language)}`, language, closable: false }]
+    : [
+        { id: '', name: `scratch.${extensionFor(scratchLanguage)}`, language: scratchLanguage, closable: false },
+        ...files
+          .filter((f) => openIds.includes(f.id) || f.id === activeFileId)
+          .map((f) => ({ id: f.id, name: f.name, language: f.language, closable: true })),
+      ];
+
+  const commands: Command[] = paletteOpen ? [
+    ...files.map((f) => ({
+      id: `file-${f.id}`, label: f.name, group: 'File',
+      run: () => {
+        if (mode !== 'free') changeMode('free');
+        openFile(f.id);
+      },
+    })),
+    { id: 'run', label: 'Run code', group: 'Command', keys: 'Ctrl Enter', run },
+    ...(mode === 'problem' ? [{ id: 'submit', label: 'Submit solution', group: 'Command', keys: 'Ctrl Shift Enter', run: submit }] : []),
+    { id: 'format', label: 'Format code', group: 'Command', run: () => void formatCode() },
+    { id: 'find', label: 'Find and replace', group: 'Command', keys: 'Ctrl H', run: () => {
+      editorRef.current?.focus();
+      editorRef.current?.getAction('editor.action.startFindReplaceAction')?.run();
+    } },
+    { id: 'copy', label: 'Copy code', group: 'Command', run: copyCode },
+    ...(mode === 'free'
+      ? [
+          { id: 'new', label: 'New file', group: 'Command', run: newFile },
+          { id: 'problems', label: 'Open practice problems', group: 'Command', run: () => changeMode('problem') },
+        ]
+      : [{ id: 'free', label: 'Open free coding', group: 'Command', run: () => changeMode('free') }]),
+    { id: 'side', label: sideOpen ? 'Hide side panel' : 'Show side panel', group: 'Command', keys: 'Ctrl B', run: () => setSideOpen(!sideOpen) },
+    { id: 'results', label: resultOpen ? 'Hide results' : 'Show results', group: 'Command', keys: 'Ctrl J', run: () => setResultOpen(!resultOpen) },
+    { id: 'theme', label: isDark ? 'Use light theme' : 'Use dark theme', group: 'Command', run: toggleTheme },
+    ...challenges.map((c, i) => ({
+      id: `problem-${c.id}`, label: `${i + 1}. ${c.title}`, group: 'Problem',
+      run: () => {
+        if (mode !== 'problem') changeMode('problem');
+        selectProblem(i);
+      },
+    })),
+    ...languages.map((l) => ({ id: `lang-${l.key}`, label: l.name, group: 'Language', run: () => changeLanguage(l.key) })),
+  ] : [];
+
+  const iconButton = 'h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white cursor-pointer';
+  const border = 'border-slate-200 dark:border-slate-800';
+
   return (
-    <div className="kq-ide h-[100dvh] w-full flex flex-col overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="kq-ide h-[100dvh] w-full flex flex-col overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
       <WorkspaceTopBar
         isDark={isDark}
         onToggleTheme={toggleTheme}
-        onBack={onBack}
+        onBack={onBack && (() => {
+          flushSync(flush);
+          onBack();
+        })}
         mode={mode}
         onModeChange={changeMode}
         challenges={challenges}
         problemIndex={problemIndex}
         solvedIds={solvedIds}
-        onSelectProblem={(i) => {
-          setProblemIndex(i);
-          setProblemTab('description');
-          setMobilePane('side');
-        }}
+        onSelectProblem={selectProblem}
+        onSearch={() => setPaletteOpen(true)}
       >
         <RunButtons {...runButtons} className="hidden md:flex ml-1.5" />
       </WorkspaceTopBar>
 
-      <div className="md:hidden bg-white dark:bg-slate-900">
+      <div className="md:hidden">
         <Tabs
           label="Editor sections"
           active={mobilePane}
@@ -451,8 +665,17 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
         />
       </div>
 
-      <main className="flex-1 min-h-0 flex md:p-2" style={{ '--kq-side': `${mode === 'problem' ? sideWidth : 240}px`, '--kq-result': `${resultHeight}px` } as React.CSSProperties}>
-        <div className={`${mobilePane === 'side' ? 'flex-1' : 'hidden'} md:block md:flex-none md:w-[var(--kq-side)] min-w-0 overflow-hidden md:rounded-xl md:border border-slate-200 dark:border-slate-800`}>
+      <main ref={workspaceRef} className="flex-1 min-h-0 flex" style={{ '--kq-side': `${sideWidth}px`, '--kq-result': `${resultHeight}px` } as React.CSSProperties}>
+        <ActivityBar
+          mode={mode}
+          sideOpen={sideOpen}
+          resultOpen={resultOpen}
+          onPick={(next) => (next === mode ? setSideOpen(!sideOpen) : changeMode(next))}
+          onToggleResult={() => setResultOpen(!resultOpen)}
+          onSearch={() => setPaletteOpen(true)}
+        />
+
+        <div className={`${mobilePane === 'side' ? 'flex-1' : 'hidden'} ${sideOpen ? 'md:block' : 'md:hidden'} md:flex-none ${mode === 'problem' ? 'md:w-[var(--kq-side)]' : 'md:w-60'} min-w-0 overflow-hidden md:border-r ${border}`}>
           {mode === 'problem' ? (
             <ProblemPanel
               key={challenge.id}
@@ -462,14 +685,20 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
               submissions={attempts[challenge.id] || []}
               onLoadCode={(a) => {
                 const key = `${challenge.id}::${a.language}`;
-                const before = problemCodes[key];
+                const before = key === codeKey ? currentCode() : problemCodes[key];
+                flush();
                 setProblemLanguage(a.language);
                 setProblemCodes((prev) => ({ ...prev, [key]: a.code }));
+                setRevision((n) => n + 1);
                 setMobilePane('code');
                 toast.success('Opened your submitted code.', {
                   action: {
                     label: 'Undo',
-                    onClick: () => setProblemCodes(({ [key]: _opened, ...rest }) => (before === undefined ? rest : { ...rest, [key]: before })),
+                    onClick: () => {
+                      flush();
+                      setProblemCodes(({ [key]: _opened, ...rest }) => (before === undefined ? rest : { ...rest, [key]: before }));
+                      setRevision((n) => n + 1);
+                    },
                   },
                 });
               }}
@@ -479,12 +708,12 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
               files={files}
               activeId={activeFileId}
               scratchLanguage={scratchLanguage}
-              onOpen={(id) => {
-                setActiveFileId(id);
-                setMobilePane('code');
-              }}
+              onOpen={openFile}
               onCreate={(name) => addFile(name.includes('.') ? name : `${name}.${extensionFor(language)}`)}
-              onRename={(id, name) => setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, name, language: languageFromName(name, f.language) } : f)))}
+              onRename={(id, name) => {
+                flush();
+                setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, name, language: languageFromName(name, f.language) } : f)));
+              }}
               onDuplicate={(id) => {
                 const f = fileById(id);
                 addFile(f.name.replace(/(\.[^.]*)?$/, '_copy$1'), f.content, f.language);
@@ -495,56 +724,45 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
           )}
         </div>
 
-        {mode === 'problem'
-          ? <div {...sideResize} aria-label="Resize problem panel" className="kq-ide-handle hidden md:block w-2 shrink-0 cursor-col-resize" />
-          : <div className="hidden md:block w-2 shrink-0" />}
+        {mode === 'problem' && sideOpen && (
+          <div {...sideResize} aria-label="Resize problem panel" className="kq-ide-handle hidden md:block w-1.5 -mx-[3px] z-10 shrink-0 cursor-col-resize" />
+        )}
 
         <div className={`${mobilePane === 'side' ? 'hidden md:flex' : 'flex'} flex-1 min-w-0 flex-col`}>
-          <section aria-label="Code editor" className={`${mobilePane === 'code' ? 'flex' : 'hidden md:flex'} flex-1 min-h-0 flex-col overflow-hidden bg-white dark:bg-slate-900 md:rounded-xl md:border border-slate-200 dark:border-slate-800`}>
-            <div className="relative z-20 h-11 shrink-0 flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 px-3">
-              <LanguageLogo langKey={language} />
-              <select
-                aria-label="Language"
-                value={language}
-                onChange={(e) => changeLanguage(e.target.value)}
-                className="h-8 rounded-lg bg-transparent dark:bg-slate-900 px-1.5 text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                {languages.map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}
-              </select>
-              {suggested && (
-                <button type="button" onClick={() => changeLanguage(suggested)} className="min-w-0 truncate text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer">
-                  Switch to {SUPPORTED_LANGUAGES[suggested]?.name}?
-                </button>
-              )}
-              <div className="ml-auto flex items-center">
-                <button
-                  type="button"
-                  className={toolButton}
-                  title="Copy code"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(code).then(
-                      () => toast.success('Code copied.'),
-                      () => toast.error('The browser did not allow copying.')
-                    );
-                  }}
+          <section aria-label="Code editor" className={`${mobilePane === 'code' ? 'flex' : 'hidden md:flex'} flex-1 min-h-0 flex-col overflow-hidden`}>
+            <div className={`relative z-20 h-10 shrink-0 flex items-center border-b ${border} bg-slate-50 dark:bg-slate-950`}>
+              <EditorTabs
+                tabs={editorTabs}
+                activeId={mode === 'problem' ? '' : activeFileId}
+                onOpen={openFile}
+                onClose={closeFile}
+                onNew={mode === 'free' ? newFile : undefined}
+              />
+              <div className="flex shrink-0 items-center gap-0.5 px-1.5">
+                {suggested && (
+                  <button type="button" onClick={() => changeLanguage(suggested)} className="hidden sm:block px-2 text-[13px] font-medium text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer">
+                    Switch to {SUPPORTED_LANGUAGES[suggested]?.name}?
+                  </button>
+                )}
+                <select
+                  aria-label="Language"
+                  value={language}
+                  onChange={(e) => changeLanguage(e.target.value)}
+                  className="h-8 max-w-32 rounded-md bg-slate-50 dark:bg-slate-950 px-1.5 text-[13px] font-medium text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  <Copy className="w-4 h-4" aria-hidden /><span className="sr-only xl:not-sr-only">Copy</span>
+                  {languages.map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}
+                </select>
+                <button type="button" className={`${iconButton} max-sm:hidden`} title="Copy code" aria-label="Copy code" onClick={copyCode}>
+                  <Copy className="w-4 h-4" aria-hidden />
                 </button>
-                <button type="button" className={toolButton} title="Tidy up spacing" onClick={() => editorRef.current?.getAction('editor.action.formatDocument')?.run()}>
-                  <AlignLeft className="w-4 h-4" aria-hidden /><span className="sr-only xl:not-sr-only">Format</span>
+                <button type="button" className={iconButton} title="Format code" aria-label="Format code" onClick={() => void formatCode()}>
+                  <AlignLeft className="w-4 h-4" aria-hidden />
                 </button>
-                <button
-                  type="button"
-                  className={toolButton}
-                  title={mode === 'problem' ? 'Go back to the starting code' : 'Clear the editor'}
-                  onClick={() => (mode === 'problem'
-                    ? replaceCode(challenge.templates[problemLanguage] ?? '', 'Starting code is back.')
-                    : replaceCode('', 'Editor cleared.'))}
-                >
-                  <RotateCcw className="w-4 h-4" aria-hidden /><span className="sr-only xl:not-sr-only">{mode === 'problem' ? 'Reset' : 'Clear'}</span>
+                <button type="button" className={iconButton} title={mode === 'problem' ? 'Go back to the starting code' : 'Clear the editor'} aria-label={mode === 'problem' ? 'Reset code' : 'Clear the editor'} onClick={resetCode}>
+                  <RotateCcw className="w-4 h-4" aria-hidden />
                 </button>
                 <div ref={settingsRef} className="relative" onKeyDown={(e) => e.key === 'Escape' && setSettingsOpen(false)}>
-                  <button type="button" className={toolButton} title="Editor settings" aria-label="Editor settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
+                  <button type="button" className={iconButton} title="Editor settings" aria-label="Editor settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
                     <Settings2 className="w-4 h-4" aria-hidden />
                   </button>
                   {settingsOpen && (
@@ -553,59 +771,87 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
                         <span className="flex justify-between"><span>Text size</span><span className="tabular-nums">{fontSize}px</span></span>
                         <input type="range" min={12} max={22} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} className="mt-2 w-full accent-indigo-600" />
                       </label>
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input type="checkbox" checked={minimap} onChange={(e) => setMinimap(e.target.checked)} className="w-4 h-4 accent-indigo-600" />
+                        Show a small map of the file
+                      </label>
                       {!isAssessment && (
                         <label className="flex items-start gap-2.5 cursor-pointer">
                           <input type="checkbox" checked={assistMode === 'pro'} onChange={(e) => setAssistMode(e.target.checked ? 'pro' : 'beginner')} className="mt-0.5 w-4 h-4 accent-indigo-600" />
                           <span>AI suggestions while typing<span className="block text-slate-500 dark:text-slate-400">For Python. Leave this off while you are learning the basics.</span></span>
                         </label>
                       )}
-                      <p className="text-slate-600 dark:text-slate-400">Ctrl + Enter runs your code. Ctrl + Shift + Enter submits it.</p>
                     </div>
                   )}
                 </div>
               </div>
             </div>
             <div className="flex-1 min-h-0">
-              <Editor
-                height="100%"
-                path={`${documentKey}.${extensionFor(language)}`}
-                language={monacoLanguage(language)}
-                theme={isDark ? 'kaizenq-dark' : 'light'}
-                value={code}
-                loading={<RunningNote text="Loading the editor" />}
-                beforeMount={defineThemes}
-                onChange={(v) => setCode(v ?? '')}
-                onMount={(editor, monaco) => {
-                  editorRef.current = editor;
-                  assistRef.current?.dispose();
-                  assistRef.current = setupCodeAssist(monaco, editor, { mode: assistMode, isAssessment });
-                }}
-                options={{
-                  fontSize,
-                  lineHeight: Math.round(fontSize * 1.6),
-                  fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
-                  glyphMargin: false,
-                  lineNumbersMinChars: 3,
-                  tabSize: 4,
-                  quickSuggestions: !isAssessment,
-                  suggestOnTriggerCharacters: !isAssessment,
-                  inlineSuggest: { enabled: !isAssessment && assistMode === 'pro' },
-                  bracketPairColorization: { enabled: true },
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  automaticLayout: true,
-                  padding: { top: 14, bottom: 14 },
-                  wordWrap: 'on',
-                  ariaLabel: 'Code editor',
-                }}
-              />
+              {editorFailed ? (
+                <textarea
+                  key={`${documentPath}#${revision}`}
+                  aria-label="Code editor"
+                  defaultValue={code}
+                  spellCheck={false}
+                  onChange={(e) => onType(e.target.value)}
+                  style={{ fontSize }}
+                  className="h-full w-full resize-none bg-white dark:bg-[#0d1426] p-4 font-mono leading-relaxed outline-none"
+                />
+              ) : (
+                <Editor
+                  height="100%"
+                  path={documentPath}
+                  language={monacoLanguage(language)}
+                  theme={isDark ? 'kaizenq-dark' : 'kaizenq-light'}
+                  defaultValue={code}
+                  loading={<EditorSkeleton />}
+                  beforeMount={prepareMonaco}
+                  onChange={(v) => onType(v ?? '')}
+                  onMount={(editor, monaco) => {
+                    editorRef.current = editor;
+                    setEditorApi({ editor, monaco });
+                    editor.onDidBlurEditorText(() => actions.current.flush());
+                    assistRef.current?.dispose();
+                    assistRef.current = setupCodeAssist(monaco, editor, { mode: assistMode, isAssessment });
+                  }}
+                  options={{
+                    fontSize,
+                    lineHeight: Math.round(fontSize * 1.6),
+                    fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
+                    glyphMargin: false,
+                    lineNumbersMinChars: 3,
+                    tabSize: 4,
+                    quickSuggestions: !isAssessment,
+                    suggestOnTriggerCharacters: !isAssessment,
+                    inlineSuggest: { enabled: !isAssessment && assistMode === 'pro' },
+                    bracketPairColorization: { enabled: true },
+                    guides: { bracketPairs: 'active', indentation: true },
+                    minimap: { enabled: minimap },
+                    stickyScroll: { enabled: false },
+                    // Suggestions are drawn above every panel instead of being cut off.
+                    fixedOverflowWidgets: true,
+                    smoothScrolling: true,
+                    cursorBlinking: 'smooth',
+                    cursorSmoothCaretAnimation: 'on',
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    padding: { top: 12, bottom: 12 },
+                    wordWrap: 'on',
+                    ariaLabel: 'Code editor',
+                  }}
+                />
+              )}
             </div>
           </section>
 
-          <div {...resultResize} aria-label="Resize results panel" className="kq-ide-handle hidden md:block h-2 shrink-0 cursor-row-resize" />
+          {resultOpen && <div {...resultResize} aria-label="Resize results panel" className="kq-ide-handle hidden md:block h-1.5 -my-[3px] z-10 shrink-0 cursor-row-resize" />}
 
-          <section aria-label="Results" className={`${mobilePane === 'result' ? 'flex flex-1' : 'hidden md:flex'} min-h-0 md:flex-none md:h-[var(--kq-result)] flex-col overflow-hidden bg-white dark:bg-slate-900 md:rounded-xl md:border border-slate-200 dark:border-slate-800`}>
-            <Tabs label="Results" tabs={resultTabs} active={tab} onChange={setTab} />
+          <section aria-label="Results" className={`${mobilePane === 'result' ? 'flex flex-1' : 'hidden'} ${resultOpen ? 'md:flex' : 'md:hidden'} min-h-0 md:flex-none md:h-[var(--kq-result)] flex-col overflow-hidden md:border-t ${border}`}>
+            <Tabs label="Results" tabs={resultTabs} active={tab} onChange={setTab}>
+              <button type="button" title="Hide results (Ctrl + J)" aria-label="Hide results" onClick={() => setResultOpen(false)} className={`${iconButton} max-md:hidden`}>
+                <ChevronDown className="w-4 h-4" aria-hidden />
+              </button>
+            </Tabs>
             <div role="tabpanel" className="flex-1 min-h-0 overflow-y-auto p-4">
               {tab === 'tests' && <TestCaseList challenge={challenge} />}
               {tab === 'result' && (
@@ -640,9 +886,18 @@ export const ProfessionalIDE: React.FC<ProfessionalIDEProps> = ({
         </div>
       </main>
 
+      <StatusBar
+        editor={editorApi?.editor}
+        monaco={editorApi?.monaco ?? null}
+        language={languageName}
+        note={busy ? status : 'Saved in this browser as you type'}
+      />
+
       <div className="md:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
         <RunButtons {...runButtons} />
       </div>
+
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 };

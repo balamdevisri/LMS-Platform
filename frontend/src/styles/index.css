@@ -2549,7 +2549,15 @@ html.dark .kq-dock-more {
 
 .kq-ide-handle {
   touch-action: none;
-  border-radius: 4px;
+  transition: background-color 120ms ease 60ms;
+}
+
+.kq-ide .no-scrollbar {
+  scrollbar-width: none;
+}
+
+.kq-ide .no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .kq-ide-handle:hover,

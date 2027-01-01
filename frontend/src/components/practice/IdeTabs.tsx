@@ -17,7 +17,7 @@ interface TabsProps<T extends string> {
 /** One tab style for every panel in the editor. */
 export function Tabs<T extends string>({ label, tabs, active, onChange, children }: TabsProps<T>) {
   return (
-    <div className="h-11 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
+    <div className="h-10 shrink-0 px-3 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
       <div role="tablist" aria-label={label} className="flex h-full gap-1 overflow-x-auto no-scrollbar">
         {tabs.map((t) => (
           <button

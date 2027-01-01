@@ -98,11 +98,22 @@ export function useStored<T>(key: string, initial: T, isValid: (value: any) => b
 export function useResize(
   size: number,
   setSize: (n: number) => void,
-  { min, max, axis, invert = false }: { min: number; max: number; axis: 'x' | 'y'; invert?: boolean }
+  { min, max, axis, invert = false, preview }: {
+    min: number;
+    max: number;
+    axis: 'x' | 'y';
+    invert?: boolean;
+    /** Called while dragging. The size is stored once, when the drag ends. */
+    preview: (n: number) => void;
+  }
 ) {
-  const start = useRef<{ at: number; size: number } | null>(null);
+  const start = useRef<{ at: number; size: number; now: number } | null>(null);
   const clamp = useCallback((n: number) => Math.min(max, Math.max(min, Math.round(n))), [min, max]);
   const sign = invert ? -1 : 1;
+  const end = () => {
+    if (start.current) setSize(start.current.now);
+    start.current = null;
+  };
   return {
     role: 'separator',
     tabIndex: 0,
@@ -112,15 +123,16 @@ export function useResize(
     'aria-valuemax': max,
     onPointerDown: (e: React.PointerEvent) => {
       e.currentTarget.setPointerCapture(e.pointerId);
-      start.current = { at: axis === 'x' ? e.clientX : e.clientY, size };
+      e.preventDefault();
+      start.current = { at: axis === 'x' ? e.clientX : e.clientY, size, now: size };
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (!start.current) return;
-      setSize(clamp(start.current.size + sign * ((axis === 'x' ? e.clientX : e.clientY) - start.current.at)));
+      start.current.now = clamp(start.current.size + sign * ((axis === 'x' ? e.clientX : e.clientY) - start.current.at));
+      preview(start.current.now);
     },
-    onPointerUp: () => {
-      start.current = null;
-    },
+    onPointerUp: end,
+    onPointerCancel: end,
     onKeyDown: (e: React.KeyboardEvent) => {
       const grow = axis === 'x' ? 'ArrowRight' : 'ArrowDown';
       const shrink = axis === 'x' ? 'ArrowLeft' : 'ArrowUp';

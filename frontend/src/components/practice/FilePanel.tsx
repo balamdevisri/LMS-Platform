@@ -52,7 +52,7 @@ export const FilePanel: React.FC<FilePanelProps> = (p) => {
 
   return (
     <section aria-label="Files" className="h-full flex flex-col bg-white dark:bg-slate-900">
-      <div className="h-11 shrink-0 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+      <div className="h-10 shrink-0 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
         <h2 className="text-sm font-medium text-slate-900 dark:text-white">My files</h2>
         <button type="button" onClick={() => setNaming('new')} className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer">
           <FilePlus2 className="w-4 h-4" aria-hidden /> New file

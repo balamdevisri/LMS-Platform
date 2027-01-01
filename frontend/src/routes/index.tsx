@@ -1,16 +1,17 @@
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { StudentRoute } from '@/components/auth/StudentRoute';
 import { AdminRoute } from '@/components/auth/AdminRoute';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 
 import { LottieLoader } from '@/components/common/LottieLoader';
+import { IdeSkeleton } from '@/components/practice/IdeSkeleton';
 import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
 import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
 
 // Helper to lazy load named exports and wrap them in a Suspense boundary
-const lazyLoad = (importFn: () => Promise<any>, name: string) => {
+const lazyLoad = (importFn: () => Promise<any>, name: string, fallback?: ReactNode) => {
   const LazyComponent = lazy(async () => {
     try {
       const module = await importFn();
@@ -39,11 +40,11 @@ const lazyLoad = (importFn: () => Promise<any>, name: string) => {
     }
   });
   const SuspenseWrapper = (props: any) => (
-    <Suspense fallback={
+    <Suspense fallback={fallback ?? (
       <div className="flex items-center justify-center min-h-[420px] w-full py-12">
         <LottieLoader size="lg" message="Loading experience..." />
       </div>
-    }>
+    )}>
       <LazyComponent {...props} />
     </Suspense>
   );
@@ -88,7 +89,7 @@ const LabReportsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages
 const AchievementsPage = lazyLoad(() => import('@/pages/quantum-lab/SharedLabPages'), 'AchievementsPage');
 const LmsHub = lazyLoad(() => import('@/pages/lms/LmsHub').then(m => ({ LmsHub: m.LmsHub })), 'LmsHub');
 const Dashboard = lazyLoad(() => import('@/pages/dashboard/Dashboard'), 'Dashboard');
-const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage');
+const PracticeLabPage = lazyLoad(() => import('@/pages/dashboard/PracticeLabPage'), 'PracticeLabPage', <IdeSkeleton />);
 const AiInterviewerPage = lazyLoad(() => import('@/pages/dashboard/AiInterviewerPage'), 'AiInterviewerPage');
 const AiInterviewerLandingPage = lazyLoad(() => import('@/pages/AiInterviewerLandingPage'), 'AiInterviewerLandingPage');
 const Profile = lazyLoad(() => import('@/pages/dashboard/Profile'), 'Profile');
