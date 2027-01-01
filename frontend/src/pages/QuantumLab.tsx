@@ -269,6 +269,10 @@ export function QuantumLab() {
   }, [bits, steps]);
 
   useEffect(() => {
+    if (mode === 'build' && steps.length > 0) markDone('topics', 'studio');
+  }, [mode, steps.length]);
+
+  useEffect(() => {
     if (mode === 'challenge' && check.solved) markDone('challenges', challenge.id);
     if (mode === 'lesson' && lessonInSync && cursor === steps.length) markDone('lessons', lesson.id);
   }, [mode, check.solved, challenge.id, lessonInSync, cursor, steps.length, lesson.id]);

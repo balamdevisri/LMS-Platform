@@ -15,12 +15,14 @@ import {
   LAB_NAV_BY_DOMAIN,
   type LabDomain,
 } from '@/quantum/labRoutes';
+import { useProgressOwner } from '@/quantum/progress';
 import '@/quantum/tokens.css';
 
 export const QuantumLabLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, loading } = useAuth();
+  useProgressOwner(user?.uid, loading);
 
   const domain: LabDomain = location.pathname.includes('/electronics')
     ? 'electronics'
@@ -190,8 +192,16 @@ export const QuantumLabLayout: React.FC = () => {
             />
           </div>
 
+          {user && (
+            <Link
+              to="/dashboard?tab=quantum-lab"
+              className="hidden sm:inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Dashboard
+            </Link>
+          )}
           <Link
-            to={user ? '/dashboard' : '/auth/login'}
+            to={user ? '/dashboard?tab=quantum-lab' : '/auth/login'}
             aria-label={user ? 'Open student dashboard' : 'Sign in'}
             className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-cyan-500"
           >

@@ -12,7 +12,7 @@ import { applyStep, formatDirac, initialState, probabilities, reducedDensity, re
 import { GATES, gateSymbol, rotGate } from '@/quantum/gates';
 import { LESSONS, PRESETS } from '@/quantum/presets';
 import { markDone, useLabProgress } from '@/quantum/progress';
-import { PathList } from './QuantumLabHub';
+import { PathList } from '@/components/quantum/LabLinks';
 
 const STUDIO = '/quantum-lab/quantum/circuit-studio';
 
