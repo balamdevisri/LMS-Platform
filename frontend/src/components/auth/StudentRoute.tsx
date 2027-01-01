@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { LayoutSkeleton } from '@/components/common/PageSkeleton';
 
 export const StudentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, userProfile, loading } = useAuth();
@@ -30,11 +30,7 @@ export const StudentRoute: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Only show full-screen loader if loading AND no cached session exists AND within timeout window
   if (loading && !hasActiveSession && !timedOut) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center transition-colors">
-        <LottieLoader size="fullscreen" message="Loading student workspace..." />
-      </div>
-    );
+    return <LayoutSkeleton />;
   }
 
   // If no session after loading/timeout, redirect to login

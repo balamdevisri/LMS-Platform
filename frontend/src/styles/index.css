@@ -3030,3 +3030,12 @@ html:not(.dark) ::selection { background: #C7D2FE; color: #1E1B4B; }
 .group:hover .kq-marquee { animation-play-state: paused; }
 @keyframes kq-marquee { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .kq-marquee { animation: none; } }
+
+/* Page placeholders wait a moment, so fast pages open without a grey flash. */
+.kq-skeleton {
+  animation: kq-skeleton-in 0.2s 0.12s both;
+}
+
+@keyframes kq-skeleton-in {
+  from { opacity: 0; }
+}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { LayoutSkeleton } from '@/components/common/PageSkeleton';
 import { isAdminUserEmail } from '@/utils/adminAuth';
 
 export const AdminRoute: React.FC<{ children: React.ReactNode; allowInstructor?: boolean }> = ({
@@ -34,11 +34,7 @@ export const AdminRoute: React.FC<{ children: React.ReactNode; allowInstructor?:
   const hasActiveSession = user || cachedUser;
 
   if (loading && !hasActiveSession && !timedOut) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center transition-colors">
-        <LottieLoader size="fullscreen" message="Verifying administrative credentials..." />
-      </div>
-    );
+    return <LayoutSkeleton />;
   }
 
   if (!hasActiveSession && (!loading || timedOut)) {

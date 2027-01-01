@@ -11,7 +11,7 @@ import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firesto
 import { API_BASE_URL } from '@/config/api';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { toast } from 'sonner';
-import { LottieLoader } from '@/components/common/LottieLoader';
+import { PageSkeleton } from '@/components/common/PageSkeleton';
 import {
   PortfolioTemplateRenderer,
   PORTFOLIO_TEMPLATES_CONFIG,
@@ -220,8 +220,8 @@ export const PublicPortfolio: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center p-4">
-        <LottieLoader size="lg" message="Loading verified portfolio profile..." />
+      <div className="dark min-h-screen bg-[#070b14]">
+        <PageSkeleton />
       </div>
     );
   }

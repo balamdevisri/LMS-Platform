@@ -56,6 +56,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <img
           src="/brand/kaizenq-logo.webp"
           alt="KaizenQ Logo"
+          data-brand-mark
           width="56"
           height="56"
           fetchPriority="high"
