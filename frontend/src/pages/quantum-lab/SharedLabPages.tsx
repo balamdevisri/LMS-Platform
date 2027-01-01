@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Award, CheckCircle2, Circle, Download, FileBarChart2, Route, Target } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, Circle, Download, FileBarChart2, Route } from 'lucide-react';
 import { toast } from 'sonner';
 import { SEOHead } from '@/components/seo/SEOHead';
-import { MISSIONS } from '@/quantum/presets';
-import { PAR_CHALLENGES } from '@/components/quantum/ChallengePanel';
+import { LabHeader, LabPage, labCard, labMuted } from '@/components/quantum/LabUI';
+import { CHALLENGES } from '@/quantum/challenges';
+import { LESSONS } from '@/quantum/presets';
+import { useLabProgress } from '@/quantum/progress';
 import { validateAndBuildNetlist } from '@/electronics/netlist';
 import { solveDC } from '@/electronics/mnaSolver';
 import { SCHEMATIC_STORAGE_KEY, STARTER_COMPONENTS, STARTER_WIRES } from '@/pages/electronics/CircuitDesignerPage';
@@ -34,31 +36,43 @@ export const LearningPathsPage: React.FC = () => (
   </div>
 );
 
-export const ChallengesHubPage: React.FC = () => (
-  <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-4xl">
-    <SEOHead title="Quantum & Electronics Challenges | KaizenQ" description="Solve target-state quantum challenges." />
-    <header className="space-y-1 pb-4 border-b border-slate-200/60 dark:border-slate-800/70">
-      <h1 className="font-heading text-2xl sm:text-3xl font-extrabold flex items-center gap-2">
-        <Target className="w-6 h-6 text-amber-500 dark:text-cyan-400" />
-        Lab Challenges
-      </h1>
-      <p className="text-sm text-slate-600 dark:text-slate-300">Launch Circuit Studio in Challenge mode to complete these missions.</p>
-    </header>
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {[...MISSIONS, ...PAR_CHALLENGES.map((c) => ({ id: c.id, title: `${c.title} (Par ${c.par})`, hint: c.hint }))].map((m) => (
-        <div key={m.id} className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800/80 space-y-1">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span>{m.title}</span>
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.hint}</p>
-        </div>
-      ))}
-    </div>
-    <Link to="/quantum-lab/quantum/circuit-studio" className="ql-btn ql-btn-primary ql-focus px-4 py-2 text-xs">
-      Open Challenge Studio <ArrowRight className="w-3.5 h-3.5" />
-    </Link>
-  </div>
-);
+export const ChallengesHubPage: React.FC = () => {
+  const { challenges } = useLabProgress();
+  const solved = CHALLENGES.filter((c) => challenges.includes(c.id)).length;
+  return (
+    <LabPage>
+      <SEOHead title="Quantum & Electronics Challenges | KaizenQ" description="Solve target-state quantum challenges." />
+      <LabHeader
+        title="Challenges"
+        intro={`Build a circuit that reaches the target state. You have solved ${solved} of ${CHALLENGES.length}.`}
+      />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {CHALLENGES.map((c) => (
+          <Link
+            key={c.id}
+            to={`/quantum-lab/quantum/circuit-studio?challenge=${c.id}`}
+            className={`${labCard} ql-focus flex flex-col gap-3 p-5 transition-colors hover:border-indigo-500 dark:hover:border-cyan-400`}
+          >
+            <h2 className="font-heading text-lg font-bold">{c.title}</h2>
+            <p className={`flex-1 text-sm leading-relaxed ${labMuted}`}>{c.goal}</p>
+            <span className="flex items-center justify-between text-sm">
+              <span className="font-mono text-slate-500 dark:text-slate-400">{c.targetLabel}</span>
+              {challenges.includes(c.id) ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4" /> Solved
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 font-semibold text-indigo-700 dark:text-cyan-300">
+                  Try it <ArrowRight className="w-4 h-4" />
+                </span>
+              )}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </LabPage>
+  );
+};
 
 export const LabReportsPage: React.FC = () => {
   const [title, setTitle] = useState('Voltage Divider DC Operating Point Report');
@@ -153,21 +167,15 @@ export const AchievementsPage: React.FC = () => {
     }
   }, []);
 
-  const savedSteps = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('kq_lab_projects_v1');
-      const items = raw ? JSON.parse(raw) : [];
-      return items.flatMap((p: any) => p?.data?.steps ?? []);
-    } catch { return []; }
-  }, []);
-  const hasGate = (g: string) => savedSteps.some((s: any) => s?.gate === g);
+  const progress = useLabProgress();
+  const solved = (id: string) => progress.challenges.includes(id);
   const badges = [
-    { id: 'q-super', title: 'Superposition Explorer', desc: 'Save a circuit using Hadamard (H) in My Projects.', earned: hasGate('H') },
-    { id: 'q-bell', title: 'Bell Entangler', desc: 'Save a circuit using H + CNOT in My Projects.', earned: hasGate('H') && hasGate('CNOT') },
-    { id: 'q-ghz', title: 'GHZ Architect', desc: 'Save a 3-qubit circuit with two CNOT gates.', earned: savedSteps.filter((s: any) => s?.gate === 'CNOT').length >= 2 },
+    { id: 'q-super', title: 'Superposition Explorer', desc: 'Solve “Reach the |−⟩ state”.', earned: solved('par-minus') },
+    { id: 'q-bell', title: 'Bell Entangler', desc: 'Solve “Build a Bell pair”.', earned: solved('par-bell') },
+    { id: 'q-ghz', title: 'GHZ Architect', desc: 'Solve “Entangle three qubits”.', earned: solved('ghz-3') },
+    { id: 'q-all', title: 'Challenge Champion', desc: `Solve all ${CHALLENGES.length} quantum challenges.`, earned: CHALLENGES.every((c) => solved(c.id)) },
+    { id: 'q-lessons', title: 'Algorithm Reader', desc: `Finish all ${LESSONS.length} algorithm lessons.`, earned: LESSONS.every((l) => progress.lessons.includes(l.id)) },
     { id: 'e-dc', title: 'Ohm & Kirchhoff Verified', desc: 'Build and validate a schematic in Circuit Designer.', earned: hasSchematic },
-    { id: 'e-bode', title: 'Frequency Analyst', desc: 'Explore RC cutoff frequency in Oscilloscope & Analysis.', earned: false },
-    { id: 'e-adder', title: 'Digital Logic Builder', desc: 'Verify a Full Adder truth table.', earned: false },
   ];
 
   return (

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Moon, Pause, Play, Send, Square, Sun, Timer } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Loader2, Moon, Pause, Play, Search, Send, Square, Sun, Timer } from 'lucide-react';
 import type { Challenge } from '../../services/practice/practiceEngine';
 import { DIFFICULTY_STYLE } from './ProblemPanel';
 
@@ -77,11 +77,12 @@ interface WorkspaceTopBarProps {
   problemIndex: number;
   solvedIds: Set<string>;
   onSelectProblem: (index: number) => void;
+  onSearch: () => void;
   children: React.ReactNode;
 }
 
 export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
-  isDark, onToggleTheme, onBack, mode, onModeChange, challenges, problemIndex, solvedIds, onSelectProblem, children,
+  isDark, onToggleTheme, onBack, mode, onModeChange, challenges, problemIndex, solvedIds, onSelectProblem, onSearch, children,
 }) => {
   const [listOpen, setListOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -103,13 +104,13 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
   const go = (step: number) => onSelectProblem((problemIndex + step + challenges.length) % challenges.length);
 
   return (
-    <header className="relative z-30 shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2">
+    <header className="relative z-30 shrink-0 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 md:py-1.5">
       {onBack && (
         <button type="button" onClick={onBack} aria-label="Back" title="Back" className={ICON_BUTTON}>
           <ArrowLeft className="w-5 h-5" aria-hidden />
         </button>
       )}
-      <div role="group" aria-label="Practice type" className="flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
+      <div role="group" aria-label="Practice type" className="flex md:hidden rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5">
         {([['problem', 'Problems'], ['free', 'Free coding']] as const).map(([id, label]) => (
           <button
             key={id}
@@ -127,6 +128,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         ))}
       </div>
 
+      {mode === 'free' && <h1 className="hidden md:block text-sm font-semibold text-slate-900 dark:text-white">Free coding</h1>}
       {mode === 'problem' && current && (
         <div ref={listRef} className="order-last md:order-none w-full md:w-auto min-w-0 relative flex items-center gap-0.5">
           <button type="button" onClick={() => go(-1)} aria-label="Previous problem" className={ICON_BUTTON}>
@@ -170,7 +172,16 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         </div>
       )}
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onSearch}
+        className="hidden lg:flex mx-auto h-8 w-80 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-[13px] text-slate-600 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-500 cursor-pointer"
+      >
+        <Search className="w-4 h-4" aria-hidden /> Search files and commands
+        <kbd className="ml-auto font-sans text-xs">Ctrl P</kbd>
+      </button>
+
+      <div className="ml-auto lg:ml-0 flex items-center gap-1.5">
         {mode === 'problem' && current && <ProblemTimer key={current.id} />}
         <button type="button" onClick={onToggleTheme} aria-label={isDark ? 'Use light theme' : 'Use dark theme'} title={isDark ? 'Light theme' : 'Dark theme'} className={ICON_BUTTON}>
           {isDark ? <Sun className="w-5 h-5" aria-hidden /> : <Moon className="w-5 h-5" aria-hidden />}

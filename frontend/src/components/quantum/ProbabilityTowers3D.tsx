@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Html } from '@react-three/drei';
+import { SceneLabel } from './SceneLabel';
 import { basis, fmt, phaseDeg } from '@/quantum/complex';
 import type { C } from '@/quantum/types';
 
@@ -85,20 +85,20 @@ export const ProbabilityTowers3D: React.FC<ProbabilityTowers3DProps> = ({
 
           {/* Compact basis label under tower (show all for <=8 states, or hovered) */}
           {(state.length <= 8 || hovered === t.i) && (
-            <Html position={[0, -0.22, 0.38]} center className="pointer-events-none">
+            <SceneLabel position={[0, -0.22, 0.38]} className="pointer-events-none">
               <span className="font-mono text-[9px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
                 {t.ket}
               </span>
-            </Html>
+            </SceneLabel>
           )}
 
           {/* Exact value tooltip on hover */}
           {hovered === t.i && (
-            <Html position={[0, t.height + 0.35, 0]} center className="pointer-events-none">
+            <SceneLabel position={[0, t.height + 0.35, 0]} className="pointer-events-none">
               <div className="px-2 py-1 rounded-lg bg-slate-950/90 text-white border border-cyan-400/40 shadow-lg font-mono text-[10px] whitespace-nowrap">
                 <strong>{t.ket}</strong> • P={(t.prob * 100).toFixed(1)}% • ∠{fmt(t.deg, 0)}°
               </div>
-            </Html>
+            </SceneLabel>
           )}
         </group>
       ))}

@@ -27,6 +27,7 @@ import { assignmentService, type AssignmentSubmission } from '@/services/assignm
 import { StudentAssignmentList, collectAssignments } from '@/components/dashboard/StudentAssignmentList';
 import { getCourseResume } from '@/utils/courseResume';
 import { DashboardHero } from '@/components/dashboard/DashboardHero';
+import { QuantumLabCard } from '@/components/dashboard/QuantumLabCard';
 import { EnrolledCourseCard } from '@/components/dashboard/EnrolledCourseCard';
 import { recommendCourses } from '@/utils/courseRecommendations';
 import { isChunkLoadError, claimChunkReload, clearChunkReload } from '@/utils/chunkRecovery';
@@ -80,7 +81,7 @@ const PortfolioBuilder = lazyComponent(() => import('../../components/portfolio/
 const PracticeHub = lazyComponent(() => import('../../components/courses/PracticeHub'), 'PracticeHub');
 const InterviewPrep = lazyComponent(() => import('../../components/courses/InterviewPrep'), 'InterviewPrep');
 const StudentInternshipsTab = lazyComponent(() => import('@/components/internship/StudentInternshipsTab'), 'StudentInternshipsTab');
-const QuantumLab = lazyComponent(() => import('@/pages/QuantumLab'), 'QuantumLab');
+const QuantumLabTab = lazyComponent(() => import('@/components/dashboard/QuantumLabTab'), 'QuantumLabTab');
 
 export const Dashboard: React.FC = () => {
   const { user, userProfile } = useAuth();
@@ -891,6 +892,8 @@ export const Dashboard: React.FC = () => {
             </section>
           )}
 
+          <QuantumLabCard />
+
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-heading font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-indigo-500 shrink-0" />Recommended for you</h2>
@@ -1348,7 +1351,7 @@ export const Dashboard: React.FC = () => {
 
       {/* ------------------- 17. QUANTUM LAB TAB ------------------- */}
       {currentTab === 'quantum-lab' && (
-        <QuantumLab />
+        <QuantumLabTab />
       )}
 
       {/* ------------------- SETTINGS REDIRECT ------------------- */}

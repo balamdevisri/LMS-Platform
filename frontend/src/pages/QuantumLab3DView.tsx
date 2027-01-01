@@ -53,11 +53,7 @@ export function QuantumLab3DView() {
     initialView === 'towers' || initialView === 'circuit' ? initialView : 'bloch'
   );
   const [selected, setSelected] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(() =>
-    typeof window !== 'undefined'
-      ? !(window.matchMedia('(max-width: 768px)').matches || window.matchMedia('(pointer: coarse)').matches)
-      : true
-  );
+  const [autoRotate, setAutoRotate] = useState(false);
   const [replaying, setReplaying] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [trailResetKey, setTrailResetKey] = useState(0);
@@ -101,7 +97,7 @@ export function QuantumLab3DView() {
 
   const handleBackToLab = () => {
     const encoded = encodeCircuitParam(bits, steps);
-    navigate(`/quantum-lab?c=${encodeURIComponent(encoded)}`);
+    navigate(`/quantum-lab/quantum/circuit-studio?c=${encodeURIComponent(encoded)}`);
   };
 
   return (
@@ -120,7 +116,7 @@ export function QuantumLab3DView() {
             className="ql-btn ql-btn-surface ql-focus px-3 py-1.5 text-xs"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Lab</span>
+            <span>Back to Circuit Studio</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -145,6 +141,7 @@ export function QuantumLab3DView() {
               <button
                 key={p.id}
                 type="button"
+                disabled={replaying}
                 onClick={() => loadPreset(p.id)}
                 className="ql-btn ql-btn-surface ql-focus px-2.5 py-1 text-[11px]"
               >

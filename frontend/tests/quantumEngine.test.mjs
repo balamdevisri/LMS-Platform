@@ -20,9 +20,12 @@ import {
   applyNoiseChannel,
   probabilitiesFromDensity,
   reducedFromDensity,
+  noisyDensity,
 } from '../src/quantum/noise.ts';
 import { PRESETS, LESSONS } from '../src/quantum/presets.ts';
-import { encodeCircuitParam, decodeCircuitParam, stateFidelity } from '../src/quantum/share.ts';
+import { encodeCircuitParam, decodeCircuitParam, sanitizeCircuit, stateFidelity } from '../src/quantum/share.ts';
+import { circuitReducer, makeStep, newCircuit } from '../src/quantum/circuitModel.ts';
+import { CHALLENGES, checkChallenge } from '../src/quantum/challenges.ts';
 
 const approx = (actual, expected, tol = 1e-6, msg = '') => {
   assert.ok(
@@ -225,4 +228,82 @@ test('URL share round-trip and stateFidelity work accurately', () => {
   const s2 = replaySteps(bits, steps);
   approx(stateFidelity(s1, s2), 1, 1e-6, 'identical state fidelity');
   approx(stateFidelity(initialState([0]), initialState([1])), 0, 1e-6, 'orthogonal state fidelity');
+});
+
+test('editing a circuit: insert at cursor, undo everything, and a new edit clears redo', () => {
+  let s = newCircuit({ bits: [0, 0], steps: [] });
+  const run = (action) => (s = circuitReducer(s, action));
+  run({ type: 'add', step: makeStep('H', [0]) });
+  run({ type: 'add', step: makeStep('CNOT', [0, 1]) });
+  run({ type: 'scrub', cursor: 1 });
+  run({ type: 'add', step: makeStep('Z', [0]) });
+  assert.deepEqual(s.steps.map((x) => x.label), ['H q0', 'Z q0', 'CNOT q0→q1'], 'later gates are kept');
+  assert.equal(s.cursor, 2);
+
+  run({ type: 'undo' });
+  assert.equal(s.steps.length, 2);
+  run({ type: 'add', step: makeStep('X', [1]) });
+  const before = s;
+  run({ type: 'redo' });
+  assert.equal(s, before, 'redo must not bring back a gate from an abandoned branch');
+
+  run({ type: 'removeQubit' });
+  assert.deepEqual(s.steps.map((x) => x.label), ['H q0'], 'gates on the removed qubit go too');
+  run({ type: 'undo' });
+  assert.equal(s.bits.length, 2);
+  assert.equal(s.steps.length, 3);
+});
+
+test('circuits from links and files are rejected when a gate could not run', () => {
+  const ok = (steps) => sanitizeCircuit([0, 0], steps);
+  assert.equal(ok([{ gate: 'H' }]), null, 'missing qubit');
+  assert.equal(ok([{ gate: 'CNOT', a: 1, b: 1 }]), null, 'control equals target');
+  assert.equal(ok([{ gate: 'CNOT', a: 0, b: 5 }]), null, 'qubit out of range');
+  assert.equal(ok([{ gate: 'Evil', q: 0 }]), null, 'unknown gate');
+  assert.equal(ok([{ gate: 'Rx', q: 0, deg: 'x' }]), null, 'bad angle');
+  assert.equal(ok([{ gate: 'H', q: 0, label: '<b>' }]).steps[0].label, 'H q0', 'labels are rebuilt');
+});
+
+test('noise acts after every gate, so longer circuits lose more purity', () => {
+  const noise = { enabled: true, kind: 'depolarizing', probability: 0.1 };
+  const purity = (count) =>
+    reducedFromDensity(noisyDensity([0], Array.from({ length: count }, () => makeStep('H', [0])), noise), 0, 1).purity;
+  assert.ok(purity(1) < 1 && purity(4) < purity(1));
+
+  // With p = 0 it must match the exact state vector, including complex phases.
+  const steps = [makeStep('H', [0]), makeStep('T', [0]), makeStep('CNOT', [0, 1]), makeStep('Ry', [1], 37)];
+  const rho = noisyDensity([0, 1], steps, { ...noise, probability: 0 });
+  const exact = densityFromStateVector(replaySteps([0, 1], steps));
+  rho.forEach((row, r) => row.forEach((v, k) => {
+    approx(v.re, exact[r][k].re);
+    approx(v.im, exact[r][k].im);
+  }));
+});
+
+test('every challenge solution is accepted at par, and shortcuts are not', () => {
+  for (const ch of CHALLENGES) {
+    assert.equal(ch.solution.length, ch.par, ch.id);
+    assert.ok(checkChallenge(ch, ch.bits, ch.solution).solved, ch.id);
+    assert.ok(!checkChallenge(ch, ch.bits, []).solved, `${ch.id} is not solved at the start`);
+  }
+  const flip = CHALLENGES.find((c) => c.id === 'flip-without-x');
+  assert.ok(!checkChallenge(flip, [0], [makeStep('X', [0])]).solved);
+  assert.ok(!checkChallenge(flip, [1], []).solved);
+});
+
+test('new lessons end in the state their text promises', () => {
+  const end = (id) => {
+    const l = LESSONS.find((x) => x.id === id);
+    return replaySteps(l.initialBits, l.steps.map((s) => s.step));
+  };
+  approx(probabilities(end('superdense'))[3], 1);
+  const bv = probabilities(end('bernstein-vazirani'));
+  approx(bv[0b1010] + bv[0b1011], 1);
+  const dj = probabilities(end('deutsch-jozsa'));
+  approx(dj[2] + dj[3], 1);
+  approx(reducedDensity(end('teleportation'), 2, 3).theta, 60);
+  end('qft-3').forEach((a, k) => {
+    approx(a.re, Math.cos((2 * Math.PI * k) / 8) / Math.sqrt(8));
+    approx(a.im, Math.sin((2 * Math.PI * k) / 8) / Math.sqrt(8));
+  });
 });
